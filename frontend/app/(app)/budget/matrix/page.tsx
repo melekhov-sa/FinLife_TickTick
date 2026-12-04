@@ -1427,7 +1427,10 @@ function DebtDataRow({
           </React.Fragment>
         );
         if (pk === "current") {
-          const rem = cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0;
+          // Остаток считает бэкенд — по каждой статье внутри «Прочих»
+          // отдельно. План − факт здесь врал: неоплаченная плановая
+          // операция «съедалась» фактом по совсем другим статьям.
+          const rem = cell.plan_rest ?? (cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0);
           return (
             <React.Fragment key={i}>
               <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>
@@ -2395,8 +2398,17 @@ export default function BudgetMatrixPage() {
     cats(data?.income_rows, "income");
     cats(data?.expense_rows, "expense");
 
+    // «Прочие» — мешок из нескольких статей, его остаток посчитан
+    // постатейно на бэкенде; общий clamp тут занижал бы итог раздела.
     const other = (o: { cells: BudgetCell[] } | undefined, sec: "income" | "expense") => {
-      for (let i = 0; i < n; i++) section[sec][i] += clamp(o?.cells?.[i], getPeriodKind(periods[i]));
+      for (let i = 0; i < n; i++) {
+        const cell = o?.cells?.[i];
+        const pk = getPeriodKind(periods[i]);
+        if (!cell || pk === "past") continue;
+        section[sec][i] += pk === "current"
+          ? (cell.plan_rest ?? Math.max(0, cell.plan - cell.fact))
+          : Math.max(0, cell.plan);
+      }
     };
     other(data?.other_income, "income");
     other(data?.other_expense, "expense");

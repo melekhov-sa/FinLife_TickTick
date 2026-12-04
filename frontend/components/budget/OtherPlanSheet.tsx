@@ -59,6 +59,10 @@ export function OtherPlanSheet({
   const rows = data?.rows ?? [];
   const planTotal = rows.reduce((s, r) => s + r.plan, 0);
   const factTotal = rows.reduce((s, r) => s + r.fact, 0);
+  // Остаток — по каждой статье отдельно, как и в таблице. Простое
+  // план − факт здесь врёт: статей несколько, и факт по одной гасил бы
+  // план по другой.
+  const restTotal = rows.reduce((s, r) => s + Math.max(0, r.plan - r.fact), 0);
 
   return (
     <BottomSheet open={open} onClose={onClose} title={target?.label ?? "Прочие"} detent="half">
@@ -124,6 +128,17 @@ export function OtherPlanSheet({
                   {money(planTotal)} · {money(factTotal)}
                 </span>
               </div>
+
+              {restTotal > 0 && (
+                <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
+                  <span style={{ color: "var(--t-muted)" }}>
+                    {target.kind === "EXPENSE" ? "Осталось заплатить" : "Ещё ожидается"}
+                  </span>
+                  <span className="tabular-nums font-semibold" style={{ color: "var(--t-primary)" }}>
+                    {money(restTotal)}
+                  </span>
+                </div>
+              )}
             </>
           )}
 

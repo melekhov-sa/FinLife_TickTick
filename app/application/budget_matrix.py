@@ -954,14 +954,20 @@ class BudgetMatrixService:
         total_pp = _ZERO
         total_fact = _ZERO
         for i in range(n):
-            fact = _ZERO
+            # Разбор по статьям нужен для остатка: «Прочие» это мешок из
+            # нескольких статей, и вычитать факт одной из плана другой
+            # нельзя (см. plan_rest ниже).
+            fact_by_cat: Dict[Any, Decimal] = {}
             for key, val in fact_map.items():
                 if key not in consumed_fact and key[1] == kind and key[2] == i:
-                    fact += val
-            planned = _ZERO
+                    fact_by_cat[key[0]] = fact_by_cat.get(key[0], _ZERO) + val
+            plan_by_cat: Dict[Any, Decimal] = {}
             for key, val in planned_map.items():
                 if key not in consumed_planned and key[1] == kind and key[2] == i:
-                    planned += val
+                    plan_by_cat[key[0]] = plan_by_cat.get(key[0], _ZERO) + val
+
+            fact = sum(fact_by_cat.values(), _ZERO)
+            planned = sum(plan_by_cat.values(), _ZERO)
             manual = _ZERO
             if has_manual and system_cat_id is not None:
                 manual = manual_map.get((system_cat_id, kind, i), _ZERO)
@@ -970,9 +976,29 @@ class BudgetMatrixService:
                 k not in consumed_planned and k[1] == kind and k[2] == i
                 for k in planned_unknown
             )
+
+            # Остаток считаем по каждой статье отдельно и складываем
+            # только положительные. Иначе неоплаченная плановая операция
+            # на 12 000 по скрытой статье «съедалась» фактом 6 911 по
+            # другим статьям, и выходило, что платить осталось 5 089, —
+            # хотя те 12 000 не тронуты. Та же конвенция, что у строки-
+            # группы: перерасход по статье даёт 0, а не минус.
+            rest_planned = sum(
+                (max(_ZERO, p - fact_by_cat.get(cid, _ZERO)) for cid, p in plan_by_cat.items()),
+                _ZERO,
+            )
+            # Ручная сумма — резерв на мелочь, а не план конкретной статьи:
+            # её гасит любой факт, которому своего плана не нашлось.
+            loose_fact = sum(
+                (max(_ZERO, f - plan_by_cat.get(cid, _ZERO)) for cid, f in fact_by_cat.items()),
+                _ZERO,
+            )
+            plan_rest = rest_planned + max(_ZERO, manual - loose_fact)
+
             cells.append({
                 "plan": plan, "plan_manual": manual, "plan_planned": planned,
                 "fact": fact, "deviation": fact - plan, "plan_unknown": unknown,
+                "plan_rest": plan_rest,
             })
             total_plan += plan
             total_pm += manual
