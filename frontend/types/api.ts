@@ -589,8 +589,27 @@ export interface BudgetMatrix {
   goal_totals: BudgetSectionTotals;
   withdrawal_rows: BudgetGoalRow[];
   withdrawal_totals: BudgetSectionTotals;
+  /** Долги со сроком: «вернут» и «отдать». Показываются только те, у
+   *  которых проставлена дата — ставить остальные некуда. */
+  debt_lent?: BudgetDebtSection;
+  debt_borrowed?: BudgetDebtSection;
   avg_months: number;
   wallet_balance: number;
+}
+
+export interface BudgetDebtRow {
+  debt_id: number;
+  title: string;
+  due_date: string | null;
+  is_closed: boolean;
+  cells: BudgetCell[];
+  total: BudgetCell;
+}
+
+export interface BudgetDebtSection {
+  rows: BudgetDebtRow[];
+  cells: BudgetCell[];
+  total: BudgetCell;
 }
 
 // ── Digests ──────────────────────────────────────────────────────────────────

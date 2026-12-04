@@ -8,7 +8,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { getCategoryEmoji } from "@/lib/categoryEmoji";
 import { api } from "@/lib/api";
-import type { BudgetMatrix, BudgetCell, BudgetRow, BudgetGoalRow, BudgetPeriod, BudgetSectionTotals } from "@/types/api";
+import type { BudgetMatrix, BudgetCell, BudgetRow, BudgetGoalRow, BudgetDebtRow, BudgetPeriod, BudgetSectionTotals } from "@/types/api";
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
@@ -1380,6 +1380,97 @@ function ForecastRow({
 
 // ── "Прочие" row (income / expense uncategorised) ────────────────────────────
 
+// ── Долги со сроком ───────────────────────────────────────────────────
+// Строка только для чтения: план ставится в месяц срока, факт — платежи
+// того месяца. Колонки обязаны повторять periodColCount, иначе таблица
+// разъедется — поэтому разметка та же, что у «Прочих».
+
+function DebtDataRow({
+  row,
+  periods,
+  rangeCount,
+  kind,
+}: {
+  row: BudgetDebtRow;
+  periods: BudgetPeriod[];
+  rangeCount: number;
+  /** income — деньги вернутся, expense — уйдут. От этого цвет факта. */
+  kind: "income" | "expense";
+}) {
+  const cells = row.cells.slice(0, rangeCount);
+  return (
+    <tr className="transition-colors">
+      <td
+        className="text-[12px] py-1.5 px-3 sticky left-0 z-10 max-w-[200px] truncate font-normal"
+        style={{ color: "var(--t-secondary)", background: "var(--bgt-row-bg)", borderRight: "2px solid var(--bgt-sticky-border)" }}
+        title={row.title}
+      >
+        <span className={row.is_closed ? "opacity-50 line-through" : undefined}>{row.title}</span>
+      </td>
+      {cells.map((cell, i) => {
+        const pk = getPeriodKind(periods[i]);
+        const pBorder = { borderLeft: "2px solid var(--bgt-cell-border-strong)" } as React.CSSProperties;
+        const factColor = cell.fact
+          ? (kind === "income" ? "rgb(22 163 74)" : "rgb(220 38 38)")
+          : "var(--bgt-dash)";
+        const planEl = cell.plan
+          ? <span style={{ color: "var(--t-muted)" }}>{fmt(cell.plan)}</span>
+          : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
+        const factEl = cell.fact
+          ? <span style={{ color: factColor }}>{fmt(cell.fact)}</span>
+          : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
+
+        if (pk === "past") return (
+          <React.Fragment key={i}>
+            <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{factEl}</td>
+            <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: "var(--bgt-dash)" }}>—</td>
+          </React.Fragment>
+        );
+        if (pk === "current") {
+          const rem = cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0;
+          return (
+            <React.Fragment key={i}>
+              <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>
+              <td className="tabular-nums text-right px-2 py-1.5 text-[12px]">{factEl}</td>
+              <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: rem > 0 ? "var(--t-secondary)" : "var(--bgt-dash)" }}>{rem > 0 ? fmt(rem) : "—"}</td>
+            </React.Fragment>
+          );
+        }
+        return <td key={i} className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>;
+      })}
+      <td className="tabular-nums text-right px-2 py-1.5 text-[12px] bgt-tc-plan" style={{ color: row.total.plan ? "var(--t-muted)" : "var(--bgt-dash)", borderLeft: "2px solid var(--bgt-sticky-border)", background: "var(--bgt-row-bg)" }}>{row.total.plan ? fmt(row.total.plan) : "—"}</td>
+      <td className="tabular-nums text-right px-2 py-1.5 text-[12px] bgt-tc-fact" style={{ color: row.total.fact ? (kind === "income" ? "rgb(22 163 74)" : "rgb(220 38 38)") : "var(--bgt-dash)", background: "var(--bgt-row-bg)" }}>{row.total.fact ? fmt(row.total.fact) : "—"}</td>
+    </tr>
+  );
+}
+
+function MobileDebtRow({ row, focusIdx, kind }: {
+  row: BudgetDebtRow;
+  focusIdx: number;
+  kind: "income" | "expense";
+}) {
+  const cell = row.cells[focusIdx] ?? ({ plan: 0, fact: 0, deviation: 0 } as BudgetCell);
+  const factColor = cell.fact
+    ? (kind === "income" ? "rgb(22 163 74)" : "rgb(220 38 38)")
+    : "var(--bgt-dash)";
+  return (
+    <div
+      className="flex items-center gap-3 pl-4 pr-4 py-2.5 border-b"
+      style={{ borderColor: "var(--app-border)", background: "var(--bgt-row-bg)" }}
+    >
+      <span className={clsx("flex-1 min-w-0 truncate text-[13px] font-normal", row.is_closed && "opacity-50 line-through")} style={{ color: "var(--t-secondary)" }}>
+        {row.title}
+      </span>
+      <div className="tabular-nums text-right text-[12px] shrink-0" style={{ width: 60, color: cell.plan ? "var(--t-muted)" : "var(--bgt-dash)" }}>
+        {cell.plan ? fmt(cell.plan) : "—"}
+      </div>
+      <div className="tabular-nums text-right text-[13px] font-medium shrink-0" style={{ width: 60, color: factColor }}>
+        {cell.fact ? fmt(cell.fact) : "—"}
+      </div>
+    </div>
+  );
+}
+
 function OtherRow({
   label,
   kind,
@@ -1842,11 +1933,11 @@ export default function BudgetMatrixPage() {
   );
 
   // Section collapse — persisted in localStorage
-  const [sections, setSectionsState] = useState<{ incomeOpen: boolean; expenseOpen: boolean; goalsOpen: boolean; withdrawOpen: boolean }>(() => {
+  const [sections, setSectionsState] = useState<{ incomeOpen: boolean; expenseOpen: boolean; goalsOpen: boolean; withdrawOpen: boolean; debtsOpen: boolean }>(() => {
     try {
       const s = JSON.parse(localStorage.getItem("bgt_sections") || "{}");
-      return { incomeOpen: s.incomeOpen ?? true, expenseOpen: s.expenseOpen ?? true, goalsOpen: s.goalsOpen ?? true, withdrawOpen: s.withdrawOpen ?? true };
-    } catch { return { incomeOpen: true, expenseOpen: true, goalsOpen: true, withdrawOpen: true }; }
+      return { incomeOpen: s.incomeOpen ?? true, expenseOpen: s.expenseOpen ?? true, goalsOpen: s.goalsOpen ?? true, withdrawOpen: s.withdrawOpen ?? true, debtsOpen: s.debtsOpen ?? true };
+    } catch { return { incomeOpen: true, expenseOpen: true, goalsOpen: true, withdrawOpen: true, debtsOpen: true }; }
   });
 
   function setSections(updater: (prev: typeof sections) => typeof sections) {
@@ -1857,11 +1948,12 @@ export default function BudgetMatrixPage() {
     });
   }
 
-  const { incomeOpen, expenseOpen, goalsOpen, withdrawOpen } = sections;
+  const { incomeOpen, expenseOpen, goalsOpen, withdrawOpen, debtsOpen } = sections;
   const setIncomeOpen  = (v: boolean) => setSections(p => ({ ...p, incomeOpen: v }));
   const setExpenseOpen = (v: boolean) => setSections(p => ({ ...p, expenseOpen: v }));
   const setGoalsOpen   = (v: boolean) => setSections(p => ({ ...p, goalsOpen: v }));
   const setWithdrawOpen= (v: boolean) => setSections(p => ({ ...p, withdrawOpen: v }));
+  const setDebtsOpen   = (v: boolean) => setSections(p => ({ ...p, debtsOpen: v }));
 
   const [planEditTarget, setPlanEditTarget] = useState<PlanEditTarget | null>(null);
   const [factDetailTarget, setFactDetailTarget] = useState<FactDetailTarget | null>(null);
@@ -2567,6 +2659,17 @@ export default function BudgetMatrixPage() {
                 <MobileTotRow label="Итого взять" totals={data.withdrawal_totals} kind="income" />
               </>}
 
+              {/* ДОЛГИ СО СРОКОМ */}
+              {(data.debt_lent?.rows.length || data.debt_borrowed?.rows.length) ? <>
+                <MobileSecHead label="Долги" expanded={debtsOpen} onToggle={() => setDebtsOpen(!debtsOpen)} />
+                {debtsOpen && (data.debt_lent?.rows ?? []).map((row) => (
+                  <MobileDebtRow key={`m-dl-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="income" />
+                ))}
+                {debtsOpen && (data.debt_borrowed?.rows ?? []).map((row) => (
+                  <MobileDebtRow key={`m-db-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="expense" />
+                ))}
+              </> : null}
+
               {/* РАСХОДЫ */}
               <MobileSecHead label="Расходы" expanded={expenseOpen} onToggle={() => setExpenseOpen(!expenseOpen)} />
               {expenseOpen && <>
@@ -2926,6 +3029,36 @@ export default function BudgetMatrixPage() {
                       />
                     </>
                   )}
+
+                  {/* ── ДОЛГИ СО СРОКОМ ── */}
+                  {(data.debt_lent?.rows.length || data.debt_borrowed?.rows.length) ? (
+                    <>
+                      <SectionHeaderRow
+                        label="Долги"
+                        colSpan={totalCols}
+                        expanded={debtsOpen}
+                        onToggle={() => setDebtsOpen(!debtsOpen)}
+                      />
+                      {debtsOpen && (data.debt_lent?.rows ?? []).map((row) => (
+                        <DebtDataRow
+                          key={`dl-${row.debt_id}`}
+                          row={row}
+                          periods={periods}
+                          rangeCount={rangeCount}
+                          kind="income"
+                        />
+                      ))}
+                      {debtsOpen && (data.debt_borrowed?.rows ?? []).map((row) => (
+                        <DebtDataRow
+                          key={`db-${row.debt_id}`}
+                          row={row}
+                          periods={periods}
+                          rangeCount={rangeCount}
+                          kind="expense"
+                        />
+                      ))}
+                    </>
+                  ) : null}
 
                   {/* ── РЕЗУЛЬТАТ ── */}
                   <ResultRow result={data.result} periodCount={rangeCount} periods={periods} />

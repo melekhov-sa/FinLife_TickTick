@@ -324,6 +324,9 @@ class BudgetMatrixService:
         # Credit repayment is now included in expense_rows (sorted by sort_order)
         credit_row = None
 
+        # --- Долги со сроком: «вернут» и «отдать» ---
+        debt_lent, debt_borrowed = self._build_debt_sections(account_id, periods, n)
+
         # --- Withdrawal (SAVINGS→REGULAR) section ---
         withdrawal_rows, withdrawal_totals = self._build_withdrawal_section(
             account_id, periods, n, has_manual, budget_variant_id, hidden_withdrawal_goal_ids,
@@ -369,8 +372,131 @@ class BudgetMatrixService:
             "credit_row": credit_row,
             "withdrawal_rows": withdrawal_rows,
             "withdrawal_totals": withdrawal_totals,
+            "debt_lent": debt_lent,
+            "debt_borrowed": debt_borrowed,
             "avg_months": avg_months,
             "wallet_balance": wallet_balance,
+        }
+
+    # ------------------------------------------------------------------
+    # Долги людям и от людей
+    # ------------------------------------------------------------------
+
+    def _build_debt_sections(
+        self, account_id: int, periods: List[Dict], n: int,
+    ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """Долги со сроком — отдельными строками в бюджете.
+
+        «Мне вернут 25 000 в марте» было видно только на странице долгов:
+        в бюджете марта этих денег не было, и месяц выглядел беднее, чем
+        он есть.
+
+        План ставится в месяц срока и равен непогашенному остатку: уже
+        отданное показано фактом в своих месяцах, и складывать их заново
+        значило бы задвоить. Долги без срока не показываем вовсе — ставить
+        их некуда.
+
+        Возвращает (мне вернут, я отдам).
+        """
+        from app.infrastructure.db.models import DebtModel, DebtPaymentModel
+
+        debts = (
+            self.db.query(DebtModel)
+            .filter(DebtModel.account_id == account_id)
+            .all()
+        )
+        if not debts:
+            empty = self._empty_debt_section(n)
+            return empty, dict(empty)
+
+        paid_rows = (
+            self.db.query(
+                DebtPaymentModel.debt_id,
+                DebtPaymentModel.paid_date,
+                DebtPaymentModel.amount,
+            )
+            .filter(DebtPaymentModel.account_id == account_id)
+            .all()
+        )
+
+        paid_total: Dict[int, Decimal] = {}
+        paid_by_period: Dict[Tuple[int, int], Decimal] = {}
+        for debt_id, paid_date, amount in paid_rows:
+            val = Decimal(str(amount))
+            paid_total[debt_id] = paid_total.get(debt_id, _ZERO) + val
+            for p in periods:
+                if p["range_start"] <= paid_date < p["range_end"]:
+                    key = (debt_id, p["index"])
+                    paid_by_period[key] = paid_by_period.get(key, _ZERO) + val
+                    break
+
+        sections: Dict[str, List[Dict[str, Any]]] = {"LENT": [], "BORROWED": []}
+        for d in debts:
+            remaining = max(_ZERO, Decimal(str(d.amount)) - paid_total.get(d.debt_id, _ZERO))
+
+            due_idx = None
+            if d.due_date is not None:
+                for p in periods:
+                    if p["range_start"] <= d.due_date < p["range_end"]:
+                        due_idx = p["index"]
+                        break
+
+            cells = []
+            total_plan = _ZERO
+            total_fact = _ZERO
+            for i in range(n):
+                plan = remaining if (i == due_idx and remaining > _ZERO) else _ZERO
+                fact = paid_by_period.get((d.debt_id, i), _ZERO)
+                cells.append({"plan": plan, "fact": fact, "deviation": fact - plan})
+                total_plan += plan
+                total_fact += fact
+
+            if total_plan == _ZERO and total_fact == _ZERO:
+                continue
+
+            sections[d.direction].append({
+                "debt_id": d.debt_id,
+                "title": d.counterparty,
+                "due_date": d.due_date,
+                "is_closed": d.status != "OPEN",
+                "cells": cells,
+                "total": {
+                    "plan": total_plan, "fact": total_fact,
+                    "deviation": total_fact - total_plan,
+                },
+            })
+
+        return (
+            self._debt_totals(sections["LENT"], n),
+            self._debt_totals(sections["BORROWED"], n),
+        )
+
+    @staticmethod
+    def _empty_debt_section(n: int) -> Dict[str, Any]:
+        return {
+            "rows": [],
+            "cells": [{"plan": _ZERO, "fact": _ZERO, "deviation": _ZERO} for _ in range(n)],
+            "total": {"plan": _ZERO, "fact": _ZERO, "deviation": _ZERO},
+        }
+
+    @staticmethod
+    def _debt_totals(rows: List[Dict[str, Any]], n: int) -> Dict[str, Any]:
+        cells = []
+        total_plan = _ZERO
+        total_fact = _ZERO
+        for i in range(n):
+            plan = sum((r["cells"][i]["plan"] for r in rows), _ZERO)
+            fact = sum((r["cells"][i]["fact"] for r in rows), _ZERO)
+            cells.append({"plan": plan, "fact": fact, "deviation": fact - plan})
+            total_plan += plan
+            total_fact += fact
+        return {
+            "rows": rows,
+            "cells": cells,
+            "total": {
+                "plan": total_plan, "fact": total_fact,
+                "deviation": total_fact - total_plan,
+            },
         }
 
     # ------------------------------------------------------------------
