@@ -166,6 +166,7 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   const [saving, setSaving] = useState(false);
   const [suggestions, setSuggestions] = useState<{ category_id: number; confidence: number; exact?: boolean; reason?: string }[]>([]);
   const categoryIdRef = useRef(categoryId);
+  const debtIdRef = useRef<number | "">("");
   const suggestTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data: wallets } = useQuery<WalletItem[]>({
@@ -450,6 +451,7 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
 
   // Keep ref in sync with state for use inside async callbacks
   useEffect(() => { categoryIdRef.current = categoryId; }, [categoryId]);
+  useEffect(() => { debtIdRef.current = debtId; }, [debtId]);
 
   // Debounced category suggestion
   useEffect(() => {
@@ -479,7 +481,10 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
         if (results.length > 0) {
           setSuggestions(results.slice(0, 3));
           // Авто-подставляем только при почти точном повторе суммы — надёжный случай.
-          if (results[0].exact && results[0].confidence >= 0.8 && !categoryIdRef.current) {
+          // Долг выбран — статью подставит бэкенд («Возврат долга»).
+          // Подсказка молча заняла бы её место.
+          if (results[0].exact && results[0].confidence >= 0.8
+              && !categoryIdRef.current && !debtIdRef.current) {
             setCategoryId(results[0].category_id);
           }
         } else {
@@ -918,7 +923,15 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
               >
                 <Select
                   value={debtId}
-                  onChange={(v) => setDebtId(v ? Number(v) : "")}
+                  onChange={(v) => {
+                    setDebtId(v ? Number(v) : "");
+                    // Статью, подставленную подсказкой, снимаем: её юзер
+                    // не выбирал, а операция по долгу просит свою.
+                    if (v && suggestions[0]
+                        && Number(categoryId) === suggestions[0].category_id) {
+                      setCategoryId("");
+                    }
+                  }}
                   options={debtOptions}
                   placeholder="— не гасит долг —"
                 />
