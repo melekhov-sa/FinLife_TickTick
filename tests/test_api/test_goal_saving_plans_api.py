@@ -27,6 +27,10 @@ GOAL = 10
 GOAL_ARCHIVED = 11
 GOAL_FOREIGN = 12
 
+# «Сейчас» для расчётов, зависящих от текущего месяца (is_finished,
+# сдвиг ежегодного цикла). Середина 2026-го: окна тестов тогда ещё идут.
+FROZEN_MONTH = "2026-06"
+
 
 @pytest.fixture()
 def engine():
@@ -68,7 +72,13 @@ def client(db):
     app.dependency_overrides[get_db] = override_db
     # Каждый роутер импортирует get_user_id к себе, поэтому патчить надо
     # оба: разбивка живёт в goals, снятие ручной суммы — в budget.
-    with patch("app.api.v2.goals.get_user_id", return_value=ACCT),          patch("app.api.v2.budget.get_user_id", return_value=ACCT):
+    #
+    # И фиксируем «сейчас». Окна в тестах заданы датами 2026 года, а от
+    # текущего месяца зависит is_finished: в декабре 2026 окно
+    # январь–ноябрь оказалось в прошлом, и тест на свежесозданный план
+    # развалился сам собой. Замороженный месяц держит их независимыми
+    # от календаря.
+    with patch("app.api.v2.goals.get_user_id", return_value=ACCT),          patch("app.api.v2.budget.get_user_id", return_value=ACCT),          patch("app.api.v2.goals._this_month", return_value=FROZEN_MONTH):
         yield TestClient(app)
     app.dependency_overrides.clear()
 

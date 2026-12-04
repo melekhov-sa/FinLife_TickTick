@@ -840,3 +840,104 @@ class TestEventRemindersInMeta:
         ev_b = next(e for e in block["events"] if e["title"] == "Event B")
         assert ev_a["meta"]["reminders"] == ["09:00"]
         assert ev_b["meta"]["reminders"] == ["18:00"]
+
+
+# ======================================================================
+# Активы и пассивы в карточке финансов
+# ======================================================================
+
+def _add_debt(db, debt_id, direction, amount, *, currency="RUB",
+              status="OPEN", account_id=ACCOUNT, paid=None):
+    from app.infrastructure.db.models import DebtModel, DebtPaymentModel
+
+    db.add(DebtModel(
+        debt_id=debt_id, account_id=account_id, direction=direction,
+        counterparty="Кто-то", amount=Decimal(str(amount)), currency=currency,
+        opened_date=date(2026, 1, 1), note="", status=status,
+        created_at=_WALLET_NOW,
+    ))
+    db.flush()
+    if paid is not None:
+        db.add(DebtPaymentModel(
+            debt_id=debt_id, account_id=account_id,
+            amount=Decimal(str(paid)), paid_date=date(2026, 2, 1),
+            created_at=_WALLET_NOW,
+        ))
+        db.flush()
+
+
+class TestAssetsAndLiabilities:
+    """Итог карточки — разница активов и пассивов.
+
+    Долги людям и от людей в карточке показывались, но в результат не
+    входили: строки не сходились с итогом ровно на чистый долг.
+    """
+
+    def test_debts_land_in_assets_and_liabilities(self, db_session):
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="62636")
+        _add_debt(db_session, 1, "LENT", "25000")
+        _add_debt(db_session, 2, "BORROWED", "10000")
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["assets_total"] == 62636 + 25000
+        assert r["liabilities_total"] == 10000
+
+    def test_result_is_the_difference(self, db_session):
+        """Ровно числа с карточки: раньше итог был −19 691, потому что
+        долги показывались, но не учитывались. Теперь −4 691."""
+        from app.infrastructure.db.models import CollectionCategory, CollectionItem
+
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="62636")
+        _add_wallet(db_session, 2, wallet_type="CREDIT",  balance="-610982")
+        _add_wallet(db_session, 3, wallet_type="SAVINGS", balance="498374")
+        _add_debt(db_session, 1, "LENT", "25000")
+        _add_debt(db_session, 2, "BORROWED", "10000")
+
+        db_session.add(CollectionCategory(id=1, account_id=ACCOUNT, name="Монеты"))
+        db_session.flush()
+        db_session.add(CollectionItem(
+            id=1, account_id=ACCOUNT, category_id=1,
+            acquisition_price=Decimal("30281"),
+        ))
+        db_session.flush()
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["assets_total"] == 62636 + 498374 + 30281 + 25000   # 616 291
+        assert r["liabilities_total"] == 610982 + 10000              # 620 982
+        assert r["financial_result"] == -4691
+        assert r["assets_total"] - r["liabilities_total"] == r["financial_result"]
+
+    def test_only_the_unpaid_part_counts(self, db_session):
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="0")
+        _add_debt(db_session, 1, "LENT", "25000", paid="20000")
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["assets_total"] == 5000
+
+    def test_closed_and_foreign_currency_excluded(self, db_session):
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="0")
+        _add_debt(db_session, 1, "LENT", "25000", status="CLOSED")
+        _add_debt(db_session, 2, "LENT", "300", currency="USD")
+        _add_debt(db_session, 3, "BORROWED", "7000", account_id=999)
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["assets_total"] == 0
+        assert r["liabilities_total"] == 0
+
+    def test_debt_load_uses_both_sides(self, db_session):
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="100000")
+        _add_debt(db_session, 1, "BORROWED", "50000")
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["debt_load_pct"] == 50
+
+    def test_debts_do_not_distort_the_30day_delta(self, db_session):
+        """Долги снимка за 30 дней не имеют — дельта должна остаться
+        про кошельки, иначе чистый долг выглядел бы заработком."""
+        _add_wallet(db_session, 1, wallet_type="REGULAR",
+                    balance="50000", balance_30d_ago="40000")
+        _add_debt(db_session, 1, "LENT", "25000")
+        _add_debt(db_session, 2, "BORROWED", "10000")
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["capital_delta_30"] == 10000

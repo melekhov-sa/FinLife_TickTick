@@ -99,6 +99,10 @@ class FinStateBlock(BaseModel):
     savings_total: int
     collection_total: int
     collection_cost: int
+    # Активы и пассивы целиком, включая долги людям и от людей.
+    # Фин. результат — их разница.
+    assets_total: int = 0
+    liabilities_total: int = 0
     financial_result: int
     debt_load_pct: int | None
     capital_delta_30: int | None

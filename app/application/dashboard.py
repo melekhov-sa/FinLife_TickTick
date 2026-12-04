@@ -741,6 +741,47 @@ class DashboardService:
     # 5. Finance state summary (wallet totals + Δ30d + monthly result)
     # ------------------------------------------------------------------
 
+    def _debt_totals_rub(self, account_id: int) -> tuple[int, int]:
+        """Открытые долги в рублях: (мне должны, я должен).
+
+        Считается так же, как на странице долгов: непогашенный остаток
+        по каждому открытому долгу, то есть сумма минус платежи.
+        """
+        from app.infrastructure.db.models import DebtModel, DebtPaymentModel
+
+        debts = (
+            self.db.query(DebtModel)
+            .filter(
+                DebtModel.account_id == account_id,
+                DebtModel.status == "OPEN",
+                DebtModel.currency == "RUB",
+            )
+            .all()
+        )
+        if not debts:
+            return 0, 0
+
+        paid_rows = (
+            self.db.query(DebtPaymentModel.debt_id, func.sum(DebtPaymentModel.amount))
+            .filter(
+                DebtPaymentModel.account_id == account_id,
+                DebtPaymentModel.debt_id.in_([d.debt_id for d in debts]),
+            )
+            .group_by(DebtPaymentModel.debt_id)
+            .all()
+        )
+        paid = {r[0]: (r[1] or Decimal("0")) for r in paid_rows}
+
+        lent = Decimal("0")
+        borrowed = Decimal("0")
+        for d in debts:
+            remaining = max(Decimal("0"), d.amount - paid.get(d.debt_id, Decimal("0")))
+            if d.direction == "LENT":
+                lent += remaining
+            else:
+                borrowed += remaining
+        return int(lent), int(borrowed)
+
     def get_fin_state_summary(self, account_id: int, today: date) -> dict:
         """
         Wallet balance totals by type (REGULAR / CREDIT / SAVINGS) for RUB wallets.
@@ -779,13 +820,21 @@ class DashboardService:
             .scalar() or 0
         )
 
-        financial_result = regular_total + savings_total + credit_total + collection_total + collection_cost
+        # ── Долги людям и от людей ──
+        # В карточке они показывались, но в итог не входили: при 25 000
+        # «мне должны» и 10 000 «я должен» строки не сходились с
+        # результатом ровно на 15 000.
+        debt_lent, debt_borrowed = self._debt_totals_rub(account_id)
+
+        assets_total = (
+            regular_total + savings_total + collection_total + collection_cost + debt_lent
+        )
+        liabilities_total = abs(credit_total) + debt_borrowed
+        financial_result = assets_total - liabilities_total
 
         # ── Debt load ──
-        assets = regular_total + savings_total + collection_total + collection_cost
-        debt = abs(credit_total)
-        if assets > 0:
-            debt_load_pct = round(debt / assets * 100)
+        if assets_total > 0:
+            debt_load_pct = round(liabilities_total / assets_total * 100)
         else:
             debt_load_pct = None
 
@@ -798,7 +847,14 @@ class DashboardService:
         if all(v is not None for v in [regular_30, credit_30, savings_30, collection_30]):
             # collection_cost is historical cost (no 30d snapshot) — add to both
             # sides so it cancels and doesn't distort the 30-day capital delta.
-            net_worth_30 = regular_30 + savings_30 + credit_30 + collection_30 + collection_cost  # type: ignore[operator]
+            # collection_cost и долги снимков за 30 дней не имеют —
+            # прибавляем их к обеим сторонам, чтобы они сократились и не
+            # исказили дельту. Иначе итог вырос бы на чистый долг, а
+            # выглядело бы как заработок за месяц.
+            net_worth_30 = (
+                regular_30 + savings_30 + credit_30 + collection_30  # type: ignore[operator]
+                + collection_cost + debt_lent - debt_borrowed
+            )
             capital_delta_30 = financial_result - net_worth_30
         else:
             capital_delta_30 = None
@@ -809,6 +865,8 @@ class DashboardService:
             "savings_total":    savings_total,
             "collection_total": collection_total,
             "collection_cost":  collection_cost,
+            "assets_total":      assets_total,
+            "liabilities_total": liabilities_total,
             "financial_result": financial_result,
             "debt_load_pct":    debt_load_pct,
             "capital_delta_30": capital_delta_30,

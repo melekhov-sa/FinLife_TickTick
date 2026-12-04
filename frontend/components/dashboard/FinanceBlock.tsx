@@ -108,6 +108,26 @@ export function FinanceBlock({ finState, financialSummary }: Props) {
             )}
           </div>
 
+          {/* Активы и пассивы: итог — их разница, и это видно прямо над
+              ним. Раньше строки карточки с итогом не сходились, потому
+              что долги показывались, но в результат не входили. */}
+          {(finState.assets_total != null || finState.liabilities_total != null) && (
+            <div className="border-t border-slate-100 dark:border-white/[0.06] mt-2.5 md:mt-3 pt-2.5 md:pt-3 space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[12px] md:text-[13px]" style={{ color: "var(--t-muted)" }}>Активы</span>
+                <span className="text-[13px] md:text-[14px] font-semibold tabular-nums money-income">
+                  <CountUp value={finState.assets_total ?? 0} /> ₽
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[12px] md:text-[13px]" style={{ color: "var(--t-muted)" }}>Пассивы</span>
+                <span className="text-[13px] md:text-[14px] font-semibold tabular-nums money-expense">
+                  <CountUp value={finState.liabilities_total ?? 0} /> ₽
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Financial result */}
           <div className="border-t border-slate-100 dark:border-white/[0.06] mt-2.5 md:mt-3 pt-2.5 md:pt-3 flex items-baseline justify-between gap-2">
             <span className="text-[12px] md:text-[13px]" style={{ color: "var(--t-muted)" }}>Фин. результат</span>

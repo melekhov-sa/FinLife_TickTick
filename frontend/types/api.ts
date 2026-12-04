@@ -89,6 +89,9 @@ export interface FinStateBlock {
   savings_total: number;
   collection_total: number;
   collection_cost: number;
+  /** Активы и пассивы целиком, включая долги. Разница — фин. результат. */
+  assets_total?: number;
+  liabilities_total?: number;
   financial_result: number;
   debt_load_pct: number | null;
   capital_delta_30: number | null;
