@@ -16,6 +16,7 @@ import { useKeyboardInset } from "@/lib/useKeyboardInset";
 import { PeriodPicker } from "@/components/budget/PeriodPicker";
 import { GoalSavingPlanSheet } from "@/components/goals/GoalSavingPlanSheet";
 import { GoalPlanCellSheet, type GoalPlanCellTarget } from "@/components/budget/GoalPlanCellSheet";
+import { OtherPlanSheet, type OtherPlanTarget } from "@/components/budget/OtherPlanSheet";
 import {
   fmt, fmtSigned, getPeriodKind, periodColCount, sectionTint, sectionEmoji,
   InlineCellInput, PlanDot, setSingleMonthAsCurrent,
@@ -1387,6 +1388,7 @@ function OtherRow({
   periods,
   rangeCount,
   onFactClick,
+  onPlanClick,
   shownCategoryIds,
 }: {
   label: string;
@@ -1396,6 +1398,8 @@ function OtherRow({
   periods: BudgetPeriod[];
   rangeCount: number;
   onFactClick: (target: FactDetailTarget) => void;
+  /** Клик по плану: показать, из каких статей он собран. */
+  onPlanClick?: (target: OtherPlanTarget) => void;
   shownCategoryIds?: number[];
 }) {
   const factColor = kind === "EXPENSE" ? "rgb(220 38 38)" : "var(--t-secondary)";
@@ -1417,8 +1421,20 @@ function OtherRow({
           ? <span onClick={() => onFactClick({ categoryId: -1, categoryTitle: label, kind, periodLabel: p.label, dateFrom: p.range_start, dateTo: p.range_end, factAmount: cell.fact, excludeCategoryIds: shownCategoryIds })} className="cursor-pointer hover:underline hover:text-[var(--app-accent)]" style={{ color: factColor }}>{fmt(cell.fact)}</span>
           : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
         // У «Прочих» тоже есть план — агрегат плановых операций скрытых/некатегоризованных статей
+        // План «Прочих» — сумма нескольких статей без своей строки.
+        // По клику показываем, каких именно.
         const planEl = cell.plan
-          ? <span style={{ color: "var(--t-muted)" }}>{fmt(cell.plan)}</span>
+          ? (
+            <span
+              onClick={onPlanClick ? () => onPlanClick({
+                kind, label, year: p.year, month: p.month, periodLabel: p.label,
+              }) : undefined}
+              className={onPlanClick ? "cursor-pointer hover:underline hover:text-[var(--app-accent)]" : undefined}
+              style={{ color: "var(--t-muted)" }}
+            >
+              {fmt(cell.plan)}
+            </span>
+          )
           : cell.plan_unknown ? <PlanDot /> : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
 
         if (pk === "past") return (
@@ -1740,13 +1756,14 @@ function MobileTotRow({ label, totals, kind }: {
   );
 }
 
-function MobileOtherRow({ label, kind, cells, focusPeriod, focusIdx, onFactClick, shownCategoryIds }: {
+function MobileOtherRow({ label, kind, cells, focusPeriod, focusIdx, onFactClick, onPlanClick, shownCategoryIds }: {
   label: string;
   kind: "INCOME" | "EXPENSE";
   cells?: BudgetCell[];
   focusPeriod: BudgetPeriod | undefined;
   focusIdx: number;
   onFactClick: (target: FactDetailTarget) => void;
+  onPlanClick?: (target: OtherPlanTarget) => void;
   shownCategoryIds?: number[];
 }) {
   const cell = cells?.[focusIdx] ?? ({ plan: 0, fact: 0, deviation: 0 } as BudgetCell);
@@ -1759,7 +1776,16 @@ function MobileOtherRow({ label, kind, cells, focusPeriod, focusIdx, onFactClick
       style={{ borderColor: "var(--app-border)", background: "var(--bgt-row-bg)" }}
     >
       <div className="flex-1 text-[13px] truncate" style={{ color: "var(--t-faint)" }}>{label}</div>
-      <div className="tabular-nums text-right text-[12px] shrink-0" style={{ width: 60, color: cell.plan ? "var(--t-muted)" : "var(--bgt-dash)" }}>{cell.plan ? fmt(cell.plan) : cell.plan_unknown ? <PlanDot /> : "—"}</div>
+      <div
+        className="tabular-nums text-right text-[12px] shrink-0"
+        style={{ width: 60, color: cell.plan ? "var(--t-muted)" : "var(--bgt-dash)" }}
+        onClick={cell.plan && onPlanClick && focusPeriod ? () => onPlanClick({
+          kind, label, year: focusPeriod.year, month: focusPeriod.month,
+          periodLabel: focusPeriod.label,
+        }) : undefined}
+      >
+        {cell.plan ? fmt(cell.plan) : cell.plan_unknown ? <PlanDot /> : "—"}
+      </div>
       <div
         className="tabular-nums text-right text-[13px] font-medium shrink-0"
         style={{ width: 60, color: hasFact ? factColor : "var(--bgt-dash)", cursor: hasFact ? "pointer" : "default" }}
@@ -2345,6 +2371,7 @@ export default function BudgetMatrixPage() {
   const [planGoal, setPlanGoal] = useState<{ id: number; title: string } | null>(null);
   const [plansOpen, setPlansOpen] = useState(false);
   const [cellTarget, setCellTarget] = useState<GoalPlanCellTarget | null>(null);
+  const [otherPlanTarget, setOtherPlanTarget] = useState<OtherPlanTarget | null>(null);
   const topWithdrawByPeriod: Set<number>[] = topGoalsByPeriod(data?.withdrawal_rows, 3);
 
   const { data: finCatsAll } = useQuery<{ category_id: number; title: string; emoji?: string | null }[]>({
@@ -2382,6 +2409,7 @@ export default function BudgetMatrixPage() {
         <FactDetailModal target={factDetailTarget} onClose={() => setFactDetailTarget(null)} />
       )}
       <GoalPlanCellSheet target={cellTarget} onClose={() => setCellTarget(null)} />
+      <OtherPlanSheet target={otherPlanTarget} onClose={() => setOtherPlanTarget(null)} />
       <GoalSavingPlanSheet
         open={plansOpen || planGoal !== null}
         goalId={planGoal?.id}
@@ -2515,6 +2543,7 @@ export default function BudgetMatrixPage() {
                   focusPeriod={focusPeriod}
                   focusIdx={focusIdx}
                   onFactClick={setFactDetailTarget}
+                  onPlanClick={setOtherPlanTarget}
                   shownCategoryIds={data.income_rows.map((r) => r.category_id).filter((id): id is number => id != null)}
                 />
               </>}
@@ -2558,6 +2587,7 @@ export default function BudgetMatrixPage() {
                   focusPeriod={focusPeriod}
                   focusIdx={focusIdx}
                   onFactClick={setFactDetailTarget}
+                  onPlanClick={setOtherPlanTarget}
                   shownCategoryIds={data.expense_rows.map((r) => r.category_id).filter((id): id is number => id != null)}
                 />
               </>}
@@ -2719,6 +2749,7 @@ export default function BudgetMatrixPage() {
                       periods={periods}
                       rangeCount={rangeCount}
                       onFactClick={setFactDetailTarget}
+                  onPlanClick={setOtherPlanTarget}
                       shownCategoryIds={data.income_rows.map((r) => r.category_id).filter((id): id is number => id != null)}
                     />
                   )}
@@ -2818,6 +2849,7 @@ export default function BudgetMatrixPage() {
                       periods={periods}
                       rangeCount={rangeCount}
                       onFactClick={setFactDetailTarget}
+                  onPlanClick={setOtherPlanTarget}
                       shownCategoryIds={data.expense_rows.map((r) => r.category_id).filter((id): id is number => id != null)}
                     />
                   )}

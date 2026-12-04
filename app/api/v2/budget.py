@@ -477,6 +477,60 @@ def toggle_closure(body: ClosureToggleBody, request: Request, db: Session = Depe
 
 # ── Подсказка плана: типичная сумма (вес по похожести, устойчиво к выбросам) ─
 
+@router.get("/budget/other-breakdown")
+def other_breakdown(
+    request: Request,
+    kind: str = Query(..., pattern="^(INCOME|EXPENSE)$"),
+    year: int = Query(...),
+    month: int = Query(..., ge=1, le=12),
+    variant_id: int | None = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Из чего складывается строка «Прочие» за месяц.
+
+    Туда сливается всё, чему не досталось строки в таблице: скрытые
+    статьи и архивные. Сумма была видна, а что внутри — нет, и редкий
+    расход вроде годового интернета оставался безымянным.
+    """
+    from app.application.budget_matrix import BudgetMatrixService
+    from app.application.budget import get_active_variant, get_hidden_category_ids
+
+    user_id = get_user_id(request, db)
+    variant = get_active_variant(db, user_id, variant_id)
+    variant_id_resolved = variant.id if variant else None
+    hidden = (
+        get_hidden_category_ids(db, variant_id_resolved)
+        if variant_id_resolved else set()
+    )
+
+    rows = BudgetMatrixService(db).other_breakdown(
+        user_id,
+        kind=kind,
+        year=year,
+        month=month,
+        budget_variant_id=variant_id_resolved,
+        hidden_category_ids=hidden,
+    )
+    return {
+        "kind": kind,
+        "year": year,
+        "month": month,
+        "rows": [
+            {
+                "category_id": r["category_id"],
+                "title": r["title"],
+                "plan": float(r["plan"]),
+                "plan_manual": float(r["plan_manual"]),
+                "plan_planned": float(r["plan_planned"]),
+                "fact": float(r["fact"]),
+                "is_hidden": r["is_hidden"],
+                "is_archived": r["is_archived"],
+            }
+            for r in rows
+        ],
+    }
+
+
 @router.get("/budget/plan-suggestion")
 def plan_suggestion(
     request: Request,

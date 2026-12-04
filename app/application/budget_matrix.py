@@ -374,6 +374,103 @@ class BudgetMatrixService:
         }
 
     # ------------------------------------------------------------------
+    # Разбор строки «Прочие»
+    # ------------------------------------------------------------------
+
+    def other_breakdown(
+        self,
+        account_id: int,
+        *,
+        kind: str,
+        year: int,
+        month: int,
+        budget_variant_id: int | None = None,
+        hidden_category_ids: set | None = None,
+    ) -> List[Dict[str, Any]]:
+        """Из чего складывается «Прочие» за месяц: статья → план и факт.
+
+        В «Прочие» попадает всё, чему в таблице не досталось строки:
+        скрытые статьи и архивные. Сумма там видна, а что внутри — нет,
+        и редкий расход вроде годового интернета становился безымянным.
+
+        Считается теми же агрегаторами, что и сама строка, иначе разбивка
+        разошлась бы с итогом при первой же правке.
+        """
+        periods = self._compute_periods("month", 1, date_type(year, month, 1), year, month)
+
+        fact_map = self._aggregate_fact_bucketed(account_id, periods)
+        planned_map = self._aggregate_planned_bucketed(account_id, periods)
+        manual_map, _notes = self._load_manual_plans_ranged(account_id, periods, budget_variant_id)
+
+        categories = self.db.query(CategoryInfo).filter(
+            CategoryInfo.account_id == account_id,
+        ).all()
+        by_id = {c.category_id: c for c in categories}
+
+        # Строку в таблице получают активные несистемные статьи, кроме
+        # скрытых. Всё остальное сливается в «Прочие».
+        hidden = hidden_category_ids or set()
+        shown = {
+            c.category_id for c in categories
+            if c.category_type == kind
+            and not c.is_archived
+            and (not c.is_system or c.title == SYSTEM_CREDIT_REPAYMENT_TITLE)
+            and c.category_id not in hidden
+        }
+
+        # Системная статья «Прочие»: её собственная вписанная руками сумма
+        # — единственная ручная часть строки.
+        system_other_id = next(
+            (c.category_id for c in categories
+             if c.is_system and c.category_type == kind
+             and c.title != SYSTEM_CREDIT_REPAYMENT_TITLE),
+            None,
+        )
+
+        acc: Dict[int, Dict[str, Decimal]] = {}
+
+        def _slot(cat_id: int) -> Dict[str, Decimal]:
+            return acc.setdefault(cat_id, {"plan_manual": _ZERO, "plan_planned": _ZERO, "fact": _ZERO})
+
+        for (cat_id, k, idx), val in planned_map.items():
+            if k == kind and idx == 0 and cat_id not in shown:
+                _slot(cat_id)["plan_planned"] += val
+        for (cat_id, k, idx), val in fact_map.items():
+            if k == kind and idx == 0 and cat_id not in shown:
+                _slot(cat_id)["fact"] += val
+
+        # Ручные суммы берём только у самой «Прочие»: строка так и
+        # считается. Ручной план скрытой статьи в бюджет не попадает
+        # вовсе — это отдельная дыра, и подменять её здесь нельзя,
+        # иначе разбивка разойдётся с итогом.
+        if system_other_id is not None:
+            manual_own = manual_map.get((system_other_id, kind, 0), _ZERO)
+            if manual_own != _ZERO:
+                _slot(system_other_id)["plan_manual"] += manual_own
+
+        rows: List[Dict[str, Any]] = []
+        for cat_id, v in acc.items():
+            plan = v["plan_manual"] + v["plan_planned"]
+            if plan == _ZERO and v["fact"] == _ZERO:
+                continue
+            cat = by_id.get(cat_id)
+            rows.append({
+                "category_id": cat_id,
+                "title": cat.title if cat else "Без статьи",
+                "plan": plan,
+                "plan_manual": v["plan_manual"],
+                "plan_planned": v["plan_planned"],
+                "fact": v["fact"],
+                "is_hidden": cat_id in hidden,
+                "is_archived": bool(cat and cat.is_archived),
+                "is_system": bool(cat and cat.is_system),
+            })
+
+        # Крупное сверху: обычно ищут глазами самую заметную сумму
+        rows.sort(key=lambda r: (max(r["plan"], r["fact"])), reverse=True)
+        return rows
+
+    # ------------------------------------------------------------------
     # Period computation
     # ------------------------------------------------------------------
 
