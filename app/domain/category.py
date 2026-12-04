@@ -18,6 +18,19 @@ SYSTEM_EXPENSE_CATEGORIES = ["Прочие расходы"]
 # Special system category for credit repayment (REGULAR → CREDIT transfers)
 SYSTEM_CREDIT_REPAYMENT_TITLE = "Погашение кредитов"
 
+# Предопределённые статьи для долгов. Обычные (не системные): операция по
+# долгу — такой же расход или доход, и в бюджете ей нужна своя строка, а не
+# слив в «Прочие». Создаются по первому использованию, чтобы у тех, кто
+# долгами не пользуется, не висели две пустые строки.
+DEBT_REPAYMENT_TITLE = "Возврат долга"     # я отдаю то, что брал
+DEBT_RECEIPT_TITLE = "Получение долга"     # мне вернули то, что давал
+
+# тип статьи (= тип операции) -> название
+DEBT_CATEGORY_FOR = {
+    CATEGORY_TYPE_EXPENSE: DEBT_REPAYMENT_TITLE,
+    CATEGORY_TYPE_INCOME: DEBT_RECEIPT_TITLE,
+}
+
 
 class Category:
     """

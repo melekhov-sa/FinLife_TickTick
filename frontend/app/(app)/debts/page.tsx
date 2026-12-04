@@ -30,6 +30,8 @@ interface DebtPayment {
   amount: number;
   paid_date: string;
   note: string;
+  /** Платёж пришёл из расхода/дохода — снимается только отменой операции */
+  from_operation?: boolean;
 }
 
 interface Debt {
@@ -372,15 +374,27 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
                   <span className="flex-1 text-right text-[13px] font-semibold tabular-nums" style={{ color: "var(--c-success-ink)" }}>
                     +{fmt(p.amount)} {cur(debt.currency)}
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Удалить платёж"
-                    className="w-7 h-7 flex items-center justify-center rounded-md transition-colors hover:bg-red-500/10"
-                    style={{ color: "var(--t-faint)" }}
-                    onClick={() => run(() => api.delete(`/api/v2/debts/${debt.debt_id}/payments/${p.payment_id}`))}
-                  >
-                    <Trash2 size={12} />
-                  </button>
+                  {p.from_operation ? (
+                    /* Удалять нельзя: расход остался бы, а долг
+                       переоткрылся. Снимается отменой операции. */
+                    <span
+                      className="text-[10.5px] px-1.5 py-0.5 rounded"
+                      style={{ color: "var(--t-faint)", background: "var(--app-card-bg)" }}
+                      title="Платёж создан операцией — отмените операцию"
+                    >
+                      из операции
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Удалить платёж"
+                      className="w-7 h-7 flex items-center justify-center rounded-md transition-colors hover:bg-red-500/10"
+                      style={{ color: "var(--t-faint)" }}
+                      onClick={() => run(() => api.delete(`/api/v2/debts/${debt.debt_id}/payments/${p.payment_id}`))}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

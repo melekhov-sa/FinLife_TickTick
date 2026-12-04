@@ -29,6 +29,27 @@ import { useToast } from "@/components/primitives/Toast";
 
 type OpType = "INCOME" | "EXPENSE" | "TRANSFER";
 
+/** Открытый долг — для выбора в операции «Возврат / Получение долга». */
+interface DebtOption {
+  debt_id: number;
+  direction: "LENT" | "BORROWED";
+  counterparty: string;
+  remaining: number;
+  currency: string;
+  due_date: string | null;
+  status: "OPEN" | "CLOSED";
+}
+
+/**
+ * Предопределённые статьи для операций по долгу. Названия совпадают с
+ * app/domain/category.py: статью подставляет бэкенд, здесь они нужны
+ * только чтобы узнать её в списке — выбрал статью, значит ждём долг.
+ */
+const DEBT_CATEGORY_TITLE: Record<"INCOME" | "EXPENSE", string> = {
+  EXPENSE: "Возврат долга",
+  INCOME: "Получение долга",
+};
+
 interface GoalWalletItem {
   wallet_id: number;
   amount: string;
@@ -129,6 +150,9 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   const [fromGoalId, setFromGoalId] = useState<number | "">(initialValues?.fromGoalId ?? "");
   const [toGoalId, setToGoalId] = useState<number | "">(initialValues?.toGoalId ?? "");
 
+  // Погашение долга этой же операцией
+  const [debtId, setDebtId] = useState<number | "">("");
+
   // Subscription coverage
   const [subOpen, setSubOpen] = useState(false);
   const [subSubscriptionId, setSubSubscriptionId] = useState<number | "">("");
@@ -155,6 +179,15 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
     queryKey: ["fin-categories"],
     queryFn: () => api.get<FinCategoryItem[]>("/api/v2/fin-categories"),
     staleTime: 5 * 60_000,
+    enabled: opType === "INCOME" || opType === "EXPENSE",
+  });
+
+  // Открытые долги: расходом гасят «я должен», доходом — «мне должны».
+  // Ключ тот же, что на странице долгов, — кэш общий.
+  const { data: debtsData } = useQuery<{ items: DebtOption[] }>({
+    queryKey: ["debts", "OPEN"],
+    queryFn: () => api.get<{ items: DebtOption[] }>("/api/v2/debts?status=OPEN"),
+    staleTime: 60_000,
     enabled: opType === "INCOME" || opType === "EXPENSE",
   });
 
@@ -284,6 +317,49 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
     return opts;
   }, [freqCats, finCats, opType]);
 
+  // Долги, которые эта операция может погасить. Пусто — поля нет вовсе,
+  // чтобы у тех, кто долгами не пользуется, не висел лишний селект.
+  const debtChoices = useMemo(() => {
+    if (opType !== "INCOME" && opType !== "EXPENSE") return [];
+    const want = opType === "EXPENSE" ? "BORROWED" : "LENT";
+    return (debtsData?.items ?? [])
+      .filter((d) => d.status === "OPEN" && d.direction === want && d.remaining > 0)
+      .sort((a, b) => {
+        // С ближайшим сроком — выше; бессрочные в конец
+        if (!a.due_date !== !b.due_date) return a.due_date ? -1 : 1;
+        if (a.due_date && b.due_date) return a.due_date.localeCompare(b.due_date);
+        return b.remaining - a.remaining;
+      });
+  }, [debtsData, opType]);
+
+  const debtOptions: SelectOption[] = useMemo(() => [
+    { value: "", label: "— не гасит долг —" },
+    ...debtChoices.map((d) => ({
+      value: String(d.debt_id),
+      label: `${d.counterparty} · осталось ${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(d.remaining)} ${CURRENCY_SYMBOL[d.currency] ?? d.currency}`,
+    })),
+  ], [debtChoices]);
+
+  const selectedDebt = debtChoices.find((d) => d.debt_id === debtId) ?? null;
+
+  // Выбрана статья «Возврат долга», а долг — нет: остаток не уменьшится,
+  // и операция окажется обычным расходом. Молчать об этом нельзя.
+  const debtCategoryTitle =
+    opType === "INCOME" || opType === "EXPENSE" ? DEBT_CATEGORY_TITLE[opType] : null;
+  const debtCategoryChosen = useMemo(() => {
+    if (!categoryId || !debtCategoryTitle) return false;
+    const cat = (finCats ?? []).find((c) => c.category_id === Number(categoryId));
+    return cat?.title === debtCategoryTitle;
+  }, [categoryId, finCats, debtCategoryTitle]);
+
+  // Переплата: долг закроется, а лишнее останется просто расходом.
+  const debtOverpay = useMemo(() => {
+    if (!selectedDebt) return null;
+    const val = parseFloat(amount);
+    if (isNaN(val) || val <= selectedDebt.remaining) return null;
+    return val - selectedDebt.remaining;
+  }, [selectedDebt, amount]);
+
   const subscriptionOptions: SelectOption[] = useMemo(() => [
     { value: "", label: "— выберите подписку —" },
     ...(subscriptions ?? []).map((s) => ({ value: String(s.id), label: s.name })),
@@ -350,6 +426,10 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   useEffect(() => {
     if (!initialValues?.categoryId) setCategoryId("");
   }, [opType, initialValues?.categoryId]);
+
+  // Долг привязан к направлению операции: сменили тип — прежний выбор
+  // стал бы погашением не того долга.
+  useEffect(() => { setDebtId(""); }, [opType]);
 
   // Reset subscription section when opType changes away from EXPENSE
   useEffect(() => {
@@ -439,6 +519,9 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
         body.suggested_category_id = suggestions[0].category_id;
       }
     }
+    if ((opType === "INCOME" || opType === "EXPENSE") && debtId) {
+      body.debt_id = debtId;
+    }
     if (opType === "EXPENSE" && subSubscriptionId) {
       body.sub_subscription_id = subSubscriptionId;
       body.sub_payer_type = subPayerType;
@@ -514,6 +597,12 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       qc.invalidateQueries({ queryKey: ["plan"] });
       qc.invalidateQueries({ queryKey: ["wallets"] });
       qc.invalidateQueries({ queryKey: ["goals"] });
+      // Остаток по долгу изменился — иначе следующая операция покажет
+      // прежние 5 000 вместо 4 000.
+      if (debtId) {
+        qc.invalidateQueries({ queryKey: ["debts"] });
+        qc.invalidateQueries({ queryKey: ["fin-categories"] });
+      }
       if (listId) {
         qc.invalidateQueries({ queryKey: ["list-transactions", Number(listId)] });
         qc.invalidateQueries({ queryKey: ["list-summary", Number(listId)] });
@@ -812,6 +901,56 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
                     </div>
                   );
                 })()}
+              </FormRow>
+            )}
+
+            {/* Погашение долга: отдельное поле рядом со статьёй. Расходом
+                гасят «я должен», доходом — «мне должны»; статью бэкенд
+                подставит сам, если своя не выбрана. */}
+            {debtChoices.length > 0 && (
+              <FormRow
+                label={opType === "EXPENSE" ? "Возврат долга" : "Получение долга"}
+                hint={
+                  opType === "EXPENSE"
+                    ? "Остаток по долгу уменьшится на сумму операции"
+                    : "Остаток по тому, что вам должны, уменьшится"
+                }
+              >
+                <Select
+                  value={debtId}
+                  onChange={(v) => setDebtId(v ? Number(v) : "")}
+                  options={debtOptions}
+                  placeholder="— не гасит долг —"
+                />
+                {selectedDebt && (
+                  <p className="text-[11px] mt-1.5 leading-snug" style={{ color: "var(--t-faint)" }}>
+                    Осталось{" "}
+                    <span className="font-semibold" style={{ color: "var(--t-secondary)" }}>
+                      {new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(selectedDebt.remaining)}
+                    </span>
+                    {debtOverpay === null && parseFloat(amount) > 0 && (
+                      <>
+                        {" → после операции "}
+                        <span className="font-semibold" style={{ color: "var(--t-secondary)" }}>
+                          {new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(selectedDebt.remaining - parseFloat(amount))}
+                        </span>
+                      </>
+                    )}
+                    {!categoryId && `. Статья — «${debtCategoryTitle}»`}
+                  </p>
+                )}
+                {debtOverpay !== null && (
+                  <p className="text-[11px] mt-1.5 leading-snug text-amber-500">
+                    Это больше остатка на{" "}
+                    {new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(debtOverpay)}
+                    {" "}— долг закроется, лишнее останется обычной операцией.
+                  </p>
+                )}
+                {!debtId && debtCategoryChosen && (
+                  <p className="text-[11px] mt-1.5 leading-snug text-amber-500">
+                    Статья выбрана, а долг — нет: остаток по долгу не уменьшится.
+                  </p>
+                )}
               </FormRow>
             )}
 

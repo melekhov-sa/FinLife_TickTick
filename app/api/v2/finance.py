@@ -4,7 +4,7 @@ GET  /api/v2/fin-categories    — list financial categories (INCOME / EXPENSE)
 GET  /api/v2/transactions      — paginated transaction feed with filters
 POST /api/v2/transactions      — create income / expense / transfer
 """
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
@@ -1210,6 +1210,9 @@ class CreateTransactionRequest(BaseModel):
     from_goal_id: int | None = None       # for SAVINGS wallets
     to_goal_id: int | None = None         # for SAVINGS wallets
     # Subscription coverage
+    # Погашение долга этой же операцией: расход гасит «я должен»,
+    # доход — «мне должны».
+    debt_id: int | None = None
     sub_subscription_id: int | None = None
     sub_payer_type: str | None = None     # SELF or MEMBER
     sub_member_id: int | None = None
@@ -1246,6 +1249,23 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
         except ValueError:
             raise HTTPException(status_code=400, detail="Некорректный формат даты occurred_at")
 
+    category_id = body.category_id
+
+    # Долг проверяем до создания операции: иначе отказ оставил бы
+    # операцию без парного платежа.
+    if body.debt_id is not None:
+        _check_debt_for_payment(db, user_id, body.debt_id, body.operation_type)
+        if category_id is None:
+            # Статью подставляем сами: «Возврат долга» или «Получение
+            # долга». Без неё операция ушла бы в «Прочие», и в бюджете
+            # возврат долга было бы не отличить от неразобранного.
+            from app.application.categories import EnsureDebtCategoriesUseCase
+            category_id = EnsureDebtCategoriesUseCase(db).execute(
+                account_id=user_id,
+                category_type=body.operation_type,
+                actor_user_id=user_id,
+            )
+
     # Pre-validate subscription coverage before creating the transaction
     has_coverage = bool(body.sub_subscription_id and body.sub_start_date and body.sub_end_date)
     if has_coverage:
@@ -1278,7 +1298,7 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
                 wallet_id=body.wallet_id,
                 amount=amount,
                 currency=currency,
-                category_id=body.category_id,
+                category_id=category_id,
                 description=body.description,
                 occurred_at=tx_occurred_at,
                 actor_user_id=user_id,
@@ -1294,7 +1314,7 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
                 wallet_id=body.wallet_id,
                 amount=amount,
                 currency=currency,
-                category_id=body.category_id,
+                category_id=category_id,
                 description=body.description,
                 occurred_at=tx_occurred_at,
                 actor_user_id=user_id,
@@ -1348,10 +1368,21 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
             amount=amount,
             wallet_id=body.wallet_id,
             suggested_category_id=body.suggested_category_id,
-            chosen_category_id=body.category_id,
-            accepted=(body.category_id == body.suggested_category_id),
+            chosen_category_id=category_id,
+            accepted=(category_id == body.suggested_category_id),
         ))
         db.commit()
+
+    # Погашение долга: платёж создаётся после операции, с ссылкой на
+    # неё — чтобы отмена операции сняла и платёж.
+    if body.debt_id is not None and tx_id:
+        _register_debt_payment(
+            db, user_id,
+            debt_id=body.debt_id,
+            transaction_id=tx_id,
+            amount=amount,
+            when=(tx_occurred_at.date() if tx_occurred_at else date.today()),
+        )
 
     # Set list_id / budget_month on the read model (not event-sourced)
     if (body.list_id is not None or body.budget_month) and tx_id:
@@ -1364,6 +1395,115 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
             db.commit()
 
     return {"id": tx_id}
+
+
+def _unregister_debt_payment(db: Session, account_id: int, transaction_id: int) -> None:
+    """Убрать платёж, созданный отменённой операцией, и открыть долг."""
+    from app.infrastructure.db.models import DebtModel, DebtPaymentModel
+
+    payments = db.query(DebtPaymentModel).filter(
+        DebtPaymentModel.account_id == account_id,
+        DebtPaymentModel.transaction_id == transaction_id,
+    ).all()
+    if not payments:
+        return
+
+    debt_ids = {p.debt_id for p in payments}
+    for p in payments:
+        db.delete(p)
+    db.flush()
+
+    for debt_id in debt_ids:
+        debt = db.query(DebtModel).filter(
+            DebtModel.debt_id == debt_id,
+            DebtModel.account_id == account_id,
+        ).first()
+        if debt is None:
+            continue
+        paid = db.query(func.coalesce(func.sum(DebtPaymentModel.amount), 0)).filter(
+            DebtPaymentModel.debt_id == debt_id,
+            DebtPaymentModel.account_id == account_id,
+        ).scalar() or Decimal("0")
+        if Decimal(str(paid)) < debt.amount and debt.status != "OPEN":
+            debt.status = "OPEN"
+            debt.closed_at = None
+    db.commit()
+
+
+_DEBT_DIRECTION_FOR = {"EXPENSE": "BORROWED", "INCOME": "LENT"}
+
+
+def _check_debt_for_payment(db: Session, account_id: int, debt_id: int, op_type: str):
+    """Долг существует, открыт и соответствует типу операции.
+
+    Расходом гасят «я должен», доходом — «мне должны». Без проверки
+    операция тихо списывала бы не тот долг.
+    """
+    from app.infrastructure.db.models import DebtModel
+
+    want = _DEBT_DIRECTION_FOR.get(op_type)
+    if want is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Долг можно погасить только расходом или доходом",
+        )
+
+    debt = db.query(DebtModel).filter(
+        DebtModel.debt_id == debt_id,
+        DebtModel.account_id == account_id,
+    ).first()
+    if debt is None:
+        raise HTTPException(status_code=404, detail="Долг не найден")
+    if debt.status != "OPEN":
+        raise HTTPException(status_code=400, detail="Долг уже закрыт")
+    if debt.direction != want:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Расходом гасят долг «я должен», доходом — «мне должны»"
+            ),
+        )
+    return debt
+
+
+def _register_debt_payment(
+    db: Session, account_id: int, *,
+    debt_id: int, transaction_id: int, amount: Decimal, when: date,
+) -> None:
+    """Записать платёж по долгу из операции и закрыть долг, если погашен.
+
+    Направление проверяется: расходом гасят «я должен», доходом —
+    «мне должны». Иначе операция тихо списывала бы не тот долг.
+    """
+    from app.infrastructure.db.models import DebtModel, DebtPaymentModel
+
+    debt = db.query(DebtModel).filter(
+        DebtModel.debt_id == debt_id,
+        DebtModel.account_id == account_id,
+    ).first()
+    if debt is None:
+        raise HTTPException(status_code=404, detail="Долг не найден")
+    if debt.status != "OPEN":
+        raise HTTPException(status_code=400, detail="Долг уже закрыт")
+
+    db.add(DebtPaymentModel(
+        debt_id=debt.debt_id,
+        account_id=account_id,
+        amount=amount,
+        paid_date=when,
+        note="",
+        transaction_id=transaction_id,
+    ))
+    db.flush()
+
+    paid = db.query(func.coalesce(func.sum(DebtPaymentModel.amount), 0)).filter(
+        DebtPaymentModel.debt_id == debt.debt_id,
+        DebtPaymentModel.account_id == account_id,
+    ).scalar() or Decimal("0")
+    if Decimal(str(paid)) >= debt.amount:
+        debt.status = "CLOSED"
+        debt.closed_at = datetime.now(timezone.utc)
+    db.commit()
 
 
 def _parse_budget_month(value: str) -> date:
@@ -1455,3 +1595,7 @@ def cancel_transaction(transaction_id: int, request: Request, db: Session = Depe
         )
     except TransactionValidationError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+    # Снимаем парный платёж по долгу: без этого долг остался бы
+    # погашенным, хотя деньги вернулись.
+    _unregister_debt_payment(db, user_id, transaction_id)

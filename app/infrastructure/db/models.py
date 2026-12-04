@@ -1124,6 +1124,10 @@ class DebtPaymentModel(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(precision=20, scale=2), nullable=False)
     paid_date: Mapped[date_type] = mapped_column(Date, nullable=False)
     note: Mapped[str] = mapped_column(String(500), nullable=False, server_default="")
+    # Операция, из которой создан платёж. Без этой связи отмена операции
+    # оставляла бы платёж висеть: долг считался бы погашенным, хотя
+    # денег не уходило.
+    transaction_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
     )

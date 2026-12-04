@@ -123,6 +123,8 @@ def _serialize(d: DebtModel, paid: Decimal, payments: list[DebtPaymentModel] | N
                 "amount": float(p.amount),
                 "paid_date": p.paid_date.isoformat(),
                 "note": p.note or "",
+                # Платёж из операции удалить здесь нельзя — см. delete_payment
+                "from_operation": p.transaction_id is not None,
             }
             for p in payments
         ]
@@ -279,6 +281,14 @@ def delete_payment(debt_id: int, payment_id: int, request: Request, db: Session 
     ).first()
     if not p:
         raise HTTPException(404, "Платёж не найден")
+    if p.transaction_id is not None:
+        # Платёж пришёл из операции. Удалить его здесь значило бы
+        # переоткрыть долг, оставив расход на месте: деньги ушли, а долг
+        # снова висит. Отменять надо операцию — она снимет и платёж.
+        raise HTTPException(
+            400,
+            "Этот платёж создан операцией — отмените саму операцию",
+        )
     db.delete(p)
     db.flush()
 

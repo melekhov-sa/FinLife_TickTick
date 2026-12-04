@@ -15,6 +15,7 @@ from app.domain.category import (
     SYSTEM_INCOME_CATEGORIES,
     SYSTEM_EXPENSE_CATEGORIES,
     SYSTEM_CREDIT_REPAYMENT_TITLE,
+    DEBT_CATEGORY_FOR,
 )
 from app.readmodels.projectors.categories import CategoriesProjector
 
@@ -80,6 +81,49 @@ class EnsureSystemCategoriesUseCase:
                 is_system=True,
                 actor_user_id=actor_user_id,
             )
+
+
+class EnsureDebtCategoriesUseCase:
+    """Статья под операцию по долгу — создать, если её ещё нет.
+
+    Платёж по долгу теперь можно завести прямо расходом или доходом, и
+    этой операции нужна статья: иначе она уйдёт в «Прочие» и в бюджете
+    возврат долга будет не отличить от неразобранного.
+
+    Статьи обычные, не системные: их можно переименовать, скрыть и
+    планировать, как любую другую строку. Создаём по первому
+    использованию — у тех, кто долгами не пользуется, лишних строк в
+    бюджете не появится.
+    """
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.create_use_case = CreateCategoryUseCase(db)
+
+    def execute(self, account_id: int, category_type: str,
+                actor_user_id: int | None = None) -> int:
+        """Вернуть id статьи для операции такого типа (создав при нужде)."""
+        title = DEBT_CATEGORY_FOR.get(category_type)
+        if title is None:
+            raise CategoryValidationError(
+                "Статья по долгу бывает только у дохода или расхода"
+            )
+
+        existing = self.db.query(CategoryInfo).filter(
+            CategoryInfo.account_id == account_id,
+            CategoryInfo.title == title,
+            CategoryInfo.category_type == category_type,
+        ).order_by(CategoryInfo.is_archived).first()   # живая важнее архивной
+        if existing:
+            return existing.category_id
+
+        return self.create_use_case.execute(
+            account_id=account_id,
+            title=title,
+            category_type=category_type,
+            is_system=False,
+            actor_user_id=actor_user_id,
+        )
 
 
 class CreateCategoryUseCase:
