@@ -180,6 +180,10 @@ export function PlanDot() {
 
 export function sectionTint(label: string): string {
   const l = label.toLowerCase();
+  // Долги раньше были одним блоком, и по строке нельзя было понять, это
+  // я должен или мне должны. Теперь их два, и цвет говорит направление.
+  if (l.includes("возвращение долг")) return "color-mix(in srgb, var(--c-success-ink) 9%, var(--bgt-section-bg))";
+  if (l.includes("долг")) return "color-mix(in srgb, var(--c-danger-ink) 7%, var(--bgt-section-bg))";
   if (l.includes("доход")) return "color-mix(in srgb, var(--c-success-ink) 9%, var(--bgt-section-bg))";
   if (l.includes("расход")) return "color-mix(in srgb, var(--c-danger-ink) 7%, var(--bgt-section-bg))";
   if (l.includes("отложен") || l.includes("взять")) return "color-mix(in srgb, var(--c-warning-ink) 9%, var(--bgt-section-bg))";
@@ -189,6 +193,8 @@ export function sectionTint(label: string): string {
 
 export function sectionEmoji(label: string): string {
   const l = label.toLowerCase();
+  if (l.includes("возвращение долг")) return "🤝";
+  if (l.includes("долг")) return "🧾";
   if (l.includes("доход")) return "💰";
   if (l.includes("расход")) return "💸";
   if (l.includes("отложен") || l.includes("взять")) return "🏧";

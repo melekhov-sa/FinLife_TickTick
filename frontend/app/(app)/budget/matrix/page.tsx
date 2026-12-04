@@ -702,12 +702,16 @@ function SectionHeaderRow({
   expanded,
   onToggle,
   action,
+  hint,
 }: {
   label: string;
   colSpan: number;
   expanded: boolean;
   onToggle: () => void;
   action?: React.ReactNode;
+  /** Подпись рядом с названием: у долгов она снимает вопрос
+   *  «это я должен или мне должны». */
+  hint?: string;
 }) {
   return (
     <tr
@@ -725,6 +729,11 @@ function SectionHeaderRow({
           <span className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: "var(--t-muted)" }}>
             {label}
           </span>
+          {hint && (
+            <span className="text-[10.5px] lowercase tracking-normal" style={{ color: "var(--t-faint)" }}>
+              · {hint}
+            </span>
+          )}
           {action && <span className="ml-auto" onClick={(e) => e.stopPropagation()}>{action}</span>}
         </div>
       </td>
@@ -1427,10 +1436,7 @@ function DebtDataRow({
           </React.Fragment>
         );
         if (pk === "current") {
-          // Остаток считает бэкенд — по каждой статье внутри «Прочих»
-          // отдельно. План − факт здесь врал: неоплаченная плановая
-          // операция «съедалась» фактом по совсем другим статьям.
-          const rem = cell.plan_rest ?? (cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0);
+          const rem = cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0;
           return (
             <React.Fragment key={i}>
               <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>
@@ -1538,7 +1544,10 @@ function OtherRow({
           </React.Fragment>
         );
         if (pk === "current") {
-          const rem = cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0;
+          // Остаток считает бэкенд — по каждой статье внутри «Прочих»
+          // отдельно. План − факт здесь врал: неоплаченная плановая
+          // операция «съедалась» фактом по совсем другим статьям.
+          const rem = cell.plan_rest ?? (cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0);
           return (
             <React.Fragment key={i}>
               <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>
@@ -1559,8 +1568,10 @@ function OtherRow({
 
 // ── Mobile view components ───────────────────────────────────────────────────
 
-function MobileSecHead({ label, expanded, onToggle, action }: {
+function MobileSecHead({ label, expanded, onToggle, action, hint }: {
   label: string; expanded: boolean; onToggle: () => void; action?: React.ReactNode;
+  /** Подпись рядом с названием — у долгов снимает вопрос о направлении. */
+  hint?: string;
 }) {
   return (
     <div
@@ -1573,6 +1584,7 @@ function MobileSecHead({ label, expanded, onToggle, action }: {
         : <ChevronRightSm size={12} style={{ color: "var(--t-muted)" }} />}
       <span className="text-[12px] leading-none">{sectionEmoji(label)}</span>
       <span className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: "var(--t-muted)" }}>{label}</span>
+      {hint && <span className="text-[10.5px]" style={{ color: "var(--t-faint)" }}>· {hint}</span>}
       {action && <span className="ml-auto" onClick={(e) => e.stopPropagation()}>{action}</span>}
     </div>
   );
@@ -1936,11 +1948,14 @@ export default function BudgetMatrixPage() {
   );
 
   // Section collapse — persisted in localStorage
-  const [sections, setSectionsState] = useState<{ incomeOpen: boolean; expenseOpen: boolean; goalsOpen: boolean; withdrawOpen: boolean; debtsOpen: boolean }>(() => {
+  // Долги свёрнуты по умолчанию: это справка, а не то, что правят каждый
+  // день. Ключи новые (debtInOpen/debtOutOpen) — чтобы у тех, у кого в
+  // localStorage лежит старый debtsOpen: true, блоки тоже были закрыты.
+  const [sections, setSectionsState] = useState<{ incomeOpen: boolean; expenseOpen: boolean; goalsOpen: boolean; withdrawOpen: boolean; debtInOpen: boolean; debtOutOpen: boolean }>(() => {
     try {
       const s = JSON.parse(localStorage.getItem("bgt_sections") || "{}");
-      return { incomeOpen: s.incomeOpen ?? true, expenseOpen: s.expenseOpen ?? true, goalsOpen: s.goalsOpen ?? true, withdrawOpen: s.withdrawOpen ?? true, debtsOpen: s.debtsOpen ?? true };
-    } catch { return { incomeOpen: true, expenseOpen: true, goalsOpen: true, withdrawOpen: true, debtsOpen: true }; }
+      return { incomeOpen: s.incomeOpen ?? true, expenseOpen: s.expenseOpen ?? true, goalsOpen: s.goalsOpen ?? true, withdrawOpen: s.withdrawOpen ?? true, debtInOpen: s.debtInOpen ?? false, debtOutOpen: s.debtOutOpen ?? false };
+    } catch { return { incomeOpen: true, expenseOpen: true, goalsOpen: true, withdrawOpen: true, debtInOpen: false, debtOutOpen: false }; }
   });
 
   function setSections(updater: (prev: typeof sections) => typeof sections) {
@@ -1951,12 +1966,13 @@ export default function BudgetMatrixPage() {
     });
   }
 
-  const { incomeOpen, expenseOpen, goalsOpen, withdrawOpen, debtsOpen } = sections;
+  const { incomeOpen, expenseOpen, goalsOpen, withdrawOpen, debtInOpen, debtOutOpen } = sections;
   const setIncomeOpen  = (v: boolean) => setSections(p => ({ ...p, incomeOpen: v }));
   const setExpenseOpen = (v: boolean) => setSections(p => ({ ...p, expenseOpen: v }));
   const setGoalsOpen   = (v: boolean) => setSections(p => ({ ...p, goalsOpen: v }));
   const setWithdrawOpen= (v: boolean) => setSections(p => ({ ...p, withdrawOpen: v }));
-  const setDebtsOpen   = (v: boolean) => setSections(p => ({ ...p, debtsOpen: v }));
+  const setDebtInOpen  = (v: boolean) => setSections(p => ({ ...p, debtInOpen: v }));
+  const setDebtOutOpen = (v: boolean) => setSections(p => ({ ...p, debtOutOpen: v }));
 
   const [planEditTarget, setPlanEditTarget] = useState<PlanEditTarget | null>(null);
   const [factDetailTarget, setFactDetailTarget] = useState<FactDetailTarget | null>(null);
@@ -2369,7 +2385,12 @@ export default function BudgetMatrixPage() {
     const catRem: Record<number, number[]> = {};
     const goalRem: Record<number, number[]> = {};
     const wdRem: Record<number, number[]> = {};
-    const section = { income: zeros(), expense: zeros(), goal: zeros(), withdrawal: zeros() };
+    const section = {
+      income: zeros(), expense: zeros(), goal: zeros(), withdrawal: zeros(),
+      // Долги считаются отдельно и в income/expense не входят: платёж по
+      // долгу уже учтён операцией в строке статьи, и сложение задвоило бы.
+      debtIn: zeros(), debtOut: zeros(),
+    };
 
     const cats = (rows: BudgetRow[] | undefined, sec: "income" | "expense") => {
       // листья: остаток + вклад в раздел
@@ -2426,6 +2447,16 @@ export default function BudgetMatrixPage() {
     };
     goals(data?.goal_rows, "goal", "goal", goalRem);
     goals(data?.withdrawal_rows, "withdrawal", "withdrawal", wdRem);
+
+    const debts = (rows: BudgetDebtRow[] | undefined, sec: "debtIn" | "debtOut") => {
+      for (const row of rows ?? []) {
+        for (let i = 0; i < n; i++) {
+          section[sec][i] += clamp(row.cells[i], getPeriodKind(periods[i]));
+        }
+      }
+    };
+    debts(data?.debt_lent?.rows, "debtIn");
+    debts(data?.debt_borrowed?.rows, "debtOut");
 
     return { section, catRem, goalRem, wdRem };
   }, [data, periods, closureSet]);
@@ -2671,15 +2702,13 @@ export default function BudgetMatrixPage() {
                 <MobileTotRow label="Итого взять" totals={data.withdrawal_totals} kind="income" />
               </>}
 
-              {/* ДОЛГИ СО СРОКОМ */}
-              {(data.debt_lent?.rows.length || data.debt_borrowed?.rows.length) ? <>
-                <MobileSecHead label="Долги" expanded={debtsOpen} onToggle={() => setDebtsOpen(!debtsOpen)} />
-                {debtsOpen && (data.debt_lent?.rows ?? []).map((row) => (
+              {/* ВОЗВРАЩЕНИЕ ДОЛГОВ (мне должны) */}
+              {data.debt_lent?.rows.length ? <>
+                <MobileSecHead label="Возвращение долгов" hint="мне вернут" expanded={debtInOpen} onToggle={() => setDebtInOpen(!debtInOpen)} />
+                {debtInOpen && data.debt_lent.rows.map((row) => (
                   <MobileDebtRow key={`m-dl-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="income" />
                 ))}
-                {debtsOpen && (data.debt_borrowed?.rows ?? []).map((row) => (
-                  <MobileDebtRow key={`m-db-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="expense" />
-                ))}
+                <MobileTotRow label="Итого вернут" totals={data.debt_lent} kind="income" />
               </> : null}
 
               {/* РАСХОДЫ */}
@@ -2707,6 +2736,15 @@ export default function BudgetMatrixPage() {
                 />
               </>}
               <MobileTotRow label="Итого расходы" totals={data.expense_totals} kind="expense" />
+
+              {/* ДОЛГИ (я должен) */}
+              {data.debt_borrowed?.rows.length ? <>
+                <MobileSecHead label="Долги" hint="я отдам" expanded={debtOutOpen} onToggle={() => setDebtOutOpen(!debtOutOpen)} />
+                {debtOutOpen && data.debt_borrowed.rows.map((row) => (
+                  <MobileDebtRow key={`m-db-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="expense" />
+                ))}
+                <MobileTotRow label="Итого отдать" totals={data.debt_borrowed} kind="expense" />
+              </> : null}
 
               {/* ОТЛОЖИТЬ */}
               {data.goal_rows.length > 0 && <>
@@ -2877,6 +2915,39 @@ export default function BudgetMatrixPage() {
                     remaining={rem.section.income}
                   />
 
+                  {/* ── ВОЗВРАЩЕНИЕ ДОЛГОВ (мне должны) ── */}
+                  {data.debt_lent?.rows.length ? (
+                    <>
+                      <SectionHeaderRow
+                        label="Возвращение долгов"
+                        hint="мне вернут"
+                        colSpan={totalCols}
+                        expanded={debtInOpen}
+                        onToggle={() => setDebtInOpen(!debtInOpen)}
+                      />
+                      {debtInOpen && data.debt_lent.rows.map((row) => (
+                        <DebtDataRow
+                          key={`dl-${row.debt_id}`}
+                          row={row}
+                          periods={periods}
+                          rangeCount={rangeCount}
+                          kind="income"
+                        />
+                      ))}
+                      {/* Итог виден и у свёрнутого блока — как у доходов
+                          и расходов. Блок закрыт по умолчанию, и прятать
+                          вместе с ним сумму значило бы не показать ничего. */}
+                      <TotalsRow
+                        label="Итого вернут"
+                        totals={data.debt_lent}
+                        kind="income"
+                        periodCount={rangeCount}
+                        periods={periods}
+                        remaining={rem.section.debtIn}
+                      />
+                    </>
+                  ) : null}
+
                   {/* ── ВЗЯТЬ ИЗ ОТЛОЖЕННОГО ── */}
                   {data.withdrawal_rows.length > 0 && (
                     <>
@@ -2977,6 +3048,36 @@ export default function BudgetMatrixPage() {
                     remaining={rem.section.expense}
                   />
 
+                  {/* ── ДОЛГИ (я должен) ── */}
+                  {data.debt_borrowed?.rows.length ? (
+                    <>
+                      <SectionHeaderRow
+                        label="Долги"
+                        hint="я отдам"
+                        colSpan={totalCols}
+                        expanded={debtOutOpen}
+                        onToggle={() => setDebtOutOpen(!debtOutOpen)}
+                      />
+                      {debtOutOpen && data.debt_borrowed.rows.map((row) => (
+                        <DebtDataRow
+                          key={`db-${row.debt_id}`}
+                          row={row}
+                          periods={periods}
+                          rangeCount={rangeCount}
+                          kind="expense"
+                        />
+                      ))}
+                      <TotalsRow
+                        label="Итого отдать"
+                        totals={data.debt_borrowed}
+                        kind="expense"
+                        periodCount={rangeCount}
+                        periods={periods}
+                        remaining={rem.section.debtOut}
+                      />
+                    </>
+                  ) : null}
+
                   {/* ── ОТЛОЖИТЬ ── */}
                   {data.goal_rows.length > 0 && (
                     <>
@@ -3041,36 +3142,6 @@ export default function BudgetMatrixPage() {
                       />
                     </>
                   )}
-
-                  {/* ── ДОЛГИ СО СРОКОМ ── */}
-                  {(data.debt_lent?.rows.length || data.debt_borrowed?.rows.length) ? (
-                    <>
-                      <SectionHeaderRow
-                        label="Долги"
-                        colSpan={totalCols}
-                        expanded={debtsOpen}
-                        onToggle={() => setDebtsOpen(!debtsOpen)}
-                      />
-                      {debtsOpen && (data.debt_lent?.rows ?? []).map((row) => (
-                        <DebtDataRow
-                          key={`dl-${row.debt_id}`}
-                          row={row}
-                          periods={periods}
-                          rangeCount={rangeCount}
-                          kind="income"
-                        />
-                      ))}
-                      {debtsOpen && (data.debt_borrowed?.rows ?? []).map((row) => (
-                        <DebtDataRow
-                          key={`db-${row.debt_id}`}
-                          row={row}
-                          periods={periods}
-                          rangeCount={rangeCount}
-                          kind="expense"
-                        />
-                      ))}
-                    </>
-                  ) : null}
 
                   {/* ── РЕЗУЛЬТАТ ── */}
                   <ResultRow result={data.result} periodCount={rangeCount} periods={periods} />

@@ -118,3 +118,68 @@ class TestDebtsInBudget:
 
         v = _view(db_session, count=2, year=2026, month=12)
         assert _cells(v["debt_lent"])[0] == Decimal("25000")
+
+
+class TestDebtsStayOutOfTheTotals:
+    """Долги — отдельные блоки, в «Итого доходы/расходы» они не входят.
+
+    Платёж по долгу теперь можно завести самой операцией: расход уходит
+    в статью «Возврат долга» и уже посчитан в расходах. Сложи сюда ещё
+    и строку долга — та же тысяча встанет в итог дважды.
+
+    Ровно так же устроены накопления: у них свой «Итого отложить», а в
+    операционный результат они намеренно не входят.
+    """
+
+    def _expense(self, db, cid, amount, when):
+        from app.infrastructure.db.models import CategoryInfo, TransactionFeed
+
+        if not db.query(CategoryInfo).filter(CategoryInfo.category_id == cid).first():
+            db.add(CategoryInfo(
+                category_id=cid, account_id=ACCOUNT, title="Возврат долга",
+                category_type="EXPENSE", is_system=False, is_archived=False,
+                created_at=_NOW,
+            ))
+        db.add(TransactionFeed(
+            transaction_id=9000 + cid, account_id=ACCOUNT, operation_type="EXPENSE",
+            amount=Decimal(str(amount)), currency="RUB", wallet_id=1,
+            category_id=cid, description="возврат", occurred_at=when,
+        ))
+        db.flush()
+
+    def test_a_payment_made_by_an_operation_is_counted_once(self, db_session):
+        _debt(db_session, 1, "BORROWED", 10000, due=date(2027, 1, 20))
+        _pay(db_session, 1, 1000, date(2027, 1, 15))
+        self._expense(db_session, 7, 1000, datetime(2027, 1, 15, 12, 0))
+
+        v = _view(db_session, count=1)
+
+        # Операция — в расходах, платёж — в строке долга. По разу каждый.
+        assert v["expense_totals"]["cells"][0]["fact"] == Decimal("1000")
+        assert _cells(v["debt_borrowed"], "fact")[0] == Decimal("1000")
+
+    def test_debt_plan_is_not_added_to_the_expense_total(self, db_session):
+        _debt(db_session, 1, "BORROWED", 10000, due=date(2027, 1, 20))
+
+        v = _view(db_session, count=1)
+
+        assert _cells(v["debt_borrowed"])[0] == Decimal("10000")
+        assert v["expense_totals"]["cells"][0]["plan"] == Decimal("0")
+
+    def test_debt_plan_is_not_added_to_the_income_total(self, db_session):
+        _debt(db_session, 1, "LENT", 25000, due=date(2027, 1, 10))
+
+        v = _view(db_session, count=1)
+
+        assert _cells(v["debt_lent"])[0] == Decimal("25000")
+        assert v["income_totals"]["cells"][0]["plan"] == Decimal("0")
+
+    def test_the_result_does_not_move_because_of_debts(self, db_session):
+        """Результат — операционный баланс: доходы минус расходы."""
+        _debt(db_session, 1, "LENT", 25000, due=date(2027, 1, 10))
+        _debt(db_session, 2, "BORROWED", 10000, due=date(2027, 1, 20))
+
+        v = _view(db_session, count=1)
+
+        assert v["result"]["cells"][0]["plan"] == Decimal("0")
+        assert v["result"]["cells"][0]["fact"] == Decimal("0")
