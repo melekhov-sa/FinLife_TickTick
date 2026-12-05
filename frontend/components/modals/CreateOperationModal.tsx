@@ -50,6 +50,15 @@ const DEBT_CATEGORY_TITLE: Record<"INCOME" | "EXPENSE", string> = {
   INCOME: "Получение долга",
 };
 
+/**
+ * Статью по долгу бэкенд заводит по первому использованию, поэтому в
+ * списке её может ещё не быть. Пока её нет, подставляем вместо неё
+ * пункт с этим id: выбрать статью можно сразу, а создастся она при
+ * сохранении. Без этого был тупик — поле долга показывается только при
+ * выбранной статье, а статья не появится, пока не было операции.
+ */
+const DEBT_CATEGORY_PENDING = -100;
+
 interface GoalWalletItem {
   wallet_id: number;
   amount: string;
@@ -166,7 +175,6 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   const [saving, setSaving] = useState(false);
   const [suggestions, setSuggestions] = useState<{ category_id: number; confidence: number; exact?: boolean; reason?: string }[]>([]);
   const categoryIdRef = useRef(categoryId);
-  const debtIdRef = useRef<number | "">("");
   const suggestTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data: wallets } = useQuery<WalletItem[]>({
@@ -304,22 +312,9 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
     [wallets],
   );
 
-  const categoryOptions: SelectOption[] = useMemo(() => {
-    const opts: SelectOption[] = [{ value: "", label: "— без категории —" }];
-    const allForType = (finCats ?? []).filter((c) => c.category_type === opType);
-    const freq = allForType.filter((c) => c.is_frequent).slice(0, 5);
-    const all = [...allForType].sort((a, b) => a.title.localeCompare(b.title, "ru"));
-    if (freq.length > 0) {
-      freq.forEach((c) => opts.push({ value: String(c.category_id), label: c.title, group: "★ Частые", emoji: getCategoryEmoji(c.title, c.emoji) ?? undefined }));
-    }
-    if (all.length > 0) {
-      all.forEach((c) => opts.push({ value: String(c.category_id), label: c.title, group: "Все категории", emoji: getCategoryEmoji(c.title, c.emoji) ?? undefined }));
-    }
-    return opts;
-  }, [freqCats, finCats, opType]);
-
-  // Долги, которые эта операция может погасить. Пусто — поля нет вовсе,
-  // чтобы у тех, кто долгами не пользуется, не висел лишний селект.
+  // Долги, которые эта операция может погасить: расходом гасят «я
+  // должен», доходом — «мне должны». Пусто — заготовку статьи в список
+  // не добавляем, гасить нечего.
   const debtChoices = useMemo(() => {
     if (opType !== "INCOME" && opType !== "EXPENSE") return [];
     const want = opType === "EXPENSE" ? "BORROWED" : "LENT";
@@ -333,6 +328,42 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       });
   }, [debtsData, opType]);
 
+  const debtCategoryTitle =
+    opType === "INCOME" || opType === "EXPENSE" ? DEBT_CATEGORY_TITLE[opType] : null;
+
+  /** Статьи по долгу в справочнике ещё нет — нужна заготовка в списке. */
+  const debtPendingTitle = useMemo(() => {
+    if (!debtCategoryTitle || debtChoices.length === 0) return null;
+    const exists = (finCats ?? []).some(
+      (c) => c.category_type === opType && c.title === debtCategoryTitle,
+    );
+    return exists ? null : debtCategoryTitle;
+  }, [debtCategoryTitle, debtChoices.length, finCats, opType]);
+
+  const categoryOptions: SelectOption[] = useMemo(() => {
+    const opts: SelectOption[] = [{ value: "", label: "— без категории —" }];
+    const allForType = (finCats ?? []).filter((c) => c.category_type === opType);
+    const freq = allForType.filter((c) => c.is_frequent).slice(0, 5);
+    const all = [...allForType].sort((a, b) => a.title.localeCompare(b.title, "ru"));
+    if (freq.length > 0) {
+      freq.forEach((c) => opts.push({ value: String(c.category_id), label: c.title, group: "★ Частые", emoji: getCategoryEmoji(c.title, c.emoji) ?? undefined }));
+    }
+    if (all.length > 0) {
+      all.forEach((c) => opts.push({ value: String(c.category_id), label: c.title, group: "Все категории", emoji: getCategoryEmoji(c.title, c.emoji) ?? undefined }));
+    }
+    // Статьи по долгу ещё нет в справочнике — показываем заготовку,
+    // но только когда есть что гасить.
+    if (debtPendingTitle) {
+      opts.push({
+        value: String(DEBT_CATEGORY_PENDING),
+        label: debtPendingTitle,
+        group: "Все категории",
+        emoji: "🤝",
+      });
+    }
+    return opts;
+  }, [freqCats, finCats, opType, debtPendingTitle]);
+
   const debtOptions: SelectOption[] = useMemo(() => [
     { value: "", label: "— не гасит долг —" },
     ...debtChoices.map((d) => ({
@@ -343,12 +374,11 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
 
   const selectedDebt = debtChoices.find((d) => d.debt_id === debtId) ?? null;
 
-  // Выбрана статья «Возврат долга», а долг — нет: остаток не уменьшится,
-  // и операция окажется обычным расходом. Молчать об этом нельзя.
-  const debtCategoryTitle =
-    opType === "INCOME" || opType === "EXPENSE" ? DEBT_CATEGORY_TITLE[opType] : null;
+  // Поле «какой долг гасим» показываем только при выбранной статье по
+  // долгу — иначе селект висел бы у любой операции.
   const debtCategoryChosen = useMemo(() => {
     if (!categoryId || !debtCategoryTitle) return false;
+    if (Number(categoryId) === DEBT_CATEGORY_PENDING) return true;
     const cat = (finCats ?? []).find((c) => c.category_id === Number(categoryId));
     return cat?.title === debtCategoryTitle;
   }, [categoryId, finCats, debtCategoryTitle]);
@@ -432,6 +462,10 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   // стал бы погашением не того долга.
   useEffect(() => { setDebtId(""); }, [opType]);
 
+  // Сменили статью на обычную — выбранный долг забываем. Иначе он
+  // уехал бы в операцию скрытым: поля на экране уже нет.
+  useEffect(() => { if (!debtCategoryChosen) setDebtId(""); }, [debtCategoryChosen]);
+
   // Reset subscription section when opType changes away from EXPENSE
   useEffect(() => {
     if (opType !== "EXPENSE") {
@@ -451,7 +485,6 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
 
   // Keep ref in sync with state for use inside async callbacks
   useEffect(() => { categoryIdRef.current = categoryId; }, [categoryId]);
-  useEffect(() => { debtIdRef.current = debtId; }, [debtId]);
 
   // Debounced category suggestion
   useEffect(() => {
@@ -481,10 +514,7 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
         if (results.length > 0) {
           setSuggestions(results.slice(0, 3));
           // Авто-подставляем только при почти точном повторе суммы — надёжный случай.
-          // Долг выбран — статью подставит бэкенд («Возврат долга»).
-          // Подсказка молча заняла бы её место.
-          if (results[0].exact && results[0].confidence >= 0.8
-              && !categoryIdRef.current && !debtIdRef.current) {
+          if (results[0].exact && results[0].confidence >= 0.8 && !categoryIdRef.current) {
             setCategoryId(results[0].category_id);
           }
         } else {
@@ -515,7 +545,10 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       body.to_goal_id = toGoalId || null;
     } else {
       body.wallet_id = walletId || null;
-      body.category_id = categoryId || null;
+      // Заготовка статьи по долгу — это ещё не статья: бэкенд заведёт
+      // её сам, когда увидит debt_id без категории.
+      body.category_id =
+        Number(categoryId) === DEBT_CATEGORY_PENDING ? null : (categoryId || null);
       if (opType === "INCOME" && showIncomeGoal) {
         body.to_goal_id = toGoalId || null;
       }
@@ -909,12 +942,13 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
               </FormRow>
             )}
 
-            {/* Погашение долга: отдельное поле рядом со статьёй. Расходом
-                гасят «я должен», доходом — «мне должны»; статью бэкенд
-                подставит сам, если своя не выбрана. */}
-            {debtChoices.length > 0 && (
+            {/* Какой именно долг гасим. Поле появляется только при
+                выбранной статье по долгу — у обычного расхода ему
+                делать нечего. Расходом гасят «я должен», доходом —
+                «мне должны». */}
+            {debtCategoryChosen && (
               <FormRow
-                label={opType === "EXPENSE" ? "Возврат долга" : "Получение долга"}
+                label={opType === "EXPENSE" ? "Кому возвращаем" : "Кто возвращает"}
                 hint={
                   opType === "EXPENSE"
                     ? "Остаток по долгу уменьшится на сумму операции"
@@ -923,15 +957,7 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
               >
                 <Select
                   value={debtId}
-                  onChange={(v) => {
-                    setDebtId(v ? Number(v) : "");
-                    // Статью, подставленную подсказкой, снимаем: её юзер
-                    // не выбирал, а операция по долгу просит свою.
-                    if (v && suggestions[0]
-                        && Number(categoryId) === suggestions[0].category_id) {
-                      setCategoryId("");
-                    }
-                  }}
+                  onChange={(v) => setDebtId(v ? Number(v) : "")}
                   options={debtOptions}
                   placeholder="— не гасит долг —"
                 />
@@ -949,7 +975,6 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
                         </span>
                       </>
                     )}
-                    {!categoryId && `. Статья — «${debtCategoryTitle}»`}
                   </p>
                 )}
                 {debtOverpay !== null && (
@@ -959,9 +984,11 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
                     {" "}— долг закроется, лишнее останется обычной операцией.
                   </p>
                 )}
-                {!debtId && debtCategoryChosen && (
+                {!debtId && (
                   <p className="text-[11px] mt-1.5 leading-snug text-amber-500">
-                    Статья выбрана, а долг — нет: остаток по долгу не уменьшится.
+                    {debtChoices.length === 0
+                      ? "Открытых долгов нужного направления нет — операция просто пройдёт по этой статье."
+                      : "Долг не выбран: остаток по долгу не уменьшится."}
                   </p>
                 )}
               </FormRow>
