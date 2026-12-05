@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -63,6 +63,10 @@ function generatePresets(step: number): string[] {
   return out;
 }
 
+const POPOVER_WIDTH = 236;
+/** Высота поповера с запасом — по ней решаем, раскрывать вниз или вверх. */
+const POPOVER_HEIGHT = 200;
+
 export function TimeInput({
   value,
   onChange,
@@ -76,8 +80,10 @@ export function TimeInput({
   const [open, setOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [manual, setManual] = useState("");
+  const [coords, setCoords] = useState({ top: 0, left: 0, flip: false });
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popRef = useRef<HTMLDivElement | null>(null);
 
   const presets = step ? generatePresets(step) : DEFAULT_PRESETS;
 
@@ -85,10 +91,43 @@ export function TimeInput({
     setManual(value || "");
   }, [value]);
 
+  // Позиция считается от кнопки и ставится fixed: поповер лежит в портале,
+  // иначе прокрутка модалки обрезала бы его — и поле ручного ввода
+  // оказывалось за кадром, будто время можно только выбрать из готовых.
+  function calcCoords() {
+    if (!triggerRef.current) return;
+    const r = triggerRef.current.getBoundingClientRect();
+    const flip = window.innerHeight - r.bottom < POPOVER_HEIGHT;
+    let left = r.left;
+    if (left + POPOVER_WIDTH > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - POPOVER_WIDTH - 8);
+    }
+    setCoords({ top: flip ? r.top - 6 : r.bottom + 6, left, flip });
+  }
+
+  useLayoutEffect(() => {
+    if (open && !isMobile) calcCoords();
+  }, [open, isMobile]);
+
+  useEffect(() => {
+    if (!open || isMobile) return;
+    const update = () => calcCoords();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [open, isMobile]);
+
   useEffect(() => {
     if (!open || isMobile) return;
     function onDown(e: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      // Поповер теперь в портале — проверяем обе области, иначе клик по
+      // нему самому считался бы кликом снаружи и закрывал список.
+      if (wrapRef.current?.contains(t) || popRef.current?.contains(t)) return;
+      setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -249,79 +288,93 @@ export function TimeInput({
         )}
       </button>
 
-      {open && !isMobile && (
+      {open && !isMobile && typeof document !== "undefined" && createPortal(
         <div
+          ref={popRef}
           className={cn(
-            "absolute z-50 mt-1 left-0 min-w-[220px] rounded-xl border shadow-lg p-3",
+            // 10000, а не 9999: оверлей модалки тоже 9999, и при равных
+            // слоях порядок решал бы момент монтирования.
+            "fixed z-[10000] rounded-xl border shadow-xl p-3",
             "bg-white border-slate-200 dark:bg-[#1a1d23] dark:border-white/[0.07]",
           )}
+          style={{
+            top: coords.top,
+            left: coords.left,
+            width: POPOVER_WIDTH,
+            transform: coords.flip ? "translateY(-100%)" : undefined,
+          }}
         >
-          <div className="grid grid-cols-3 gap-1.5 mb-3">
-            {presets.map((t) => {
-              const active = t === value;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => commit(t)}
-                  className={cn(
-                    "h-8 rounded-md text-[13px] tabular-nums transition-colors",
-                    active
-                      ? "bg-[var(--app-accent)] text-[#fff]"
-                      : "bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]",
-                  )}
-                >
-                  {t}
-                </button>
-              );
-            })}
+          {/* Ручной ввод — первым: это основной способ, пресеты лишь
+              ярлыки. Раньше он стоял под сеткой, и в модалке его просто
+              не было видно. */}
+          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 block mb-1.5">
+            Своё время
+          </label>
+          <div className="flex gap-1.5">
+            <input
+              type="text"
+              inputMode="numeric"
+              autoFocus
+              value={manual}
+              onChange={(e) => {
+                const m = maskTimeInput(e.target.value);
+                setManual(m);
+                // Полное валидное время — применяем сразу, без «ОК»
+                if (m.length === 5 && isValidTime(m)) commit(m);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  tryCommitManual();
+                }
+              }}
+              placeholder="ЧЧ:ММ"
+              className={cn(
+                "flex-1 h-9 px-2.5 rounded-md border text-[14px] tabular-nums outline-none",
+                "bg-white border-slate-300 text-slate-900",
+                "dark:bg-white/[0.03] dark:border-white/15 dark:text-slate-100",
+                "focus:border-[var(--app-accent)] focus:ring-2 focus:ring-[var(--app-accent)] dark:focus:border-[var(--app-accent)]",
+                manual && !isValidTime(manual) && "border-red-500 focus:border-red-500 focus:ring-red-500/30",
+              )}
+            />
+            <button
+              type="button"
+              onClick={tryCommitManual}
+              disabled={!isValidTime(manual) && manual !== ""}
+              className={cn(
+                "h-9 px-3 rounded-md text-[13px] font-medium transition-colors",
+                "bg-[var(--app-accent)] text-[#fff] hover:brightness-110",
+                "disabled:opacity-50 disabled:pointer-events-none",
+              )}
+            >
+              ОК
+            </button>
           </div>
 
-          <div className="border-t border-slate-100 dark:border-white/[0.05] pt-3">
-            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 block mb-1.5">
-              Вручную
-            </label>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                inputMode="numeric"
-                value={manual}
-                onChange={(e) => {
-                  const m = maskTimeInput(e.target.value);
-                  setManual(m);
-                  // Полное валидное время — применяем сразу, без «ОК»
-                  if (m.length === 5 && isValidTime(m)) commit(m);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    tryCommitManual();
-                  }
-                }}
-                placeholder="ЧЧ:ММ"
-                className={cn(
-                  "flex-1 h-8 px-2.5 rounded-md border text-[13px] tabular-nums outline-none",
-                  "bg-white border-slate-300 text-slate-900",
-                  "dark:bg-white/[0.03] dark:border-white/15 dark:text-slate-100",
-                  "focus:border-[var(--app-accent)] focus:ring-2 focus:ring-[var(--app-accent)] dark:focus:border-[var(--app-accent)]",
-                  manual && !isValidTime(manual) && "border-red-500 focus:border-red-500 focus:ring-red-500/30",
-                )}
-              />
-              <button
-                type="button"
-                onClick={tryCommitManual}
-                disabled={!isValidTime(manual) && manual !== ""}
-                className={cn(
-                  "h-8 px-3 rounded-md text-[13px] font-medium transition-colors",
-                  "bg-[var(--app-accent)] text-[#fff] hover:brightness-110",
-                  "disabled:opacity-50 disabled:pointer-events-none",
-                )}
-              >
-                ОК
-              </button>
+          <div className="border-t border-slate-100 dark:border-white/[0.05] mt-3 pt-3">
+            <div className="grid grid-cols-3 gap-1.5">
+              {presets.map((t) => {
+                const active = t === value;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => commit(t)}
+                    className={cn(
+                      "h-8 rounded-md text-[13px] tabular-nums transition-colors",
+                      active
+                        ? "bg-[var(--app-accent)] text-[#fff]"
+                        : "bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]",
+                    )}
+                  >
+                    {t}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {open && isMobile && typeof document !== "undefined" && createPortal(mobileSheet, document.body)}
