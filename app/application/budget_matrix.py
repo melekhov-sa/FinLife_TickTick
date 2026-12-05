@@ -445,8 +445,15 @@ class BudgetMatrixService:
             total_plan = _ZERO
             total_fact = _ZERO
             for i in range(n):
-                plan = remaining if (i == due_idx and remaining > _ZERO) else _ZERO
                 fact = paid_by_period.get((d.debt_id, i), _ZERO)
+                # Остаток уже без всех платежей. Но платёж, сделанный в
+                # месяце срока, показан здесь же фактом — и «план минус
+                # факт» вычел бы его второй раз: по долгу в 14 720 с
+                # возвратом 4 720 выходило, что отдать осталось 5 280
+                # вместо 10 000. Поэтому в план месяца срока такие
+                # платежи возвращаются, и строка говорит то же, что
+                # карточка долга: «10 000 из 14 720».
+                plan = (remaining + fact) if i == due_idx else _ZERO
                 cells.append({"plan": plan, "fact": fact, "deviation": fact - plan})
                 total_plan += plan
                 total_fact += fact

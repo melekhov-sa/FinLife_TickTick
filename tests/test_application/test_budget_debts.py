@@ -85,6 +85,62 @@ class TestDebtsInBudget:
         v = _view(db_session)
         assert _cells(v["debt_lent"])[2] == Decimal("20000")
 
+    def test_payment_in_the_due_month_is_not_subtracted_twice(self, db_session):
+        """Случай с прода: Люба, 14 720 со сроком 19 декабря.
+
+        4 декабря вернули 4 720. Остаток — 10 000, так и написано в
+        карточке долга. А в бюджете стояло «план 10 000, факт 4 720,
+        ост 5 280»: остаток уже был без этого платежа, и «план минус
+        факт» вычитал его второй раз.
+        """
+        _debt(db_session, 1, "BORROWED", 14720, due=date(2026, 12, 19))
+        _pay(db_session, 1, 4720, date(2026, 12, 4))
+
+        v = _view(db_session, count=1, year=2026, month=12)
+        cell = v["debt_borrowed"]["rows"][0]["cells"][0]
+
+        assert cell["plan"] == Decimal("14720")
+        assert cell["fact"] == Decimal("4720")
+        assert cell["plan"] - cell["fact"] == Decimal("10000")
+
+    def test_payment_in_another_month_stays_out_of_the_plan(self, db_session):
+        """Возвращаем в план только то, что показано фактом тут же.
+
+        Платёж другого месяца из остатка уже вычтен и задвоиться не
+        может — подмешивать его в план месяца срока нельзя.
+        """
+        _debt(db_session, 1, "BORROWED", 14720, due=date(2027, 2, 19))
+        _pay(db_session, 1, 4720, date(2027, 1, 4))
+
+        v = _view(db_session, count=4, year=2027, month=1)
+        cells = v["debt_borrowed"]["rows"][0]["cells"]
+
+        assert cells[0]["fact"] == Decimal("4720")
+        assert cells[1]["plan"] == Decimal("10000")
+
+    def test_paid_off_within_the_due_month_closes_at_zero(self, db_session):
+        _debt(db_session, 1, "BORROWED", 14720, due=date(2026, 12, 19), status="CLOSED")
+        _pay(db_session, 1, 14720, date(2026, 12, 4))
+
+        v = _view(db_session, count=1, year=2026, month=12)
+        cell = v["debt_borrowed"]["rows"][0]["cells"][0]
+
+        assert cell["plan"] == Decimal("14720")
+        assert cell["fact"] == Decimal("14720")
+
+    def test_a_whole_year_column_also_balances(self, db_session):
+        """В годовой колонке срок и платёж попадают в один период."""
+        _debt(db_session, 1, "BORROWED", 14720, due=date(2027, 5, 19))
+        _pay(db_session, 1, 4720, date(2027, 2, 4))
+
+        v = BudgetMatrixService(db_session).build(
+            account_id=ACCOUNT, grain="year", range_count=1,
+            anchor_year=2027, anchor_month=1,
+        )
+        cell = v["debt_borrowed"]["rows"][0]["cells"][0]
+
+        assert cell["plan"] - cell["fact"] == Decimal("10000")
+
     def test_fully_paid_debt_keeps_only_its_fact(self, db_session):
         _debt(db_session, 1, "LENT", 25000, due=date(2027, 3, 15), status="CLOSED")
         _pay(db_session, 1, 25000, date(2027, 2, 5))
