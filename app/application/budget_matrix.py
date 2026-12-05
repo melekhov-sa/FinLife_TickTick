@@ -8,7 +8,7 @@ from datetime import datetime, date as date_type, timedelta
 from decimal import Decimal
 from typing import Dict, Any, List, Tuple
 
-from sqlalchemy import func, case, and_, literal, cast, TIMESTAMP
+from sqlalchemy import func, case, and_, literal, cast, extract, TIMESTAMP
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import (
@@ -273,15 +273,23 @@ class BudgetMatrixService:
 
         # --- Average fact column (optional) ---
         if avg_months > 0:
-            before_date = periods[0]["range_start"]
+            # Считаем от текущего месяца, а не от первого показанного.
+            # Иначе при листании бюджета вперёд «последние 3 месяца»
+            # попадали бы в будущее и среднее молча обнулялось.
+            # Текущий месяц не берём — он ещё не закончился.
+            _today = date_type.today()
+            before_date = date_type(_today.year, _today.month, 1)
             avg_map = self._aggregate_avg_fact(account_id, avg_months, before_date)
             for row in income_rows + expense_rows:
-                row["avg_fact"] = avg_map.get((row["category_id"], row["kind"]), _ZERO)
+                avg, used = avg_map.get((row["category_id"], row["kind"]), (_ZERO, 0))
+                row["avg_fact"] = avg
+                row["avg_months_used"] = used
             self._apply_avg_parent_aggregation(income_rows)
             self._apply_avg_parent_aggregation(expense_rows)
         else:
             for row in income_rows + expense_rows:
                 row["avg_fact"] = _ZERO
+                row["avg_months_used"] = 0
 
         # --- "Прочие" (uncategorized/system) ---
         other_income = self._build_other_row(
@@ -744,8 +752,17 @@ class BudgetMatrixService:
 
     def _aggregate_avg_fact(
         self, account_id: int, lookback_months: int, before_date: date_type,
-    ) -> Dict[Tuple[int, str], Decimal]:
-        """Average monthly fact per (category_id, operation_type) over the past N months."""
+    ) -> Dict[Tuple[int, str], Tuple[Decimal, int]]:
+        """Средний месячный факт по (статья, тип) за N закрытых месяцев.
+
+        Возвращает (среднее, в скольких месяцах из N факт вообще был).
+        Второе число нужно подписи: статья, по которой тратили один
+        месяц из трёх, иначе молча выглядела бы втрое дешевле.
+
+        Делим всегда на N, а не на число месяцев с тратами: вопрос
+        «сколько в среднем уходит в месяц», а месяц без трат — такой же
+        месяц.
+        """
         total_m = before_date.year * 12 + (before_date.month - 1) - lookback_months
         start = date_type(total_m // 12, total_m % 12 + 1, 1)
         dt_start = datetime(start.year, start.month, start.day)
@@ -755,6 +772,8 @@ class BudgetMatrixService:
             self.db.query(
                 TransactionFeed.category_id,
                 TransactionFeed.operation_type,
+                extract("year", BUDGET_DT).label("yr"),
+                extract("month", BUDGET_DT).label("mo"),
                 func.sum(TransactionFeed.amount).label("total"),
             )
             .filter(
@@ -763,13 +782,28 @@ class BudgetMatrixService:
                 BUDGET_DT >= dt_start,
                 BUDGET_DT < dt_end,
             )
-            .group_by(TransactionFeed.category_id, TransactionFeed.operation_type)
+            .group_by(
+                TransactionFeed.category_id,
+                TransactionFeed.operation_type,
+                extract("year", BUDGET_DT),
+                extract("month", BUDGET_DT),
+            )
             .all()
         )
+
+        sums: Dict[Tuple[int, str], Decimal] = {}
+        months_used: Dict[Tuple[int, str], int] = {}
+        for r in rows:
+            key = (r.category_id, r.operation_type)
+            val = r.total or _ZERO
+            sums[key] = sums.get(key, _ZERO) + val
+            if val != _ZERO:
+                months_used[key] = months_used.get(key, 0) + 1
+
         n = Decimal(lookback_months)
         return {
-            (r.category_id, r.operation_type): (r.total or _ZERO) / n
-            for r in rows
+            key: (total / n, months_used.get(key, 0))
+            for key, total in sums.items()
         }
 
     @staticmethod
@@ -781,6 +815,13 @@ class BudgetMatrixService:
                 parent = by_id.get(row["parent_id"])
                 if parent is not None:
                     parent["avg_fact"] = parent["avg_fact"] + row["avg_fact"]
+                    # У группы «месяцев с данными» — лучшее из детей:
+                    # подпись отвечает «насколько полна история», а не
+                    # складывается.
+                    parent["avg_months_used"] = max(
+                        parent.get("avg_months_used", 0),
+                        row.get("avg_months_used", 0),
+                    )
 
     def _aggregate_planned_bucketed(
         self, account_id: int, periods: List[Dict],

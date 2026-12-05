@@ -178,6 +178,26 @@ export function PlanDot() {
   );
 }
 
+/** Сколько месяцев берём в среднее. Текущий не в счёт — он не закончился. */
+export const AVG_MONTHS = 3;
+
+/**
+ * Подпись «сколько уходило в среднем» — чтобы было с чем сверить план.
+ * Пусто, если по статье за эти месяцы не было ничего: нуль в подсказке
+ * ничего не сообщает, только шумит.
+ */
+export function avgHint(avgFact?: number, monthsUsed?: number): string | null {
+  const avg = Math.round(avgFact ?? 0);
+  if (avg <= 0) return null;
+  const used = monthsUsed ?? 0;
+  const base = `В среднем ${fmt(avg)} ₽/мес за ${AVG_MONTHS} мес`;
+  // Статья, по которой тратили раз в три месяца, без этой оговорки
+  // читалась бы как «обычно столько и уходит».
+  return used > 0 && used < AVG_MONTHS
+    ? `${base} (траты были в ${used} из ${AVG_MONTHS})`
+    : base;
+}
+
 export function sectionTint(label: string): string {
   const l = label.toLowerCase();
   // Долги раньше были одним блоком, и по строке нельзя было понять, это

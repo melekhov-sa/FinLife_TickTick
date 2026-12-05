@@ -546,7 +546,11 @@ export interface BudgetRow {
   is_child: boolean;
   cells: BudgetCell[];
   total: BudgetCell;
+  /** Средний месячный факт по статье за N закрытых месяцев (avg_months). */
   avg_fact?: number;
+  /** В скольких из этих месяцев факт вообще был — иначе редкая статья
+   *  молча выглядела бы дешевле, чем она есть. */
+  avg_months_used?: number;
 }
 
 export interface BudgetGoalRow {

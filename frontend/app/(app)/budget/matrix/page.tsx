@@ -19,7 +19,7 @@ import { GoalPlanCellSheet, type GoalPlanCellTarget } from "@/components/budget/
 import { OtherPlanSheet, type OtherPlanTarget } from "@/components/budget/OtherPlanSheet";
 import {
   fmt, fmtSigned, getPeriodKind, periodColCount, sectionTint, sectionEmoji,
-  InlineCellInput, PlanDot, setSingleMonthAsCurrent,
+  InlineCellInput, PlanDot, setSingleMonthAsCurrent, avgHint, AVG_MONTHS,
   type PlanEditTarget, type EditingProps,
   type FactDetailTarget,
 } from "@/components/budget/matrixShared";
@@ -874,7 +874,11 @@ function CategoryDataRow({
           background: isTopLevel ? "var(--bgt-row-group)" : "var(--bgt-row-bg)",
           borderRight: "2px solid var(--bgt-sticky-border)",
         }}
-        title={row.title}
+        /* Нативная подсказка, а не компонент Tooltip: ячейка truncate,
+           то есть overflow:hidden, и всплывашку внутри неё обрезало бы. */
+        title={[row.title, avgHint(row.avg_fact, row.avg_months_used)]
+          .filter(Boolean)
+          .join("\n")}
       >
         <span className="inline-flex items-center gap-1 group/cat">
           {canDrag && (
@@ -1630,6 +1634,10 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
     currentNote: cell.note ?? "",
   };
 
+  // Короткая форма: в строке телефона полная подпись не поместится
+  const avgRub = Math.round(row.avg_fact ?? 0);
+  const avgLine = avgRub > 0 ? `ср. ${fmt(avgRub)} ₽/мес` : null;
+
   return (
     <div
       className={clsx("flex items-center gap-3 border-b", row.depth > 0 ? "pl-8" : "pl-4", "pr-4 py-2.5")}
@@ -1660,6 +1668,12 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
             >●</span>
           )}
         </div>
+        {/* На телефоне наведения нет, поэтому среднее — подписью. */}
+        {avgLine && (
+          <div className="text-[10.5px] leading-tight mt-0.5 truncate" style={{ color: "var(--t-faint)" }}>
+            {avgLine}
+          </div>
+        )}
         {pct !== null && (
           <div className="mt-1.5 h-[3px] rounded-full overflow-hidden" style={{ background: "var(--app-border)" }}>
             <div className="h-full rounded-full" style={{ width: `${Math.min(pct * 100, 100)}%`, background: barColor }} />
@@ -2189,7 +2203,8 @@ export default function BudgetMatrixPage() {
     queryKey: ["budget-matrix", year, month, rangeCount, showHidden],
     queryFn: () =>
       api.get<BudgetMatrix & { hidden_category_ids?: number[] }>(
-        `/api/v2/budget/matrix?year=${year}&month=${month}&range_count=${rangeCount}&show_hidden=${showHidden}`
+        `/api/v2/budget/matrix?year=${year}&month=${month}&range_count=${rangeCount}`
+        + `&show_hidden=${showHidden}&avg_months=${AVG_MONTHS}`
       ),
     staleTime: 30_000,
   });
