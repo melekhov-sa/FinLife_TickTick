@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Package, TrendingUp, TrendingDown, Minus, Pencil, Trash2, RefreshCw } from "lucide-react";
+import { Plus, Search, SearchCheck, Package, TrendingUp, TrendingDown, Minus, Pencil, Trash2, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { Button } from "@/components/primitives/Button";
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/primitives/EmptyState";
 import type { CollectionCategory, CollectionSummary, CollectionItem } from "@/types/api";
 import { CategoryFormModal } from "@/components/collection/CategoryFormModal";
 import { ItemFormModal } from "@/components/collection/ItemFormModal";
+import { CheckPresenceSheet, type CheckCard } from "@/components/collection/CheckPresenceSheet";
 
 const fmt = (n: number) => n.toLocaleString("ru-RU");
 
@@ -32,7 +33,12 @@ export default function CollectionPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [catModal, setCatModal] = useState<{ open: boolean; cat?: CollectionCategory }>({ open: false });
-  const [itemModal, setItemModal] = useState<{ open: boolean; categoryId?: number }>({ open: false });
+  const [itemModal, setItemModal] = useState<{
+    open: boolean;
+    categoryId?: number;
+    prefill?: { name?: string; card?: CheckCard };
+  }>({ open: false });
+  const [checkOpen, setCheckOpen] = useState(false);
 
   const { data: summary, isLoading: loadingSummary } = useQuery<CollectionSummary>({
     queryKey: ["collection-summary"],
@@ -66,6 +72,9 @@ export default function CollectionPage() {
         title="Коллекция"
         actions={
           <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setCheckOpen(true)}>
+              <SearchCheck size={14} className="mr-1" />Есть ли у меня?
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => router.push("/collection/actualize")}>
               <RefreshCw size={14} className="mr-1" />Обновить цены
             </Button>
@@ -161,10 +170,22 @@ export default function CollectionPage() {
         />
       )}
 
+      {checkOpen && (
+        <CheckPresenceSheet
+          categories={categories}
+          onClose={() => setCheckOpen(false)}
+          onAdd={(categoryId, prefill) => {
+            setCheckOpen(false);
+            setItemModal({ open: true, categoryId, prefill });
+          }}
+        />
+      )}
+
       {itemModal.open && itemModal.categoryId && (
         <ItemFormModal
           categoryId={itemModal.categoryId}
           categories={categories}
+          prefill={itemModal.prefill}
           onClose={() => setItemModal({ open: false })}
           onSaved={() => {
             setItemModal({ open: false });

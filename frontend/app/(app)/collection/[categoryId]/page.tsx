@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, TrendingUp, TrendingDown, Minus, Pencil, Trash2, History } from "lucide-react";
+import { Plus, SearchCheck, TrendingUp, TrendingDown, Minus, Pencil, Trash2, History } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { Button } from "@/components/primitives/Button";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { EmptyState } from "@/components/primitives/EmptyState";
 import type { CollectionCategory, CollectionItem } from "@/types/api";
 import { ItemFormModal } from "@/components/collection/ItemFormModal";
+import { CheckPresenceSheet, type CheckCard } from "@/components/collection/CheckPresenceSheet";
 import { PriceHistoryModal } from "@/components/collection/PriceHistoryModal";
 
 const fmt = (n: number) => n.toLocaleString("ru-RU");
@@ -67,7 +68,12 @@ export default function CategoryPage() {
   const router = useRouter();
   const qc = useQueryClient();
 
-  const [itemModal, setItemModal] = useState<{ open: boolean; item?: CollectionItem }>({ open: false });
+  const [itemModal, setItemModal] = useState<{
+    open: boolean;
+    item?: CollectionItem;
+    prefill?: { name?: string; card?: CheckCard };
+  }>({ open: false });
+  const [checkOpen, setCheckOpen] = useState(false);
   const [historyItem, setHistoryItem] = useState<CollectionItem | null>(null);
 
   const { data: categories = [] } = useQuery<CollectionCategory[]>({
@@ -102,9 +108,14 @@ export default function CategoryPage() {
         title={cat ? `${cat.emoji ?? "📦"} ${cat.name}` : "Категория"}
         back={{ onClick: () => router.push("/collection") }}
         actions={
-          <Button size="sm" onClick={() => setItemModal({ open: true })}>
-            <Plus size={14} className="mr-1" />Добавить
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setCheckOpen(true)}>
+              <SearchCheck size={14} className="mr-1" />Есть ли?
+            </Button>
+            <Button size="sm" onClick={() => setItemModal({ open: true })}>
+              <Plus size={14} className="mr-1" />Добавить
+            </Button>
+          </div>
         }
       />
 
@@ -169,11 +180,24 @@ export default function CategoryPage() {
         )}
       </main>
 
+      {checkOpen && (
+        <CheckPresenceSheet
+          categories={categories}
+          initialCategoryId={catId}
+          onClose={() => setCheckOpen(false)}
+          onAdd={(_categoryId, prefill) => {
+            setCheckOpen(false);
+            setItemModal({ open: true, prefill });
+          }}
+        />
+      )}
+
       {itemModal.open && (
         <ItemFormModal
           item={itemModal.item}
           categoryId={catId}
           categories={categories}
+          prefill={itemModal.prefill}
           onClose={() => setItemModal({ open: false })}
           onSaved={() => {
             setItemModal({ open: false });

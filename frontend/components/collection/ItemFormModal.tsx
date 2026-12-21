@@ -14,35 +14,48 @@ interface Props {
   item?: CollectionItem;
   categoryId: number;
   categories: CollectionCategory[];
+  /** Что подставить в новую запись: приходит из проверки наличия —
+   *  там уже набрали название или выбрали карту каталога. */
+  prefill?: {
+    name?: string;
+    card?: {
+      card_id: string;
+      name: string;
+      set_name: string;
+      number: string;
+      rarity: string | null;
+      image_url_small: string | null;
+    };
+  };
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function ItemFormModal({ item, categoryId, categories, onClose, onSaved }: Props) {
+export function ItemFormModal({ item, categoryId, categories, prefill, onClose, onSaved }: Props) {
   const isEdit = !!item;
   const cat = categories.find(c => c.id === categoryId);
   const trackingType = cat?.tracking_type ?? "name";
 
-  const [name, setName] = useState(item?.name ?? "");
+  const [name, setName] = useState(item?.name ?? prefill?.card?.name ?? prefill?.name ?? "");
   const [comment, setComment] = useState(item?.comment ?? "");
   const [acquisitionDate, setAcquisitionDate] = useState(item?.acquisition_date ?? "");
   const [acquisitionPrice, setAcquisitionPrice] = useState(String(item?.acquisition_price ?? ""));
   const [currentValue, setCurrentValue] = useState(String(item?.current_value ?? ""));
 
   // Serial fields
-  const [serialNumber, setSerialNumber] = useState(item?.serial_number ?? "");
+  const [serialNumber, setSerialNumber] = useState(item?.serial_number ?? prefill?.name ?? "");
   const [denomination, setDenomination] = useState(item?.denomination ?? "");
   const [country, setCountry] = useState(item?.country ?? "");
   const [issueYear, setIssueYear] = useState(String(item?.issue_year ?? ""));
   const [series, setSeries] = useState(item?.series ?? "");
 
   // Pokemon fields
-  const [pokemonCardId, setPokemonCardId] = useState(item?.pokemon_card_id ?? "");
-  const [pokemonSetName, setPokemonSetName] = useState(item?.pokemon_set_name ?? "");
-  const [pokemonCardNumber, setPokemonCardNumber] = useState(item?.pokemon_card_number ?? "");
-  const [pokemonRarity, setPokemonRarity] = useState(item?.pokemon_rarity ?? "");
-  const [pokemonImageUrl, setPokemonImageUrl] = useState(item?.pokemon_image_url ?? "");
-  const [pokemonSearch, setPokemonSearch] = useState(item?.name ?? "");
+  const [pokemonCardId, setPokemonCardId] = useState(item?.pokemon_card_id ?? prefill?.card?.card_id ?? "");
+  const [pokemonSetName, setPokemonSetName] = useState(item?.pokemon_set_name ?? prefill?.card?.set_name ?? "");
+  const [pokemonCardNumber, setPokemonCardNumber] = useState(item?.pokemon_card_number ?? prefill?.card?.number ?? "");
+  const [pokemonRarity, setPokemonRarity] = useState(item?.pokemon_rarity ?? prefill?.card?.rarity ?? "");
+  const [pokemonImageUrl, setPokemonImageUrl] = useState(item?.pokemon_image_url ?? prefill?.card?.image_url_small ?? "");
+  const [pokemonSearch, setPokemonSearch] = useState(item?.name ?? prefill?.card?.name ?? prefill?.name ?? "");
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const [saving, setSaving] = useState(false);

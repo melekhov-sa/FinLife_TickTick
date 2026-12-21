@@ -98,7 +98,16 @@
       "Bash(git status:*)",
       "Bash(tail:*)",
       "WebFetch(domain:raw.githubusercontent.com)",
-      "Bash(npm install *)"
+      "Bash(npm install *)",
+      "Bash(echo \"=== Проект \\(корень\\) ===\"; ls -la \"c:/Projects/FinLife_TickTick/CLAUDE.md\" 2>&1 *)",
+      "Read(//c/Users/Administrator/.claude/**)",
+      "Bash(grep -nA 20 \"class.*Transaction.*Create\\\\|class CreateTransaction\" app/api/v2/finance.py)",
+      "Bash(npx tsc *)",
+      "Bash(grep -nA 14 \"^class EventLog\" app/infrastructure/db/models.py)",
+      "Skill(ralph-wiggum:ralph-loop)",
+      "Skill(ralph-wiggum:ralph-loop:*)",
+      "Bash(cd \"c:/Projects/FinLife_TickTick/frontend\" && grep -rilE \"indigo-[0-9]|#6366f1|#818cf8|#4f46e5\" components app --include=*.tsx 2>/dev/null | grep -vE \"TodayBlock.tsx|OnboardingModal.tsx|CompletionFeedbackLayer.tsx|app/\\\\\\(auth\\\\\\)\" | sort > /tmp/indigo_files.txt; wc -l < /tmp/indigo_files.txt; head -15 /tmp/indigo_files.txt)",
+      "Read(//tmp/**)"
     ]
   }
 }

@@ -137,6 +137,33 @@ class PokemonCardOut(BaseModel):
         from_attributes = True
 
 
+class CheckMatch(BaseModel):
+    """Уже имеющийся предмет, похожий на искомый."""
+    item_id: int
+    title: str
+    subtitle: Optional[str]
+    category_id: int
+    category_name: str
+    image_url: Optional[str] = None
+
+
+class CheckCard(BaseModel):
+    """Карта из каталога: есть ли она уже в коллекции."""
+    card_id: str
+    name: str
+    set_name: str
+    number: str
+    rarity: Optional[str]
+    image_url_small: Optional[str]
+    owned_count: int
+
+
+class CheckResult(BaseModel):
+    query: str
+    matches: list[CheckMatch]
+    cards: list[CheckCard]
+
+
 class CollectionSummary(BaseModel):
     total_acquisition: int
     total_current_value: int
@@ -457,6 +484,102 @@ def get_summary(user_id: int = Depends(get_user_id), db: Session = Depends(get_d
         item_count=row.cnt,
         wallet_id=wallet.wallet_id if wallet else None,
     )
+
+
+# ── Проверка наличия ──────────────────────────────────────────────────────────
+
+def _match_title(item: CollectionItem) -> tuple[str, Optional[str]]:
+    """Как назвать предмет в списке совпадений."""
+    if item.pokemon_card_id:
+        parts = [p for p in (item.pokemon_set_name, item.pokemon_card_number) if p]
+        return item.name or item.pokemon_card_id, " · ".join(parts) or None
+    if item.denomination or item.serial_number:
+        head = " ".join(p for p in (item.denomination, item.country) if p)
+        return head or (item.name or "Без названия"), item.serial_number
+    return item.name or "Без названия", item.comment
+
+
+@router.get("/check", response_model=CheckResult)
+def check_presence(
+    q: str,
+    category_id: Optional[int] = None,
+    user_id: int = Depends(get_user_id),
+    db: Session = Depends(get_db),
+):
+    """Есть ли уже такое в коллекции.
+
+    Вопрос возникает в магазине, а не дома: «я это уже покупал или
+    путаю?». Поэтому ищем по всему, чем предмет может быть опознан —
+    названию, серийному номеру, номеру карты, номиналу, — и в придачу
+    показываем карты каталога с пометкой, сколько таких уже есть.
+    """
+    query = q.strip()
+    if len(query) < 2:
+        return CheckResult(query=query, matches=[], cards=[])
+
+    cats = {
+        c.id: c for c in db.query(CollectionCategory).filter(
+            CollectionCategory.account_id == user_id,
+        ).all()
+    }
+
+    items_q = db.query(CollectionItem).filter(CollectionItem.account_id == user_id)
+    if category_id:
+        items_q = items_q.filter(CollectionItem.category_id == category_id)
+    like = f"%{query.lower()}%"
+    items = items_q.filter(
+        func.lower(CollectionItem.name).like(like) |
+        func.lower(CollectionItem.serial_number).like(like) |
+        func.lower(CollectionItem.pokemon_card_number).like(like) |
+        func.lower(CollectionItem.pokemon_set_name).like(like) |
+        func.lower(CollectionItem.denomination).like(like) |
+        func.lower(CollectionItem.comment).like(like)
+    ).order_by(CollectionItem.sort_order, CollectionItem.id).limit(30).all()
+
+    matches = []
+    for it in items:
+        title, subtitle = _match_title(it)
+        cat = cats.get(it.category_id)
+        matches.append(CheckMatch(
+            item_id=it.id,
+            title=title,
+            subtitle=subtitle,
+            category_id=it.category_id,
+            category_name=cat.name if cat else "—",
+            image_url=it.pokemon_image_url,
+        ))
+
+    # Карты каталога — только там, где коллекция ведётся по ним. В папке
+    # с банкнотами подсказка из покемонов была бы шумом.
+    cards: list[CheckCard] = []
+    wants_cards = (
+        cats.get(category_id).tracking_type == "pokemon"
+        if category_id and cats.get(category_id)
+        else any(c.tracking_type == "pokemon" for c in cats.values())
+    )
+    if wants_cards:
+        found = db.query(PokemonCard).filter(
+            func.lower(PokemonCard.name).like(like)
+        ).order_by(PokemonCard.name).limit(20).all()
+        if found:
+            owned_rows = db.query(
+                CollectionItem.pokemon_card_id, func.count(CollectionItem.id),
+            ).filter(
+                CollectionItem.account_id == user_id,
+                CollectionItem.pokemon_card_id.in_([c.id for c in found]),
+            ).group_by(CollectionItem.pokemon_card_id).all()
+            owned = {cid: n for cid, n in owned_rows}
+            cards = [
+                CheckCard(
+                    card_id=c.id, name=c.name, set_name=c.set_name,
+                    number=c.number, rarity=c.rarity,
+                    image_url_small=c.image_url_small,
+                    owned_count=owned.get(c.id, 0),
+                )
+                for c in found
+            ]
+
+    return CheckResult(query=query, matches=matches, cards=cards)
 
 
 # ── Pokemon card search ───────────────────────────────────────────────────────
