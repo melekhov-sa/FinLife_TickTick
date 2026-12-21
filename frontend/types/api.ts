@@ -199,51 +199,6 @@ export interface DashboardData {
   shopping_items: ShoppingItem[];
 }
 
-// ── /api/v2/projects ──────────────────────────────────────────────────────────
-
-export interface ProjectSummary {
-  id: number;
-  title: string;
-  description: string | null;
-  status: string;
-  start_date: string | null;
-  due_date: string | null;
-  created_at: string;
-  total_tasks: number;
-  done_tasks: number;
-  progress: number;
-  hide_from_plan: boolean;
-}
-
-export interface ProjectTag {
-  id: number;
-  name: string;
-  color: string;
-}
-
-export interface TaskCard {
-  task_id: number;
-  title: string;
-  status: string;
-  board_status: string;
-  due_date: string | null;
-  completed_at: string | null;
-  is_overdue: boolean;
-  tags: ProjectTag[];
-  tag_ids: number[];
-}
-
-export interface BoardColumn {
-  key: string;
-  label: string;
-}
-
-export interface ProjectDetail extends ProjectSummary {
-  columns: BoardColumn[];
-  groups: Record<string, TaskCard[]>;
-  tags: ProjectTag[];
-}
-
 // ── /api/v2/tasks ─────────────────────────────────────────────────────────────
 
 export interface TaskItem {
@@ -296,24 +251,6 @@ export interface HabitItem {
   target_count: number | null;
   unit_label: string | null;
   today_count: number;
-}
-
-// ── /api/v2/efficiency ────────────────────────────────────────────────────────
-
-export interface MetricCard {
-  key: string;
-  label: string;
-  description: string;
-  raw_value: number;
-  sub_score: number; // 40 / 70 / 100
-  weight: number;
-  higher_is_better: boolean;
-}
-
-export interface EfficiencyData {
-  score: number;
-  snapshot_date: string;
-  metrics: MetricCard[];
 }
 
 // ── /api/v2/notifications ─────────────────────────────────────────────────────
@@ -394,65 +331,6 @@ export interface EventTaskTemplateItem {
   is_after_event: boolean;
   minutes_after_end: number | null;
   auto_complete_mode: "end_of_day" | "at_event_end" | null;
-}
-
-// ── /api/v2/knowledge ─────────────────────────────────────────────────────────
-
-export interface ArticleTag {
-  id: number;
-  name: string;
-}
-
-export interface ArticleListItem {
-  id: number;
-  title: string;
-  type: string;
-  type_label: string;
-  type_emoji: string;
-  status: string;
-  status_label: string;
-  pinned: boolean;
-  updated_at: string;
-  tags: ArticleTag[];
-}
-
-// ── /api/v2/strategy ──────────────────────────────────────────────────────────
-
-export interface StrategyScoreItem {
-  key: string;
-  label: string;
-  score: number;
-  raw_value: number | null;
-  raw_label: string | null;
-}
-
-export interface StrategyHistoryPoint {
-  year: number;
-  month: number;
-  life_score: number;
-  finance_score: number;
-  discipline_score: number;
-  project_score: number;
-  focus_score: number;
-}
-
-export interface StrategyTarget {
-  id: number;
-  title: string;
-  metric_type: string;
-  target_value: number;
-  current_value: number | null;
-  progress_pct: number | null;
-  is_active: boolean;
-}
-
-export interface StrategyData {
-  year: number;
-  month: number;
-  life_score: number;
-  scores: StrategyScoreItem[];
-  history: StrategyHistoryPoint[];
-  targets: StrategyTarget[];
 }
 
 // ── /api/v2/work-categories ───────────────────────────────────────────────────

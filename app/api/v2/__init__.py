@@ -6,13 +6,12 @@ Auth: same session cookie as SSR (credentials: 'include' from frontend).
 """
 from fastapi import APIRouter
 
-from . import me, dashboard, projects, tasks, task_attachments, notifications, notification_settings, efficiency, habits, subscriptions, events, event_task_templates, knowledge, strategy, finance, plan, profile, auth, budget, goals, planned_ops, analytics, push, shared_lists, list_images, digests, admin_config, search, counters, caldav_token, documents, maintenance, body_metrics, media, collection, ai_ops, telegram_bot, debts, checks, plan_accuracy, cashback, widget, system
+from . import me, dashboard, tasks, task_attachments, notifications, notification_settings, habits, subscriptions, events, event_task_templates, finance, plan, profile, auth, budget, goals, planned_ops, analytics, push, shared_lists, list_images, digests, admin_config, search, counters, caldav_token, documents, maintenance, body_metrics, media, collection, ai_ops, telegram_bot, debts, checks, plan_accuracy, cashback, widget, system
 
 router = APIRouter(prefix="/api/v2", tags=["v2"])
 router.include_router(auth.router)
 router.include_router(me.router)
 router.include_router(dashboard.router)
-router.include_router(projects.router)
 router.include_router(tasks.router)
 router.include_router(task_attachments.router)
 router.include_router(notifications.router)
@@ -21,13 +20,10 @@ router.include_router(telegram_bot.router)
 router.include_router(debts.router)
 router.include_router(checks.router)
 router.include_router(plan_accuracy.router)
-router.include_router(efficiency.router)
 router.include_router(habits.router)
 router.include_router(subscriptions.router)
 router.include_router(events.router)
 router.include_router(event_task_templates.router)
-router.include_router(knowledge.router)
-router.include_router(strategy.router)
 router.include_router(finance.router)
 router.include_router(plan.router)
 router.include_router(profile.router)
