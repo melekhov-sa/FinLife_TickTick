@@ -9,6 +9,7 @@ from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.application.id_sequence import next_entity_id
 from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel, WalletBalance
+from app.application.occurrence_dates import OP_OCC_DATE, effective_date
 
 router = APIRouter()
 
@@ -174,10 +175,10 @@ def list_upcoming(request: Request, db: Session = Depends(get_db)):
         .filter(
             OperationOccurrence.account_id == user_id,
             OperationOccurrence.status == "ACTIVE",
-            OperationOccurrence.scheduled_date <= horizon,
+            OP_OCC_DATE <= horizon,
             OperationTemplateModel.is_archived == False,
         )
-        .order_by(OperationOccurrence.scheduled_date.asc())
+        .order_by(OP_OCC_DATE.asc())
         .limit(50)
         .all()
     )
@@ -189,9 +190,11 @@ def list_upcoming(request: Request, db: Session = Depends(get_db)):
             title=tmpl.title,
             kind=tmpl.kind,
             amount=str(tmpl.amount) if tmpl.amount is not None else None,
-            scheduled_date=occ.scheduled_date.isoformat(),
+            # В поле отдаём перенесённую дату: клиент показывает её как
+            # срок, а исходная ему не нужна (она лишь ключ вхождения).
+            scheduled_date=effective_date(occ).isoformat(),
             status=occ.status,
-            is_overdue=occ.scheduled_date < today,
+            is_overdue=effective_date(occ) < today,
             wallet_id=tmpl.wallet_id,
             destination_wallet_id=tmpl.destination_wallet_id,
             category_id=tmpl.category_id,

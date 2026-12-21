@@ -19,6 +19,7 @@ from app.infrastructure.db.models import (
     TransactionFeed, BudgetMonth, BudgetLine,
     OperationOccurrence, OperationTemplateModel, PlanAccuracyVerdict,
 )
+from app.application.occurrence_dates import OP_OCC_DATE
 
 CORRIDOR = 0.15
 
@@ -136,8 +137,8 @@ def build_fact_plan_maps(
 
     # ── План: плановые операции (сверх строки бюджета) ────────────────────────
     w_start = date(months_window[0][0], months_window[0][1], 1)
-    _po_yr = extract("year", OperationOccurrence.scheduled_date)
-    _po_mo = extract("month", OperationOccurrence.scheduled_date)
+    _po_yr = extract("year", OP_OCC_DATE)
+    _po_mo = extract("month", OP_OCC_DATE)
     po_rows = (
         db.query(
             _po_yr.label("yr"), _po_mo.label("mo"),
@@ -149,8 +150,8 @@ def build_fact_plan_maps(
         .filter(
             OperationOccurrence.account_id == user_id,
             OperationOccurrence.status != "SKIPPED",
-            OperationOccurrence.scheduled_date >= w_start,
-            OperationOccurrence.scheduled_date < d_end.date(),
+            OP_OCC_DATE >= w_start,
+            OP_OCC_DATE < d_end.date(),
             OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
             OperationTemplateModel.category_id != None,  # noqa: E711
             OperationTemplateModel.amount != None,  # noqa: E711

@@ -953,6 +953,7 @@ def suggest_category(
 
     # ── Уровень 0: сумма совпадает с плановой операцией ближайших дней ───────
     from app.infrastructure.db.models import OperationOccurrence, OperationTemplateModel
+    from app.application.occurrence_dates import OP_OCC_DATE
     po = (
         db.query(OperationTemplateModel.category_id, OperationTemplateModel.title,
                  OperationTemplateModel.amount)
@@ -961,8 +962,8 @@ def suggest_category(
         .filter(
             OperationOccurrence.account_id == user_id,
             OperationOccurrence.status == "ACTIVE",
-            OperationOccurrence.scheduled_date >= target_date - timedelta(days=10),
-            OperationOccurrence.scheduled_date <= target_date + timedelta(days=10),
+            OP_OCC_DATE >= target_date - timedelta(days=10),
+            OP_OCC_DATE <= target_date + timedelta(days=10),
             OperationTemplateModel.kind == body.operation_type,
             OperationTemplateModel.category_id.isnot(None),
             OperationTemplateModel.amount.isnot(None),

@@ -37,6 +37,7 @@ from app.infrastructure.db.models import (
     TelegramSettings,
     EmailSettings,
 )
+from app.application.occurrence_dates import OP_OCC_DATE
 from app.application.wallets import CreateWalletUseCase, RenameWalletUseCase, ArchiveWalletUseCase, UnarchiveWalletUseCase, WalletValidationError
 from app.application.categories import (
     CreateCategoryUseCase,
@@ -4871,9 +4872,9 @@ def planned_ops_upcoming(request: Request, db: Session = Depends(get_db)):
     today = date.today()
     all_occs = db.query(OperationOccurrence).filter(
         OperationOccurrence.account_id == user_id,
-        OperationOccurrence.scheduled_date >= today - timedelta(days=30),
-        OperationOccurrence.scheduled_date <= today + timedelta(days=90),
-    ).order_by(OperationOccurrence.scheduled_date.asc()).all()
+        OP_OCC_DATE >= today - timedelta(days=30),
+        OP_OCC_DATE <= today + timedelta(days=90),
+    ).order_by(OP_OCC_DATE.asc()).all()
 
     # Template map
     tmpl_ids = list({o.template_id for o in all_occs})
@@ -7999,8 +8000,8 @@ def budget_plan_edit_page(
             OperationTemplateModel.category_id == category_id,
             OperationTemplateModel.kind == kind,
             OperationTemplateModel.is_archived == False,  # noqa: E712
-            OperationOccurrence.scheduled_date >= range_start,
-            OperationOccurrence.scheduled_date < range_end,
+            OP_OCC_DATE >= range_start,
+            OP_OCC_DATE < range_end,
             OperationOccurrence.status != "SKIPPED",
         )
         .scalar()
@@ -8011,7 +8012,7 @@ def budget_plan_edit_page(
         db.query(
             OperationTemplateModel.title,
             OperationTemplateModel.amount,
-            OperationOccurrence.scheduled_date,
+            OP_OCC_DATE.label("scheduled_date"),
             OperationOccurrence.status,
             RecurrenceRuleModel.freq,
             RecurrenceRuleModel.interval,
@@ -8023,11 +8024,11 @@ def budget_plan_edit_page(
             OperationTemplateModel.category_id == category_id,
             OperationTemplateModel.kind == kind,
             OperationTemplateModel.is_archived == False,  # noqa: E712
-            OperationOccurrence.scheduled_date >= range_start,
-            OperationOccurrence.scheduled_date < range_end,
+            OP_OCC_DATE >= range_start,
+            OP_OCC_DATE < range_end,
             OperationOccurrence.status != "SKIPPED",
         )
-        .order_by(OperationOccurrence.scheduled_date)
+        .order_by(OP_OCC_DATE)
         .all()
     )
 
@@ -8117,7 +8118,7 @@ def budget_other_planned_page(
             OperationTemplateModel.amount,
             OperationTemplateModel.category_id,
             CategoryInfo.title.label("cat_title"),
-            OperationOccurrence.scheduled_date,
+            OP_OCC_DATE.label("scheduled_date"),
             OperationOccurrence.status,
             RecurrenceRuleModel.freq,
             RecurrenceRuleModel.interval,
@@ -8129,8 +8130,8 @@ def budget_other_planned_page(
             OperationTemplateModel.account_id == user_id,
             OperationTemplateModel.kind == kind,
             OperationTemplateModel.is_archived == False,
-            OperationOccurrence.scheduled_date >= range_start,
-            OperationOccurrence.scheduled_date < range_end,
+            OP_OCC_DATE >= range_start,
+            OP_OCC_DATE < range_end,
             OperationOccurrence.status != "SKIPPED",
         )
     )
@@ -8139,7 +8140,7 @@ def budget_other_planned_page(
             OperationTemplateModel.category_id.is_(None),
             OperationTemplateModel.category_id.notin_(visible_ids),
         ))
-    ops = query.order_by(CategoryInfo.title.nulls_first(), OperationOccurrence.scheduled_date).all()
+    ops = query.order_by(CategoryInfo.title.nulls_first(), OP_OCC_DATE).all()
 
     # Group by category
     groups: list = []

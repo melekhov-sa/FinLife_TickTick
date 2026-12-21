@@ -21,6 +21,7 @@ from app.infrastructure.db.models import (
     WorkCategory, WishModel, ProjectModel,
     TaskReminderModel,
 )
+from app.application.occurrence_dates import OP_OCC_DATE, TASK_OCC_DATE
 
 
 # ---------------------------------------------------------------------------
@@ -270,7 +271,7 @@ def _query_task_occurrences(
             anchor_cache[tmpl.rule_id] = row.anchor if row else "SCHEDULE"
         return anchor_cache[tmpl.rule_id]
 
-    _task_eff = func.coalesce(TaskOccurrence.display_date, TaskOccurrence.scheduled_date)
+    _task_eff = TASK_OCC_DATE
 
     if tab == "active":
         # In-range (use effective display date)
@@ -492,7 +493,7 @@ def _query_operation_occurrences(
             ).first()
         return tmpl_cache[template_id]
 
-    _op_eff = func.coalesce(OperationOccurrence.display_date, OperationOccurrence.scheduled_date)
+    _op_eff = OP_OCC_DATE
 
     if tab == "active":
         # In-range (use effective display date)
@@ -743,7 +744,7 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
     ).scalar() or 0
     # Счётчики считают по эффективной дате — той же, по которой строится
     # список. Иначе перенесённое вхождение попадёт в одно, но не в другое.
-    _occ_eff = func.coalesce(TaskOccurrence.display_date, TaskOccurrence.scheduled_date)
+    _occ_eff = TASK_OCC_DATE
 
     # task occurrences for today, active, non-archived template
     task_occ_today = db.query(TaskOccurrence).filter(
@@ -772,7 +773,7 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
     op_occ_today = db.query(OperationOccurrence).filter(
         OperationOccurrence.account_id == account_id,
         OperationOccurrence.status == "ACTIVE",
-        OperationOccurrence.scheduled_date == today,
+        OP_OCC_DATE == today,
     ).all()
     for occ in op_occ_today:
         tmpl = db.query(OperationTemplateModel).filter(OperationTemplateModel.template_id == occ.template_id).first()
@@ -822,8 +823,8 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
     op_occ_week = db.query(OperationOccurrence).filter(
         OperationOccurrence.account_id == account_id,
         OperationOccurrence.status == "ACTIVE",
-        OperationOccurrence.scheduled_date >= today,
-        OperationOccurrence.scheduled_date <= week_end,
+        OP_OCC_DATE >= today,
+        OP_OCC_DATE <= week_end,
     ).all()
     for occ in op_occ_week:
         tmpl = db.query(OperationTemplateModel).filter(OperationTemplateModel.template_id == occ.template_id).first()
@@ -855,7 +856,7 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
     overdue_op_occs = db.query(OperationOccurrence).filter(
         OperationOccurrence.account_id == account_id,
         OperationOccurrence.status == "ACTIVE",
-        OperationOccurrence.scheduled_date < today,
+        OP_OCC_DATE < today,
     ).all()
     for occ in overdue_op_occs:
         tmpl = db.query(OperationTemplateModel).filter(OperationTemplateModel.template_id == occ.template_id).first()
@@ -896,7 +897,7 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
     dc += db.query(func.count(OperationOccurrence.id)).filter(
         OperationOccurrence.account_id == account_id,
         OperationOccurrence.status == "DONE",
-        OperationOccurrence.scheduled_date == today,
+        OP_OCC_DATE == today,
     ).scalar() or 0
 
     return {

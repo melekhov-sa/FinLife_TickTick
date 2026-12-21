@@ -25,6 +25,7 @@ from app.infrastructure.db.models import (
     EventLog, CategoryInfo, ProjectModel, GoalInfo,
     TaskDueChangeLog, CollectionItem,
 )
+from app.application.occurrence_dates import OP_OCC_DATE, effective_date
 from app.utils.money import format_money
 from app.application.event_status import MANUAL_COMPLETION, is_event_overdue
 
@@ -335,10 +336,12 @@ class DashboardService:
             return tmpl_cache[tid]
 
         # Overdue
+        # Перенос вхождения живёт в display_date, scheduled_date остаётся
+        # ключом — поэтому и здесь, и ниже дата берётся через OP_OCC_DATE.
         rows = self.db.query(OperationOccurrence).filter(
             OperationOccurrence.account_id == account_id,
             OperationOccurrence.status == "ACTIVE",
-            OperationOccurrence.scheduled_date < today,
+            OP_OCC_DATE < today,
         ).all()
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
@@ -349,7 +352,7 @@ class DashboardService:
         rows = self.db.query(OperationOccurrence).filter(
             OperationOccurrence.account_id == account_id,
             OperationOccurrence.status == "ACTIVE",
-            OperationOccurrence.scheduled_date == today,
+            OP_OCC_DATE == today,
         ).all()
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
@@ -375,7 +378,7 @@ class DashboardService:
             "kind": "planned_op",
             "id": occ.id,
             "title": tmpl.title,
-            "date": occ.scheduled_date,
+            "date": effective_date(occ),
             "is_done": is_done or occ.status == "DONE",
             "is_overdue": is_overdue,
             "category_emoji": self._wc_emoji(wc_map, tmpl.work_category_id),
@@ -539,9 +542,9 @@ class DashboardService:
         rows = self.db.query(OperationOccurrence).filter(
             OperationOccurrence.account_id == account_id,
             OperationOccurrence.status == "ACTIVE",
-            OperationOccurrence.scheduled_date >= today - timedelta(days=7),
-            OperationOccurrence.scheduled_date <= today + timedelta(days=30),
-        ).order_by(OperationOccurrence.scheduled_date.asc()).limit(limit * 3).all()
+            OP_OCC_DATE >= today - timedelta(days=7),
+            OP_OCC_DATE <= today + timedelta(days=30),
+        ).order_by(OP_OCC_DATE.asc()).limit(limit * 3).all()
 
         wcur_map = self._load_wallet_currency_map(account_id)
         tmpl_cache: dict[int, OperationTemplateModel] = {}
@@ -560,7 +563,7 @@ class DashboardService:
                 "occurrence_id": occ.id,
                 "template_id": occ.template_id,
                 "title": tmpl.title,
-                "scheduled_date": occ.scheduled_date,
+                "scheduled_date": effective_date(occ),
                 "kind": tmpl.kind,
                 "kind_label": OP_KIND_LABEL.get(tmpl.kind, tmpl.kind),
                 "amount": tmpl.amount,

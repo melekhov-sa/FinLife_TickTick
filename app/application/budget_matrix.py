@@ -16,6 +16,7 @@ from app.infrastructure.db.models import (
     OperationTemplateModel, OperationOccurrence,
     GoalInfo, WalletBalance,
 )
+from app.application.occurrence_dates import OP_OCC_DATE
 from app.application.budget import MONTH_NAMES, VALID_GRAINS, DAY_NAMES_SHORT, GRANULARITY_ORDER
 from app.domain.category import SYSTEM_CREDIT_REPAYMENT_TITLE
 
@@ -834,8 +835,8 @@ class BudgetMatrixService:
         whens = []
         for p in periods:
             cond = and_(
-                OperationOccurrence.scheduled_date >= p["range_start"],
-                OperationOccurrence.scheduled_date < p["range_end"],
+                OP_OCC_DATE >= p["range_start"],
+                OP_OCC_DATE < p["range_end"],
             )
             whens.append((cond, literal(p["index"])))
 
@@ -857,8 +858,8 @@ class BudgetMatrixService:
                 OperationTemplateModel.is_archived == False,
                 OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
                 OperationTemplateModel.category_id.isnot(None),
-                OperationOccurrence.scheduled_date >= global_start,
-                OperationOccurrence.scheduled_date < global_end,
+                OP_OCC_DATE >= global_start,
+                OP_OCC_DATE < global_end,
                 OperationOccurrence.status != "SKIPPED",
             )
             .group_by(
@@ -891,8 +892,8 @@ class BudgetMatrixService:
         whens = []
         for p in periods:
             cond = and_(
-                OperationOccurrence.scheduled_date >= p["range_start"],
-                OperationOccurrence.scheduled_date < p["range_end"],
+                OP_OCC_DATE >= p["range_start"],
+                OP_OCC_DATE < p["range_end"],
             )
             whens.append((cond, literal(p["index"])))
         period_col = case(*whens, else_=literal(-1)).label("period_idx")
@@ -913,8 +914,8 @@ class BudgetMatrixService:
                 OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
                 OperationTemplateModel.category_id.isnot(None),
                 OperationTemplateModel.amount.is_(None),
-                OperationOccurrence.scheduled_date >= global_start,
-                OperationOccurrence.scheduled_date < global_end,
+                OP_OCC_DATE >= global_start,
+                OP_OCC_DATE < global_end,
                 OperationOccurrence.status != "SKIPPED",
             )
             .group_by(

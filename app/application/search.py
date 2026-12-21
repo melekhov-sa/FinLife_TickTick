@@ -22,6 +22,7 @@ from app.infrastructure.db.models import (
     TaskModel,
     TransactionFeed,
 )
+from app.application.occurrence_dates import OP_OCC_DATE, effective_date
 
 _EMPTY: dict[str, Any] = {
     "tasks": [],
@@ -286,12 +287,13 @@ class SearchService:
                 OperationOccurrence.template_id == t.template_id,
                 OperationOccurrence.status == "ACTIVE",
             )
-            .order_by(OperationOccurrence.scheduled_date.asc())
+            .order_by(OP_OCC_DATE.asc())
             .first()
         )
         if occ:
-            subtitle = f"{t.kind} · {occ.scheduled_date.strftime('%d.%m.%Y')}"
-            nearest_date: date | None = occ.scheduled_date
+            occ_date = effective_date(occ)
+            subtitle = f"{t.kind} · {occ_date.strftime('%d.%m.%Y')}"
+            nearest_date: date | None = occ_date
         else:
             subtitle = t.kind
             nearest_date = None

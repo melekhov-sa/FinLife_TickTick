@@ -28,6 +28,7 @@ from app.infrastructure.db.models import (
     BudgetLine, BudgetMonth, MandatoryCategory,
     OperationOccurrence, OperationTemplateModel,
 )
+from app.application.occurrence_dates import OP_OCC_DATE
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -980,8 +981,9 @@ def budget_stats(
     # «добавка сверху», напр. счёт 100₽ операцией + 300₽ прочих трат строкой
     # = план 400₽). SKIPPED не считаем: пропуск осознанный.
     w_start = date(months_window[0][0], months_window[0][1], 1)
-    _po_yr = extract("year", OperationOccurrence.scheduled_date)
-    _po_mo = extract("month", OperationOccurrence.scheduled_date)
+    # По перенесённой дате: план уезжает в тот месяц, куда перенесли.
+    _po_yr = extract("year", OP_OCC_DATE)
+    _po_mo = extract("month", OP_OCC_DATE)
     po_rows = (
         db.query(
             _po_yr.label("yr"),
@@ -997,8 +999,8 @@ def budget_stats(
         .filter(
             OperationOccurrence.account_id == user_id,
             OperationOccurrence.status != "SKIPPED",
-            OperationOccurrence.scheduled_date >= w_start,
-            OperationOccurrence.scheduled_date < d_end.date(),
+            OP_OCC_DATE >= w_start,
+            OP_OCC_DATE < d_end.date(),
             OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
             OperationTemplateModel.category_id != None,  # noqa: E711
             OperationTemplateModel.amount != None,  # noqa: E711

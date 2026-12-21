@@ -198,6 +198,11 @@ class OccurrenceGenerator:
             except ValueError:
                 continue
 
+            # Намеренно по scheduled_date, а не по перенесённой дате:
+            # это ключ «вхождение на такую-то дату правила уже есть».
+            # Загляни генератор в display_date — и перенос операции из
+            # марта в апрель заставил бы его создать новое мартовское
+            # вхождение, то есть дубль вместо переноса.
             existing_dates = {
                 row.scheduled_date for row in
                 self.db.query(OperationOccurrence.scheduled_date).filter(

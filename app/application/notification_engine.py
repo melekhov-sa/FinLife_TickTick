@@ -31,6 +31,7 @@ from app.infrastructure.db.models import (
     TelegramSettings,
     DigestModel,
 )
+from app.application.occurrence_dates import OP_OCC_DATE
 
 logger = logging.getLogger(__name__)
 
@@ -242,7 +243,9 @@ def _run_payment_due_tomorrow(db: Session, user_id: int, today: date, channels: 
         .join(OperationTemplateModel, OperationTemplateModel.template_id == OperationOccurrence.template_id)
         .filter(
             OperationOccurrence.account_id == user_id,
-            OperationOccurrence.scheduled_date == tomorrow,
+            # По перенесённой дате, а не по исходной: иначе напоминание
+            # приходило на срок, с которого платёж уже убрали.
+            OP_OCC_DATE == tomorrow,
             OperationOccurrence.status == "ACTIVE",
             OperationTemplateModel.is_archived == False,
         )

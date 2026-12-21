@@ -19,6 +19,7 @@ from app.infrastructure.db.models import (
     CategoryInfo, TransactionFeed,
     OperationTemplateModel, OperationOccurrence, GoalInfo,
 )
+from app.application.occurrence_dates import OP_OCC_DATE
 from app.domain.budget import Budget
 from app.readmodels.projectors.budget import BudgetProjector
 
@@ -1124,8 +1125,10 @@ class BudgetViewService:
                 OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
                 OperationTemplateModel.category_id.isnot(None),
                 OperationTemplateModel.amount.isnot(None),
-                OperationOccurrence.scheduled_date >= range_start,
-                OperationOccurrence.scheduled_date < range_end,
+                # Перенос экземпляра двигает и план: операция, уехавшая
+                # в соседний месяц, должна считаться там же.
+                OP_OCC_DATE >= range_start,
+                OP_OCC_DATE < range_end,
                 OperationOccurrence.status != "SKIPPED",
             )
             .group_by(OperationTemplateModel.category_id, OperationTemplateModel.kind)
