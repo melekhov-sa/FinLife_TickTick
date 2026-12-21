@@ -130,6 +130,12 @@ function RowMenu({
             <Play size={11} className="inline mr-2 opacity-60 fill-current" />
             Выполнить
           </button>
+          {/* Перенос двигает один экземпляр, а не всё расписание: срок
+              пишется поверх исходного, само правило не меняется. */}
+          <button className={itemCls} style={normalStyle} onClick={onReschedule}>
+            <CalendarDays size={13} className="inline mr-2 opacity-60" />
+            Перенести
+          </button>
           <button className={itemCls} style={dangerStyle} onClick={onSkipOp}>
             <SkipForward size={12} className="inline mr-2 opacity-60" />
             Пропустить
@@ -138,10 +144,16 @@ function RowMenu({
       )}
 
       {isEvent && (
-        <button className={itemCls} style={dangerStyle} onClick={onSkipEvent}>
-          <SkipForward size={12} className="inline mr-2 opacity-60" />
-          Пропустить
-        </button>
+        <>
+          <button className={itemCls} style={normalStyle} onClick={onReschedule}>
+            <CalendarDays size={13} className="inline mr-2 opacity-60" />
+            Перенести
+          </button>
+          <button className={itemCls} style={dangerStyle} onClick={onSkipEvent}>
+            <SkipForward size={12} className="inline mr-2 opacity-60" />
+            Пропустить
+          </button>
+        </>
       )}
     </Popover>
   );
@@ -221,7 +233,13 @@ export function EntryRow({
   const { mutate: incrementHabit } = useIncrementHabitToday();
   const { mutate: decrementHabit } = useDecrementHabitToday();
 
-  const canDrag = (entry.kind === "task" || entry.kind === "event" || entry.kind === "planned_op") && !entry.is_done;
+  // Переносить можно всё, у чего есть свой экземпляр: обычную задачу,
+  // вхождение повторяющейся задачи, событие и плановую операцию.
+  // Привычка — нет: у неё нет понятия «перенести на другой день».
+  const canDrag = (
+    entry.kind === "task" || entry.kind === "task_occ" ||
+    entry.kind === "event" || entry.kind === "planned_op"
+  ) && !entry.is_done;
   // Своё эмодзи → подбор по названию → запасное по типу. Пустым место
   // не остаётся никогда.
   const rowEmoji =
@@ -234,7 +252,7 @@ export function EntryRow({
     disabled: !canDrag,
   });
 
-  // Свайп вправо — выполнить; влево — перенести (только задачи)
+  // Свайп вправо — выполнить; влево — перенести (всё, что переносится)
   const swipeComplete = !entry.is_done && (canComplete || (isCounterHabit && !!habitId) || isOp)
     ? {
         icon: <span className="text-[18px] font-black leading-none">✓</span>,
@@ -246,7 +264,7 @@ export function EntryRow({
         },
       }
     : undefined;
-  const swipeReschedule = !entry.is_done && (entry.kind === "task" || entry.kind === "task_occ")
+  const swipeReschedule = !entry.is_done && canDrag
     ? {
         icon: <span className="text-[15px] leading-none">📅</span>,
         color: "var(--c-warning-ink)",

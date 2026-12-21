@@ -19,6 +19,7 @@ from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.domain.recurrence import CHAINABLE_FREQ
 from app.infrastructure.db.models import TaskModel, WorkCategory, TaskTemplateModel, TaskOccurrence, RecurrenceRuleModel, TaskProjectTagModel
+from app.application.occurrence_dates import TASK_OCC_DATE, effective_date
 
 router = APIRouter()
 
@@ -114,10 +115,12 @@ def list_tasks(
             .filter(
                 TaskOccurrence.account_id == user_id,
                 TaskOccurrence.status == "ACTIVE",
-                TaskOccurrence.scheduled_date <= today,
+                # Перенос экземпляра живёт в display_date: перенесённая на
+                # завтра задача не должна оставаться в сегодняшнем списке.
+                TASK_OCC_DATE <= today,
                 TaskTemplateModel.is_archived == False,  # noqa: E712
             )
-            .order_by(TaskOccurrence.scheduled_date.asc())
+            .order_by(TASK_OCC_DATE.asc())
             .limit(limit)
         )
     else:  # DONE
@@ -148,12 +151,12 @@ def list_tasks(
             title=tmpl.title,
             note=tmpl.note,
             status=occ.status,
-            due_date=occ.scheduled_date,
+            due_date=effective_date(occ),
             completed_at=occ.completed_at,
             project_id=None,
             category_id=tmpl.category_id,
             category_emoji=tmpl_emoji_map.get(tmpl.category_id) if tmpl.category_id else None,
-            is_overdue=(occ.scheduled_date < today and occ.status == "ACTIVE"),
+            is_overdue=(effective_date(occ) < today and occ.status == "ACTIVE"),
             is_recurring=True,
             occurrence_id=occ.id,
         )
@@ -997,11 +1000,11 @@ def list_task_templates(request: Request, db: Session = Depends(get_db), archive
 
     today = date.today()
     next_occ_rows = (
-        db.query(TaskOccurrence.template_id, func.min(TaskOccurrence.scheduled_date).label("next_date"))
+        db.query(TaskOccurrence.template_id, func.min(TASK_OCC_DATE).label("next_date"))
         .filter(
             TaskOccurrence.template_id.in_([t.template_id for t in templates]),
             TaskOccurrence.status == "ACTIVE",
-            TaskOccurrence.scheduled_date >= today,
+            TASK_OCC_DATE >= today,
         )
         .group_by(TaskOccurrence.template_id)
         .all()

@@ -37,7 +37,7 @@ from app.infrastructure.db.models import (
     TelegramSettings,
     EmailSettings,
 )
-from app.application.occurrence_dates import OP_OCC_DATE
+from app.application.occurrence_dates import OP_OCC_DATE, TASK_OCC_DATE
 from app.application.wallets import CreateWalletUseCase, RenameWalletUseCase, ArchiveWalletUseCase, UnarchiveWalletUseCase, WalletValidationError
 from app.application.categories import (
     CreateCategoryUseCase,
@@ -511,8 +511,8 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     _overdue_occ_raw = db.query(TaskOccurrence).filter(
         TaskOccurrence.account_id == user_id,
         TaskOccurrence.status == "ACTIVE",
-        TaskOccurrence.scheduled_date < today,
-    ).order_by(TaskOccurrence.scheduled_date).limit(10).all()
+        TASK_OCC_DATE < today,
+    ).order_by(TASK_OCC_DATE).limit(10).all()
     _tmpl_ids_for_occ = {o.template_id for o in _overdue_occ_raw}
     _tmpl_map_ov = {}
     if _tmpl_ids_for_occ:
@@ -2689,9 +2689,9 @@ def tasks_page(request: Request, db: Session = Depends(get_db)):
     today = date.today()
     task_occurrences = db.query(TaskOccurrence).filter(
         TaskOccurrence.account_id == user_id,
-        TaskOccurrence.scheduled_date >= today - timedelta(days=7),
-        TaskOccurrence.scheduled_date <= today + timedelta(days=30),
-    ).order_by(TaskOccurrence.scheduled_date.asc()).all()
+        TASK_OCC_DATE >= today - timedelta(days=7),
+        TASK_OCC_DATE <= today + timedelta(days=30),
+    ).order_by(TASK_OCC_DATE.asc()).all()
 
     work_categories = db.query(WorkCategory).filter(
         WorkCategory.account_id == user_id, WorkCategory.is_archived == False
@@ -2865,7 +2865,7 @@ def create_task_form(
         tasks = db.query(TaskModel).filter(TaskModel.account_id == user_id, TaskModel.status != "ARCHIVED").order_by(TaskModel.due_date.asc().nullslast(), TaskModel.created_at.desc()).all()
         task_tmpls = db.query(TaskTemplateModel).filter(TaskTemplateModel.account_id == user_id, TaskTemplateModel.is_archived == False).all()
         today = date.today()
-        task_occs = db.query(TaskOccurrence).filter(TaskOccurrence.account_id == user_id, TaskOccurrence.scheduled_date >= today - timedelta(days=7), TaskOccurrence.scheduled_date <= today + timedelta(days=30)).order_by(TaskOccurrence.scheduled_date.asc()).all()
+        task_occs = db.query(TaskOccurrence).filter(TaskOccurrence.account_id == user_id, TASK_OCC_DATE >= today - timedelta(days=7), TASK_OCC_DATE <= today + timedelta(days=30)).order_by(TASK_OCC_DATE.asc()).all()
         work_cats = db.query(WorkCategory).filter(WorkCategory.account_id == user_id, WorkCategory.is_archived == False).order_by(WorkCategory.title).all()
         from app.infrastructure.db.models import UserReminderTimePreset
         rem_presets = db.query(UserReminderTimePreset).filter(UserReminderTimePreset.account_id == user_id).order_by(UserReminderTimePreset.sort_order).all()

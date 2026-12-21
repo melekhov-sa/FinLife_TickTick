@@ -25,7 +25,9 @@ from app.infrastructure.db.models import (
     EventLog, CategoryInfo, ProjectModel, GoalInfo,
     TaskDueChangeLog, CollectionItem,
 )
-from app.application.occurrence_dates import OP_OCC_DATE, effective_date
+from app.application.occurrence_dates import (
+    OP_OCC_DATE, TASK_OCC_DATE, effective_date,
+)
 from app.utils.money import format_money
 from app.application.event_status import MANUAL_COMPLETION, is_event_overdue
 
@@ -271,7 +273,7 @@ class DashboardService:
         # прежним ради идемпотентности генератора. Значит сравнивать с
         # сегодня надо именно эффективную дату — иначе перенесённая задача
         # продолжает висеть на старом числе и уезжает в просрочку.
-        eff_date = func.coalesce(TaskOccurrence.display_date, TaskOccurrence.scheduled_date)
+        eff_date = TASK_OCC_DATE
 
         # Overdue
         rows = self.db.query(TaskOccurrence).filter(

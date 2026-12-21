@@ -52,7 +52,13 @@ def _anchor_date(occ: TaskOccurrence) -> date:
 
 
 def _first_free_date(db: Session, account_id: int, template_id: int, target: date) -> date | None:
-    """Первый день начиная с target, на который у шаблона ещё нет вхождения."""
+    """Первый день начиная с target, на который у шаблона ещё нет вхождения.
+
+    Занятость дня считается по scheduled_date, а не по перенесённой дате:
+    это ключ уникальности вхождения (uq_task_occurrence). Перенесённый
+    экземпляр продолжает занимать свой исходный день — иначе следующее
+    звено цепочки село бы на него и упёрлось в тот же индекс.
+    """
     horizon = target + timedelta(days=MAX_DATE_PROBE_DAYS)
     taken = {
         row.scheduled_date

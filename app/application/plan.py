@@ -887,7 +887,7 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
     dc += db.query(func.count(TaskOccurrence.id)).filter(
         TaskOccurrence.account_id == account_id,
         TaskOccurrence.status == "DONE",
-        TaskOccurrence.scheduled_date == today,
+        TASK_OCC_DATE == today,
     ).scalar() or 0
     dc += db.query(func.count(HabitOccurrence.id)).filter(
         HabitOccurrence.account_id == account_id,

@@ -106,6 +106,35 @@ function supportsTime(kind: string): boolean {
   return kind === "task";
 }
 
+/**
+ * Что перечитать после переноса.
+ *
+ * Общее для модалки и для перетаскивания: раньше мышью обновлялись
+ * только план и дашборд, и страница «Плановые операции» оставалась со
+ * старой датой до перезагрузки.
+ */
+function invalidateAfterReschedule(qc: ReturnType<typeof useQueryClient>, kind: string) {
+  qc.invalidateQueries({ queryKey: ["plan"] });
+  qc.invalidateQueries({ queryKey: ["plan-calendar"] });
+  qc.invalidateQueries({ queryKey: ["dashboard"] });
+  if (kind === "planned_op") {
+    // Перенос операции сдвигает и план в бюджете, и ближайшие платежи.
+    qc.invalidateQueries({ queryKey: ["planned-ops"] });
+    qc.invalidateQueries({ queryKey: ["budget"] });
+  }
+  if (kind === "task_occ") {
+    qc.invalidateQueries({ queryKey: ["tasks"] });
+  }
+}
+
+/** Заголовок модалки: переносят не только задачи. */
+const RESCHEDULE_TITLE: Record<string, string> = {
+  task: "Перенести задачу",
+  task_occ: "Перенести задачу",
+  event: "Перенести событие",
+  planned_op: "Перенести операцию",
+};
+
 function RescheduleModal({
   entry,
   onClose,
@@ -125,8 +154,7 @@ function RescheduleModal({
     setError(null);
     try {
       await rescheduleEntryRequest(entry.kind, entry.id, date, time);
-      qc.invalidateQueries({ queryKey: ["plan"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      invalidateAfterReschedule(qc, entry.kind);
       onClose();
     } catch {
       setError("Не удалось сохранить");
@@ -139,7 +167,7 @@ function RescheduleModal({
     <BottomSheet
       open
       onClose={onClose}
-      title="Перенести задачу"
+      title={RESCHEDULE_TITLE[entry.kind] ?? "Перенести"}
       footer={
         <div className="flex gap-2">
           <Button variant="secondary" size="md" fullWidth onClick={onClose}>
@@ -720,10 +748,8 @@ export default function PlanPage() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.snapshot) qc.setQueryData<PlanData>(["plan", tab, range], ctx.snapshot);
     },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["plan"] });
-      qc.invalidateQueries({ queryKey: ["plan-calendar"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    onSettled: (_data, _err, vars) => {
+      invalidateAfterReschedule(qc, vars.kind);
     },
   });
 
