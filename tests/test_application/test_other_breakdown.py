@@ -116,6 +116,25 @@ class TestOtherBreakdown:
         rows = _run(db_session)
         assert [(r["title"], r["is_archived"]) for r in rows] == [("Старая подписка", True)]
 
+    def test_the_system_row_is_marked(self, db_session):
+        """Операции без статьи оседают на системной «Прочие расходы».
+
+        Зовётся она так же, как сама строка бюджета, и внутри окна
+        разбивки её имя читалось бы как тавтология — поэтому окну нужен
+        признак, чтобы подписать строку иначе.
+        """
+        _cat(db_session, 9, "Прочие расходы", system=True)
+        _fact(db_session, 109, 9, 95217)
+
+        rows = _run(db_session)
+        assert [(r["title"], r["is_system"]) for r in rows] == [("Прочие расходы", True)]
+
+    def test_an_ordinary_row_is_not_marked_as_system(self, db_session):
+        _cat(db_session, 2, "Интернет")
+        _fact(db_session, 102, 2, 12000)
+
+        assert _run(db_session, hidden={2})[0]["is_system"] is False
+
     def test_fact_without_plan_is_shown(self, db_session):
         _cat(db_session, 2, "Интернет")
         _fact(db_session, 101, 2, 12000)

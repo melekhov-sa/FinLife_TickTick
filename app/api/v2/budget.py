@@ -525,6 +525,9 @@ def other_breakdown(
                 "fact": float(r["fact"]),
                 "is_hidden": r["is_hidden"],
                 "is_archived": r["is_archived"],
+                # Системная «Прочие» зовётся так же, как сама строка;
+                # фронту нужен признак, чтобы не писать её имя дважды.
+                "is_system": r["is_system"],
             }
             for r in rows
         ],
