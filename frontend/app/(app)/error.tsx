@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { isChunkLoadError, recoverFromChunkError } from "@/lib/chunkError";
 
 /**
  * Экран на случай упавшего рендера.
@@ -18,6 +20,37 @@ export default function AppError({
   reset: () => void;
 }) {
   const pathname = usePathname();
+
+  // Протухший чанк — не поломка приложения, а след деплоя: кода, который
+  // просит страница, на сервере уже нет. Лечится перезагрузкой, поэтому
+  // вместо стека показываем спокойное сообщение и обновляемся сами.
+  const staleBuild = isChunkLoadError(error);
+
+  useEffect(() => {
+    if (staleBuild) recoverFromChunkError();
+  }, [staleBuild]);
+
+  if (staleBuild) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-8 gap-4">
+        <h2
+          className="text-lg font-semibold"
+          style={{ color: "var(--t-primary)" }}
+        >
+          Приложение обновилось
+        </h2>
+        <p className="text-sm text-center" style={{ color: "var(--t-muted)" }}>
+          Загружаю свежую версию…
+        </p>
+        <button
+          onClick={() => window.location.reload()}
+          className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--app-accent)] hover:brightness-110 text-[#fff] transition-colors"
+        >
+          Обновить сейчас
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8 gap-4">
