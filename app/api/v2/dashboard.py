@@ -75,18 +75,6 @@ class UpcomingPayment(BaseModel):
         return float(v) if v is not None else None
 
 
-class HeatmapCell(BaseModel):
-    date: date
-    done_count: int
-    due_count: int
-    ratio: float
-    level: int
-
-    @field_serializer("date")
-    def serialize_date(self, v: date) -> str:
-        return v.isoformat()
-
-
 class FinancialCurrencyBlock(BaseModel):
     income: float
     expense: float
@@ -137,21 +125,14 @@ class FeedGroup(BaseModel):
 
 
 class LevelBlock(BaseModel):
+    """XP-уровень. Карточки на дашборде нет, но на этом поле живёт
+    поздравление с новым уровнем (LevelUpOverlay в layout)."""
     level: int
     total_xp: int
     current_level_xp: int
     xp_to_next_level: int
     percent_progress: float
     xp_this_month: int
-
-
-class EfficiencyBlock(BaseModel):
-    score: int
-    snapshot_date: date | None
-
-    @field_serializer("snapshot_date")
-    def serialize_date(self, v: date | None) -> str | None:
-        return v.isoformat() if v else None
 
 
 class WeekEvent(BaseModel):
@@ -218,12 +199,10 @@ class ExpiringDoc(BaseModel):
 class DashboardResponse(BaseModel):
     today: TodayBlock
     upcoming_payments: list[UpcomingPayment]
-    habit_heatmap: list[HeatmapCell]
     financial_summary: dict[str, FinancialCurrencyBlock]
     fin_state: FinStateBlock
     feed: list[FeedGroup]
     level: LevelBlock | None
-    efficiency: EfficiencyBlock | None
     week_events: list[WeekEvent]
     expiring_subs: list[ExpiringSub]
     expiring_docs: list[ExpiringDoc] = []
@@ -236,10 +215,9 @@ class DashboardResponse(BaseModel):
 @router.get("/dashboard", response_model=DashboardResponse)
 def get_dashboard(request: Request, db: Session = Depends(get_db)):
     from app.infrastructure.db.models import (
-        EfficiencySnapshot, EventOccurrenceModel, CalendarEventModel,
+        EventOccurrenceModel, CalendarEventModel,
         WorkCategory, SubscriptionMemberModel, SubscriptionModel, ContactModel,
     )
-    from app.application.xp import XpService
 
     user_id = get_user_id(request, db)
     svc = DashboardService(db)
@@ -257,12 +235,12 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
     # ── Existing blocks ────────────────────────────────────────────────────────
     today_block_raw = svc.get_today_block(user_id, today)
     upcoming_raw = svc.get_upcoming_payments(user_id, today)
-    heatmap_raw = svc.get_habit_heatmap(user_id, today)
     fin_summary_raw = svc.get_financial_summary(user_id, today)
     fin_state_raw = svc.get_fin_state_summary(user_id, today)
     feed_raw = svc.get_dashboard_feed(user_id, today)
 
-    # ── Level ──────────────────────────────────────────────────────────────────
+    # ── Level ─────────────────────────────────────────────────────────────────
+    from app.application.xp import XpService
     try:
         xp_data = XpService(db).get_xp_profile(user_id)
         level_block = LevelBlock(
@@ -275,21 +253,6 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
         )
     except Exception:
         level_block = None
-
-    # ── Efficiency ─────────────────────────────────────────────────────────────
-    try:
-        snap = (
-            db.query(EfficiencySnapshot)
-            .filter(EfficiencySnapshot.account_id == user_id)
-            .order_by(EfficiencySnapshot.snapshot_date.desc())
-            .first()
-        )
-        efficiency_block = EfficiencyBlock(
-            score=int(snap.efficiency_score) if snap else 0,
-            snapshot_date=snap.snapshot_date if snap else None,
-        ) if snap else None
-    except Exception:
-        efficiency_block = None
 
     # ── Week events ────────────────────────────────────────────────────────────
     week_end = today + timedelta(days=6)
@@ -490,8 +453,6 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
         for p in upcoming_raw
     ]
 
-    heatmap = [HeatmapCell(**c) for c in heatmap_raw]
-
     fin_summary = {
         cur: FinancialCurrencyBlock(
             income=float(v["income"]),
@@ -556,12 +517,10 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
     return DashboardResponse(
         today=today_block,
         upcoming_payments=upcoming,
-        habit_heatmap=heatmap,
         financial_summary=fin_summary,
         fin_state=fin_state,
         feed=feed,
         level=level_block,
-        efficiency=efficiency_block,
         week_events=week_events,
         expiring_subs=expiring_subs,
         expiring_docs=expiring_docs,

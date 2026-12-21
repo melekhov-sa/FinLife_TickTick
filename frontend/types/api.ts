@@ -69,14 +69,6 @@ export interface UpcomingPayment {
   category_id: number | null;
 }
 
-export interface HeatmapCell {
-  date: string;
-  done_count: number;
-  due_count: number;
-  ratio: number;
-  level: number;
-}
-
 export interface FinancialCurrencyBlock {
   income: number;
   expense: number;
@@ -123,11 +115,6 @@ export interface LevelBlock {
   xp_to_next_level: number;
   percent_progress: number;
   xp_this_month: number;
-}
-
-export interface EfficiencyBlock {
-  score: number;
-  snapshot_date: string | null;
 }
 
 export interface WeekEvent {
@@ -189,12 +176,11 @@ export interface Document {
 export interface DashboardData {
   today: TodayBlock;
   upcoming_payments: UpcomingPayment[];
-  habit_heatmap: HeatmapCell[];
   financial_summary: Record<string, FinancialCurrencyBlock>;
   fin_state: FinStateBlock;
   feed: FeedGroup[];
+  /** XP-уровень: карточки нет, но на нём поздравление с новым уровнем. */
   level: LevelBlock | null;
-  efficiency: EfficiencyBlock | null;
   week_events: WeekEvent[];
   expiring_subs: ExpiringSub[];
   expiring_docs: ExpiringDoc[];
