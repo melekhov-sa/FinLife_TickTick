@@ -11,7 +11,6 @@ import { ShoppingWidget } from "@/components/dashboard/ShoppingWidget";
 import { useDashboard } from "@/hooks/useDashboard";
 import { DigestCard } from "@/components/dashboard/DigestCard";
 import { BackupHealthBanner } from "@/components/dashboard/BackupHealthBanner";
-import { FlashcardsWidget } from "@/components/dashboard/FlashcardsWidget";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { PullToRefresh } from "@/components/primitives/PullToRefresh";
 import { useQueryClient } from "@tanstack/react-query";
@@ -85,7 +84,6 @@ export default function DashboardPage() {
 
               {/* Right */}
               <div className="space-y-4">
-                <FlashcardsWidget />
                 <DigestCard />
                 <UpcomingPayments payments={data.upcoming_payments} />
                 <ExpiringSubsCard subs={data.expiring_subs} docs={data.expiring_docs} />
@@ -108,7 +106,6 @@ export default function DashboardPage() {
               <WeekEventsCard events={data.week_events} />
               <UpcomingPayments payments={data.upcoming_payments} />
               <ExpiringSubsCard subs={data.expiring_subs} docs={data.expiring_docs} />
-              <FlashcardsWidget />
               <DigestCard />
               <ActivityFeed feed={data.feed} />
             </div>

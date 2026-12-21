@@ -56,7 +56,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "trackers",  label: "Трекеры", href: "/trackers",   icon: Layers           },
   { id: "media",      label: "Медиалог",   href: "/media",      icon: Clapperboard },
   { id: "collection",  label: "Коллекция",   href: "/collection",  icon: Gem      },
-  { id: "flashcards",  label: "Флеш-карты",  href: "/flashcards",  icon: BookOpen },
   { id: "progress",   label: "Прогресс",   href: "/progress",  icon: TrendingUp },
   { id: "digest",    label: "Итоги",      href: "/digest",    icon: Sparkles   },
   { id: "analytics", label: "Аналитика", href: "/analytics", icon: BarChart3  },

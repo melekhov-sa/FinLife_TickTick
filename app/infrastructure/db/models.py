@@ -2391,6 +2391,12 @@ class PokemonCard(Base):
     image_url_large: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
+# ── Флеш-карты (раздел удалён) ──────────────────────────────────────────────
+# Страница, виджет дашборда и API убраны: ими не пользовались. Модели
+# оставлены, как у меню и футбола: таблицы никто не дропал, а без модели
+# alembic autogenerate предложил бы снести их вместе с содержимым.
+
+
 class FlashcardCategory(Base):
     __tablename__ = "flashcard_categories"
 

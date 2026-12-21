@@ -6,7 +6,7 @@ Auth: same session cookie as SSR (credentials: 'include' from frontend).
 """
 from fastapi import APIRouter
 
-from . import me, dashboard, projects, tasks, task_attachments, notifications, notification_settings, efficiency, habits, subscriptions, events, event_task_templates, knowledge, strategy, finance, plan, profile, auth, budget, goals, planned_ops, analytics, push, shared_lists, list_images, digests, admin_config, search, counters, caldav_token, documents, maintenance, body_metrics, media, collection, flashcards, ai_ops, telegram_bot, debts, checks, plan_accuracy, cashback, widget, system
+from . import me, dashboard, projects, tasks, task_attachments, notifications, notification_settings, efficiency, habits, subscriptions, events, event_task_templates, knowledge, strategy, finance, plan, profile, auth, budget, goals, planned_ops, analytics, push, shared_lists, list_images, digests, admin_config, search, counters, caldav_token, documents, maintenance, body_metrics, media, collection, ai_ops, telegram_bot, debts, checks, plan_accuracy, cashback, widget, system
 
 router = APIRouter(prefix="/api/v2", tags=["v2"])
 router.include_router(auth.router)
@@ -48,7 +48,6 @@ router.include_router(maintenance.router)
 router.include_router(body_metrics.router)
 router.include_router(media.router)
 router.include_router(collection.router)
-router.include_router(flashcards.router)
 router.include_router(ai_ops.router)
 router.include_router(cashback.router)
 router.include_router(widget.router)
