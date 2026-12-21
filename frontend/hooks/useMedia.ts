@@ -19,6 +19,12 @@ export interface MediaEntry {
   episodes_count: number | null;
   next_episode_date: string | null;
   next_episode_label: string | null;
+  /** Событие календаря: премьера или серии. */
+  event_id: number | null;
+  episodes_total: number | null;
+  episodes_every: string | null;
+  episodes_watched: number | null;
+  last_episode_date: string | null;
 }
 
 export interface LookupResult {

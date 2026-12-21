@@ -33,6 +33,13 @@ class MediaEntryOut(BaseModel):
     episodes_count: Optional[int] = None
     next_episode_date: Optional[date] = None
     next_episode_label: Optional[str] = None
+    event_id: Optional[int] = None
+    # Расписание читается из правила события — второго места для тех же
+    # дат нет, иначе они бы разошлись при первой же правке.
+    episodes_total: Optional[int] = None
+    episodes_every: Optional[str] = None
+    episodes_watched: Optional[int] = None
+    last_episode_date: Optional[date] = None
 
     class Config:
         from_attributes = True
@@ -65,6 +72,9 @@ class MediaCreate(BaseModel):
     kp_id: Optional[int] = None
     next_episode_date: Optional[date] = None
     next_episode_label: Optional[str] = None
+    # Сколько серий и как часто. У фильма одна дата — премьера.
+    episodes_total: Optional[int] = None
+    episodes_every: Optional[str] = None
 
 
 class MediaUpdate(BaseModel):
@@ -79,6 +89,8 @@ class MediaUpdate(BaseModel):
     release_date_source: Optional[str] = None
     next_episode_date: Optional[date] = None
     next_episode_label: Optional[str] = None
+    episodes_total: Optional[int] = None
+    episodes_every: Optional[str] = None
 
 
 # ── KP data helpers ───────────────────────────────────────────────────────────
@@ -347,6 +359,75 @@ async def kp_premiere(kp_id: int, db: Session = Depends(get_db)):
     )
 
 
+# ── Расписание показов ────────────────────────────────────────────────────────
+
+def _serialize(db: Session, entry) -> dict:
+    """Запись + её расписание, собранное из события.
+
+    Расписание нигде не дублируется: даты серий живут в правиле
+    повторения события, а сколько из них уже отмечено — во вхождениях.
+    """
+    from app.application.media_schedule import _current_schedule, last_episode_date
+    from app.infrastructure.db.models import EventOccurrenceModel
+
+    out = {
+        c.name: getattr(entry, c.name)
+        for c in entry.__table__.columns
+    }
+    schedule = _current_schedule(db, entry)
+    if schedule is None:
+        out.update(
+            episodes_total=None, episodes_every=None,
+            episodes_watched=None, last_episode_date=None,
+        )
+        return out
+
+    watched = db.query(EventOccurrenceModel).filter(
+        EventOccurrenceModel.event_id == entry.event_id,
+        EventOccurrenceModel.account_id == entry.account_id,
+        EventOccurrenceModel.is_completed == True,  # noqa: E712
+    ).count()
+
+    out.update(
+        episodes_total=schedule.count,
+        episodes_every=schedule.every,
+        episodes_watched=watched,
+        last_episode_date=last_episode_date(schedule),
+    )
+    return out
+
+
+def _apply_schedule(
+    db: Session, entry,
+    episodes_total: Optional[int] = None,
+    episodes_every: Optional[str] = None,
+) -> None:
+    """Завести или поправить события по дате выхода и числу серий.
+
+    Чего форма не прислала, берём из текущего расписания: правка
+    названия не должна превращать сезон из десяти серий в одну.
+    """
+    from app.application.media_schedule import (
+        _current_schedule, schedule_from_request, sync_media_event,
+    )
+
+    # Досмотренному напоминать не о чем: событий у него быть не должно.
+    if entry.status == "done":
+        sync_media_event(db, entry, None)
+        return
+
+    current = _current_schedule(db, entry)
+    if episodes_total is None:
+        episodes_total = current.count if current else None
+    if episodes_every is None:
+        episodes_every = current.every if current else None
+
+    schedule = schedule_from_request(
+        entry.media_type, entry.release_date, episodes_total, episodes_every,
+    )
+    sync_media_event(db, entry, schedule)
+
+
 @router.get("/media", response_model=list[MediaEntryOut])
 def list_media(
     request: Request,
@@ -362,7 +443,8 @@ def list_media(
         q = q.filter(MediaEntryModel.media_type == media_type)
     if status:
         q = q.filter(MediaEntryModel.status == status)
-    return q.order_by(MediaEntryModel.created_at.desc()).all()
+    rows = q.order_by(MediaEntryModel.created_at.desc()).all()
+    return [_serialize(db, e) for e in rows]
 
 
 @router.post("/media", response_model=MediaEntryOut, status_code=201)
@@ -407,7 +489,10 @@ def create_media(body: MediaCreate, request: Request, db: Session = Depends(get_
     db.add(entry)
     db.commit()
     db.refresh(entry)
-    return entry
+
+    _apply_schedule(db, entry, body.episodes_total, body.episodes_every)
+    db.refresh(entry)
+    return _serialize(db, entry)
 
 
 @router.patch("/media/{entry_id}", response_model=MediaEntryOut)
@@ -421,11 +506,18 @@ def update_media(entry_id: int, body: MediaUpdate, request: Request, db: Session
     if not entry:
         raise HTTPException(status_code=404)
 
-    for field, value in body.model_dump(exclude_unset=True).items():
+    fields = body.model_dump(exclude_unset=True)
+    # Поля расписания — не колонки записи: они уходят в событие.
+    episodes_total = fields.pop("episodes_total", None)
+    episodes_every = fields.pop("episodes_every", None)
+    for field, value in fields.items():
         setattr(entry, field, value)
     db.commit()
     db.refresh(entry)
-    return entry
+
+    _apply_schedule(db, entry, episodes_total, episodes_every)
+    db.refresh(entry)
+    return _serialize(db, entry)
 
 
 @router.post("/media/{entry_id}/kp-refresh", response_model=MediaEntryOut)
@@ -458,7 +550,10 @@ def kp_refresh(entry_id: int, request: Request, db: Session = Depends(get_db)):
         entry.next_episode_label = None
     db.commit()
     db.refresh(entry)
-    return entry
+
+    _apply_schedule(db, entry)
+    db.refresh(entry)
+    return _serialize(db, entry)
 
 
 @router.delete("/media/{entry_id}", status_code=204)
@@ -471,6 +566,11 @@ def delete_media(entry_id: int, request: Request, db: Session = Depends(get_db))
     ).first()
     if not entry:
         raise HTTPException(status_code=404)
+
+    # Сначала событие: иначе серии остались бы висеть в календаре
+    # сиротами, и убрать их было бы неоткуда.
+    from app.application.media_schedule import sync_media_event
+    sync_media_event(db, entry, None)
 
     db.delete(entry)
     db.commit()

@@ -1492,6 +1492,9 @@ class MediaEntryModel(Base):
     episodes_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     next_episode_date: Mapped[date_type | None] = mapped_column(Date, nullable=True)
     next_episode_label: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Событие календаря: премьера фильма или серия сериала. Через него
+    # запись попадает в План и висит там, пока её не отметят.
+    event_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
     created_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), nullable=False

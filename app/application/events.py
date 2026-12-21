@@ -148,6 +148,9 @@ class CreateEventUseCase:
         by_month: int | None = None,
         by_monthday_for_year: int | None = None,
         until_date: str | None = None,
+        # Сколько раз повторить. Нужно там, где повторов заведомо
+        # конечное число — например, сезон из 10 серий.
+        count: int | None = None,
         # For one-time events: auto-create occurrence
         occ_start_date: str | None = None,
         occ_start_time: str | None = None,
@@ -176,6 +179,7 @@ class CreateEventUseCase:
                 interval=interval,
                 start_date=start_date,
                 until_date=until_date,
+                count=count,
                 by_weekday=by_weekday,
                 by_monthday=by_monthday,
                 by_month=by_month,

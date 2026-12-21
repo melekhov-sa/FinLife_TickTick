@@ -64,6 +64,14 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
   const [rating, setRating] = useState(entry?.rating ?? 0);
   const [note, setNote] = useState(entry?.note ?? "");
   const [releaseDate, setReleaseDate] = useState(entry?.release_date ?? "");
+  // Сколько серий и как часто. Из этого раскладываются события: по
+  // одному на серию, и каждое ждёт, пока его отметят.
+  const [episodesTotal, setEpisodesTotal] = useState(
+    entry?.episodes_total ? String(entry.episodes_total) : "",
+  );
+  const [episodesEvery, setEpisodesEvery] = useState<"week" | "day">(
+    (entry?.episodes_every as "week" | "day") ?? "week",
+  );
   const [releaseDateSource, setReleaseDateSource] = useState<string | null>(entry?.release_date_source ?? null);
   const [kpLoading, setKpLoading] = useState(false);
 
@@ -121,6 +129,8 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
       note: note.trim() || null,
       release_date: releaseDate || null,
       release_date_source: releaseDate ? releaseDateSource : null,
+      episodes_total: type === "series" ? Number(episodesTotal) || 1 : 1,
+      episodes_every: type === "series" ? episodesEvery : null,
       finished_at: status === "done" ? new Date().toISOString().slice(0, 10) : null,
       kp_id: selected?.kp_id ?? null,
     };
@@ -271,6 +281,62 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
               {kpLoading && selected?.kp_id && !releaseDate && (
                 <p className="text-[11px] mt-1" style={{ color: "var(--t-faint)" }}>
                   Дата будет подтянута автоматически — можно сохранять
+                </p>
+              )}
+              <p className="text-[11px] mt-1" style={{ color: "var(--t-faint)" }}>
+                {type === "series"
+                  ? "Дата первой серии. По ней разложатся остальные."
+                  : "В день премьеры появится событие в календаре."}
+              </p>
+            </div>
+          )}
+
+          {type === "series" && (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[12px] font-medium mb-1" style={{ color: "var(--t-muted)" }}>
+                  Сколько серий
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  inputMode="numeric"
+                  value={episodesTotal}
+                  onChange={(e) => setEpisodesTotal(e.target.value)}
+                  placeholder="10"
+                  className={inputCls}
+                  style={inputStyle}
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-medium mb-1" style={{ color: "var(--t-muted)" }}>
+                  Как часто
+                </label>
+                <div className="flex gap-1.5">
+                  {([["week", "Раз в неделю"], ["day", "Каждый день"]] as const).map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setEpisodesEvery(v)}
+                      className={`flex-1 py-2 rounded-xl border text-[12px] font-medium transition-colors ${
+                        episodesEvery === v
+                          ? "bg-[var(--app-accent)] border-[var(--app-accent)] text-white"
+                          : "border-slate-200 dark:border-white/[0.12]"
+                      }`}
+                      style={episodesEvery !== v ? { color: "var(--t-muted)" } : undefined}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {/* Расписание пересобирается целиком: иначе сдвиг первой
+                  серии оставил бы остальные на прежних датах. */}
+              {isEdit && (
+                <p className="col-span-2 text-[11px]" style={{ color: "var(--t-faint)" }}>
+                  Если поменять дату, число серий или частоту, события будут
+                  созданы заново — отметки о просмотренных сериях слетят.
                 </p>
               )}
             </div>

@@ -37,6 +37,12 @@ const TYPE_PLACEHOLDER: Record<MediaType, React.ElementType> = {
 
 // ── Media helpers ─────────────────────────────────────────────────────────────
 
+function fmtShortDate(iso: string): string {
+  return new Date(iso + "T00:00:00").toLocaleDateString("ru-RU", {
+    day: "numeric", month: "short",
+  });
+}
+
 function ReleaseBadge({ dateStr, source }: { dateStr: string; source?: string | null }) {
   const d = new Date(dateStr + "T00:00:00");
   const today = new Date();
@@ -153,7 +159,9 @@ function MediaCard({
           <p className="text-[14px] font-semibold leading-tight" style={{ color: "var(--t-primary)" }}>
             {entry.title}
           </p>
-          <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+          {/* Раньше кнопки показывались по наведению — на телефоне их
+              было не достать вовсе. Теперь просто приглушены. */}
+          <div className="flex items-center gap-0.5 shrink-0 opacity-60 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
             {hasKp && (
               <button
                 onClick={() => kpRefresh(entry.id)}
@@ -219,6 +227,30 @@ function MediaCard({
           )}
           <Stars value={entry.rating} />
         </div>
+
+        {/* Серии разложены по календарю: сколько отмечено и когда
+            следующая — иначе «в процессе» ничего не говорит. */}
+        {entry.episodes_total != null && entry.episodes_total > 1 && (
+          <div className="mt-0.5">
+            <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--t-faint)" }}>
+              <span>
+                Просмотрено {entry.episodes_watched ?? 0} из {entry.episodes_total}
+              </span>
+              {entry.last_episode_date && (
+                <span>по {fmtShortDate(entry.last_episode_date)}</span>
+              )}
+            </div>
+            <div className="mt-1 h-[3px] rounded-full overflow-hidden" style={{ background: "var(--app-border)" }}>
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${Math.round(((entry.episodes_watched ?? 0) / entry.episodes_total) * 100)}%`,
+                  background: "var(--app-accent)",
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {entry.note && (
           <p className="text-[11px] italic line-clamp-2" style={{ color: "var(--t-faint)" }}>{entry.note}</p>
