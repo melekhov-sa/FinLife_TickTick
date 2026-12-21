@@ -559,6 +559,9 @@ export interface BudgetGoalRow {
   currency: string;
   cells: BudgetCell[];
   total: BudgetCell;
+  /** Средний месячный взнос по цели за N закрытых месяцев (avg_months). */
+  avg_fact?: number;
+  avg_months_used?: number;
 }
 
 export interface BudgetPeriod {

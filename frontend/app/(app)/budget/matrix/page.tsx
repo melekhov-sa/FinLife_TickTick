@@ -742,6 +742,37 @@ function SectionHeaderRow({
   );
 }
 
+/**
+ * Средний факт по статье или цели за последние месяцы — столбиком
+ * справа от названия.
+ *
+ * Живёт внутри закреплённой ячейки, а не отдельной колонкой таблицы: так
+ * цифра едет вместе с названием при горизонтальной прокрутке, и не нужно
+ * добавлять ячейку в каждую из полутора десятков строк — промах в одной
+ * сдвинул бы всю таблицу.
+ *
+ * Прочерк значит «трат по статье не было», а не «мало»: ноль тут
+ * осмысленная величина, и выглядеть он должен иначе, чем сумма.
+ */
+function AvgFact({ value, monthsUsed, bold }: { value?: number; monthsUsed?: number; bold?: boolean }) {
+  const avg = Math.round(value ?? 0);
+  if (avg <= 0) {
+    return <span className="bgt-avg shrink-0" style={{ color: "var(--t-faint)" }}>—</span>;
+  }
+  return (
+    <span
+      className={clsx("bgt-avg shrink-0", bold && "font-bold")}
+      /* В строке «Итого» фон акцентный — на нём faint уже не читается. */
+      style={{ color: bold ? "var(--t-muted)" : "var(--t-faint)" }}
+      /* Подробности — в подсказке: в строке нет места сказать, что траты
+         были не во всех месяцах, а на среднее это влияет. */
+      title={avgHint(value, monthsUsed) ?? undefined}
+    >
+      {fmt(avg)}
+    </span>
+  );
+}
+
 // ── Totals row ────────────────────────────────────────────────────────────────
 
 function TotalsRow({
@@ -766,7 +797,13 @@ function TotalsRow({
         className="text-[12px] font-extrabold px-3 py-2 sticky left-0 z-10"
         style={{ color: "var(--app-accent-ink)", background: "var(--bgt-totals-bg)", border: "1px solid var(--bgt-cell-border-strong)" }}
       >
-        {label}
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate">{label}</span>
+          {/* Среднее есть у доходов, расходов и накоплений. У долгов его
+              нет намеренно: там «в среднем в месяц» ничего не значит —
+              долг отдают разово, а прочерк читался бы как «ноль». */}
+          {totals.avg_total != null && <AvgFact value={totals.avg_total} bold />}
+        </div>
       </td>
       {totals.cells.slice(0, periodCount).map((cell, i) => {
         const pk = periods?.[i] ? getPeriodKind(periods[i]) : "current";
@@ -839,7 +876,8 @@ function CategoryDataRow({
   const kind: "income" | "expense" | "neutral" =
     row.kind === "INCOME" ? "income" : "expense";
   const isTopLevel = row.is_group || row.parent_id === null;
-  const indent = row.depth > 0 ? "pl-8" : "pl-3";
+  // pr-3 — чтобы столбик среднего не прилипал к границе колонки
+  const indent = row.depth > 0 ? "pl-8 pr-3" : "pl-3 pr-3";
   const { dragHandlers } = editing;
   const canDrag = !!row.category_id; // groups AND children can be dragged
   const canReceiveDrop = !!row.category_id;
@@ -865,7 +903,7 @@ function CategoryDataRow({
     >
       <td
         className={clsx(
-          "text-[12px] py-1.5 sticky left-0 z-10 max-w-[200px] truncate",
+          "text-[12px] py-1.5 sticky left-0 z-10",
           indent,
           isTopLevel ? "font-bold" : "font-normal"
         )}
@@ -874,13 +912,10 @@ function CategoryDataRow({
           background: isTopLevel ? "var(--bgt-row-group)" : "var(--bgt-row-bg)",
           borderRight: "2px solid var(--bgt-sticky-border)",
         }}
-        /* Нативная подсказка, а не компонент Tooltip: ячейка truncate,
-           то есть overflow:hidden, и всплывашку внутри неё обрезало бы. */
-        title={[row.title, avgHint(row.avg_fact, row.avg_months_used)]
-          .filter(Boolean)
-          .join("\n")}
+        title={row.title}
       >
-        <span className="inline-flex items-center gap-1 group/cat">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 group/cat min-w-0 truncate">
           {canDrag && (
             <span
               draggable
@@ -914,6 +949,8 @@ function CategoryDataRow({
             </Tooltip>
           )}
         </span>
+        <AvgFact value={row.avg_fact} monthsUsed={row.avg_months_used} />
+      </div>
       </td>
       {row.cells.slice(0, periodCount).map((cell, i) => {
         const p = periods[i];
@@ -1036,11 +1073,12 @@ function GoalDataRow({
       onDrop={onDrop}
     >
       <td
-        className="text-[12px] py-1.5 px-3 sticky left-0 z-10 max-w-[200px] truncate font-normal"
+        className="text-[12px] py-1.5 px-3 sticky left-0 z-10 font-normal"
         style={{ color: "var(--t-secondary)", background: "var(--bgt-row-bg)", borderRight: "2px solid var(--bgt-sticky-border)" }}
         title={row.title}
       >
-        <span className="inline-flex items-center gap-1 group/goal">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1 group/goal min-w-0 truncate">
           <span
             draggable={!!onDragStart}
             onDragStart={onDragStart}
@@ -1075,6 +1113,8 @@ function GoalDataRow({
             </Tooltip>
           )}
         </span>
+        <AvgFact value={row.avg_fact} monthsUsed={row.avg_months_used} />
+      </div>
       </td>
       {row.cells.slice(0, periodCount).map((cell, i) => {
         const p = periods?.[i];
@@ -1414,7 +1454,7 @@ function DebtDataRow({
   return (
     <tr className="transition-colors">
       <td
-        className="text-[12px] py-1.5 px-3 sticky left-0 z-10 max-w-[200px] truncate font-normal"
+        className="text-[12px] py-1.5 px-3 sticky left-0 z-10 truncate font-normal"
         style={{ color: "var(--t-secondary)", background: "var(--bgt-row-bg)", borderRight: "2px solid var(--bgt-sticky-border)" }}
         title={row.title}
       >
@@ -1770,6 +1810,9 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
     goalPlanType,
   };
 
+  const avgRub = Math.round(row.avg_fact ?? 0);
+  const avgLine = avgRub > 0 ? `ср. ${fmt(avgRub)} ₽/мес` : null;
+
   return (
     <div
       className="flex items-center gap-3 pl-4 pr-4 py-2.5 border-b"
@@ -1780,6 +1823,12 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
           {(() => { const e = getCategoryEmoji(row.title); return e ? <span className="mr-1">{e}</span> : null; })()}
           {row.title}
         </span>
+        {/* Как у статей: на телефоне наведения нет, среднее — подписью. */}
+        {avgLine && (
+          <div className="text-[10.5px] leading-tight mt-0.5 truncate" style={{ color: "var(--t-faint)" }}>
+            {avgLine}
+          </div>
+        )}
         {pct !== null && (
           <div className="mt-1.5 h-[3px] rounded-full overflow-hidden" style={{ background: "var(--app-border)" }}>
             <div className="h-full rounded-full" style={{ width: `${Math.min(pct * 100, 100)}%`, background: barColor }} />
@@ -2839,6 +2888,11 @@ export default function BudgetMatrixPage() {
                 .bgt-matrix .bgt-th-plan { position: sticky; right: 80px; z-index: 25; min-width: 80px; background: var(--bgt-head-bg); }
                 .bgt-matrix .bgt-th-fact { position: sticky; right: 0; z-index: 25; min-width: 80px; background: var(--bgt-head-bg); }
                 .bgt-matrix tr:hover .bgt-tc-plan, .bgt-matrix tr:hover .bgt-tc-fact { background-color: var(--bgt-hover-bg) !important; }
+                /* Закреплённая колонка держит название и столбик «Ср. 3 мес».
+                   Ширина жёсткая, иначе столбик среднего гулял бы по строкам. */
+                .bgt-matrix th:first-child, .bgt-matrix td:first-child { width: 250px; min-width: 250px; max-width: 250px; }
+                /* Узкая и приглушённая: справка, а не второй план. */
+                .bgt-matrix .bgt-avg { width: 56px; min-width: 56px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
               `}</style>
               <table className="bgt-matrix w-full text-left" style={{ border: "1px solid var(--bgt-cell-border-strong)", borderCollapse: "separate", borderSpacing: 0 }}>
                 {/* Колонки текущего периода тонируются целиком (видно на любом экране) */}
@@ -2863,7 +2917,16 @@ export default function BudgetMatrixPage() {
                       className="text-[11px] font-bold uppercase tracking-wider px-3 py-2 sticky left-0 z-30 min-w-[180px]"
                       style={{ background: "var(--bgt-head-bg)", color: "var(--t-muted)", border: "1px solid var(--bgt-cell-border-strong)" }}
                     >
-                      Категория
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Категория</span>
+                        <span
+                          className="bgt-avg whitespace-nowrap normal-case tracking-normal text-[10px] font-normal"
+                          style={{ color: "var(--t-faint)" }}
+                          title={`Средний факт за ${AVG_MONTHS} закрытых месяца`}
+                        >
+                          Ср. {AVG_MONTHS} мес
+                        </span>
+                      </div>
                     </th>
                     <PeriodHeaders periods={periods} />
                   </tr>

@@ -273,14 +273,15 @@ class BudgetMatrixService:
         self._apply_parent_aggregation(expense_rows, n)
 
         # --- Average fact column (optional) ---
+        # Считаем от текущего месяца, а не от первого показанного. Иначе
+        # при листании бюджета вперёд «последние 3 месяца» попадали бы в
+        # будущее и среднее молча обнулялось. Текущий месяц не берём — он
+        # ещё не закончился.
+        _today = date_type.today()
+        avg_before_date = date_type(_today.year, _today.month, 1)
+
         if avg_months > 0:
-            # Считаем от текущего месяца, а не от первого показанного.
-            # Иначе при листании бюджета вперёд «последние 3 месяца»
-            # попадали бы в будущее и среднее молча обнулялось.
-            # Текущий месяц не берём — он ещё не закончился.
-            _today = date_type.today()
-            before_date = date_type(_today.year, _today.month, 1)
-            avg_map = self._aggregate_avg_fact(account_id, avg_months, before_date)
+            avg_map = self._aggregate_avg_fact(account_id, avg_months, avg_before_date)
             for row in income_rows + expense_rows:
                 avg, used = avg_map.get((row["category_id"], row["kind"]), (_ZERO, 0))
                 row["avg_fact"] = avg
@@ -329,6 +330,22 @@ class BudgetMatrixService:
         goal_rows, goal_totals = self._build_goal_section(
             account_id, periods, n, has_manual, base_granularity, budget_variant_id, hidden_goal_ids,
         )
+
+        # Средний взнос по цели — та же мерка, что у статей: с чем сверять
+        # план, когда решаешь, сколько откладывать в этом месяце.
+        if avg_months > 0:
+            goal_avg = self._aggregate_goal_avg_fact(account_id, avg_months, avg_before_date)
+            for row in goal_rows:
+                avg, used = goal_avg.get(row["goal_id"], (_ZERO, 0))
+                row["avg_fact"] = avg
+                row["avg_months_used"] = used
+            goal_totals["avg_total"] = sum(
+                (r["avg_fact"] for r in goal_rows), _ZERO
+            )
+        else:
+            for row in goal_rows:
+                row["avg_fact"] = _ZERO
+                row["avg_months_used"] = 0
 
         # Credit repayment is now included in expense_rows (sorted by sort_order)
         credit_row = None
@@ -805,6 +822,67 @@ class BudgetMatrixService:
         return {
             key: (total / n, months_used.get(key, 0))
             for key, total in sums.items()
+        }
+
+    def _aggregate_goal_avg_fact(
+        self, account_id: int, lookback_months: int, before_date: date_type,
+    ) -> Dict[int, Tuple[Decimal, int]]:
+        """Средний месячный взнос по каждой цели за N закрытых месяцев.
+
+        Факт по цели — это перевод с обычного кошелька на накопительный,
+        тот же источник, что и в основной таблице (_aggregate_goal_fact_
+        bucketed). Возврат из накоплений факт не уменьшает: решение
+        отложить и решение потратить отложенное — разные события, и
+        второе живёт в разделе «Взять из отложенного».
+
+        Делим на N, а не на число месяцев со взносами: вопрос «сколько
+        в среднем откладываю в месяц», и месяц без взноса — такой же месяц.
+        """
+        total_m = before_date.year * 12 + (before_date.month - 1) - lookback_months
+        start = date_type(total_m // 12, total_m % 12 + 1, 1)
+        dt_start = datetime(start.year, start.month, start.day)
+        dt_end = datetime(before_date.year, before_date.month, before_date.day)
+
+        from_wallet = self.db.query(
+            WalletBalance.wallet_id, WalletBalance.wallet_type,
+        ).subquery("from_wallet_avg")
+
+        rows = (
+            self.db.query(
+                TransactionFeed.to_goal_id,
+                extract("year", BUDGET_DT).label("yr"),
+                extract("month", BUDGET_DT).label("mo"),
+                func.sum(TransactionFeed.amount).label("total"),
+            )
+            .join(from_wallet, TransactionFeed.from_wallet_id == from_wallet.c.wallet_id)
+            .filter(
+                TransactionFeed.account_id == account_id,
+                TransactionFeed.operation_type == "TRANSFER",
+                TransactionFeed.to_goal_id.isnot(None),
+                from_wallet.c.wallet_type == "REGULAR",
+                BUDGET_DT >= dt_start,
+                BUDGET_DT < dt_end,
+            )
+            .group_by(
+                TransactionFeed.to_goal_id,
+                extract("year", BUDGET_DT),
+                extract("month", BUDGET_DT),
+            )
+            .all()
+        )
+
+        sums: Dict[int, Decimal] = {}
+        months_used: Dict[int, int] = {}
+        for r in rows:
+            val = r.total or _ZERO
+            sums[r.to_goal_id] = sums.get(r.to_goal_id, _ZERO) + val
+            if val != _ZERO:
+                months_used[r.to_goal_id] = months_used.get(r.to_goal_id, 0) + 1
+
+        n = Decimal(lookback_months)
+        return {
+            goal_id: (total / n, months_used.get(goal_id, 0))
+            for goal_id, total in sums.items()
         }
 
     @staticmethod
