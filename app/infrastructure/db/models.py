@@ -2664,3 +2664,33 @@ class ReminderDeliveryModel(Base):
     sent_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class CapitalGoalModel(Base):
+    """Цель по чистому капиталу: «хочу N ₽ к такой-то дате».
+
+    Одна цель на аккаунт — к ней и идём. `start_amount`/`start_date`
+    фиксируются при постановке, чтобы прогресс считался от точки старта,
+    а не от нуля: иначе с капиталом 500к и целью 1 млн прогресс сразу
+    показал бы 50 % пройденного пути, которого никто не проходил.
+    """
+    __tablename__ = "capital_goals"
+    __table_args__ = (
+        Index("ix_capital_goals_account", "account_id", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    account_id: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    target_amount: Mapped[Decimal] = mapped_column(Numeric(precision=14, scale=2), nullable=False)
+    target_date: Mapped[date_type] = mapped_column(Date, nullable=False)
+
+    start_amount: Mapped[Decimal] = mapped_column(Numeric(precision=14, scale=2), nullable=False)
+    start_date: Mapped[date_type] = mapped_column(Date, nullable=False)
+
+    created_at: Mapped[DateTime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[DateTime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

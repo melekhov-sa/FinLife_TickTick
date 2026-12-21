@@ -3,6 +3,7 @@
 import { useSetPageTitle } from "@/contexts/PageTitle";
 import { TodayBlock } from "@/components/dashboard/TodayBlock";
 import { FinanceBlock } from "@/components/dashboard/FinanceBlock";
+import { CapitalGoalCard } from "@/components/dashboard/CapitalGoalCard";
 import { UpcomingPayments } from "@/components/dashboard/UpcomingPayments";
 import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import { WeekEventsCard } from "@/components/dashboard/WeekEventsCard";
@@ -67,6 +68,7 @@ export default function DashboardPage() {
                   finState={data.fin_state}
                   financialSummary={data.financial_summary}
                 />
+                <CapitalGoalCard />
                 {data.shopping_list_id && data.shopping_items.length > 0 && (
                   <ShoppingWidget listId={data.shopping_list_id} items={data.shopping_items} />
                 )}
@@ -100,6 +102,7 @@ export default function DashboardPage() {
                 finState={data.fin_state}
                 financialSummary={data.financial_summary}
               />
+              <CapitalGoalCard />
               {data.shopping_list_id && data.shopping_items.length > 0 && (
                 <ShoppingWidget listId={data.shopping_list_id} items={data.shopping_items} />
               )}
