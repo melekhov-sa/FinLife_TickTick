@@ -43,7 +43,7 @@ export function useKpPremiere(kpId: number | null) {
   });
 }
 
-export function useMedia(mediaType?: string, status?: string, options?: { enabled?: boolean }) {
+export function useMedia(mediaType?: string, status?: string) {
   const params = new URLSearchParams();
   if (mediaType) params.set("media_type", mediaType);
   if (status) params.set("status", status);
@@ -51,7 +51,6 @@ export function useMedia(mediaType?: string, status?: string, options?: { enable
   return useQuery<MediaEntry[]>({
     queryKey: ["media", mediaType ?? "all", status ?? "all"],
     queryFn: () => api.get<MediaEntry[]>(`/api/v2/media${qs ? "?" + qs : ""}`),
-    enabled: options?.enabled ?? true,
   });
 }
 

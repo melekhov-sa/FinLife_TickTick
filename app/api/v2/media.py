@@ -207,63 +207,17 @@ async def _lookup_kinopoisk(q: str, media_type: str, key: str) -> list[LookupRes
     return results
 
 
-async def _lookup_books(q: str) -> list[LookupResult]:
-    url = f"https://www.googleapis.com/books/v1/volumes?q={quote(q)}&maxResults=5&langRestrict=ru"
-    try:
-        async with httpx.AsyncClient(timeout=5) as client:
-            r = await client.get(url)
-            r.raise_for_status()
-            data = r.json()
-    except Exception:
-        return []
-
-    results = []
-    for item in data.get("items", [])[:5]:
-        info = item.get("volumeInfo", {})
-        cover = (info.get("imageLinks", {}).get("thumbnail") or
-                 info.get("imageLinks", {}).get("smallThumbnail"))
-        if cover:
-            cover = cover.replace("http://", "https://")
-        results.append(LookupResult(
-            title=info.get("title", q),
-            author=", ".join(info.get("authors", [])) or None,
-            cover_url=cover,
-        ))
-    return results
-
-
-async def _lookup_steam(q: str) -> list[LookupResult]:
-    url = f"https://store.steampowered.com/api/storesearch/?term={quote(q)}&l=russian&cc=ru"
-    try:
-        async with httpx.AsyncClient(timeout=5) as client:
-            r = await client.get(url)
-            r.raise_for_status()
-            data = r.json()
-    except Exception:
-        return []
-
-    results = []
-    for item in data.get("items", [])[:5]:
-        app_id = item.get("id")
-        results.append(LookupResult(
-            title=item.get("name", q),
-            author=None,
-            cover_url=f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/header.jpg" if app_id else None,
-        ))
-    return results
-
-
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/media/lookup", response_model=list[LookupResult])
 async def lookup(media_type: str, q: str, db: Session = Depends(get_db)):
+    """Подсказка по названию: только кино и сериалы.
+
+    Книги и игры из медиалога убраны — искать для них нечего.
+    """
     if media_type in ("movie", "series"):
         key = get_kinopoisk_key(db)
         return await _lookup_kinopoisk(q, media_type, key or "")
-    if media_type == "book":
-        return await _lookup_books(q)
-    if media_type == "game":
-        return await _lookup_steam(q)
     return []
 
 

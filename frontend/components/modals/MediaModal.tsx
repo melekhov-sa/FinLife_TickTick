@@ -6,11 +6,11 @@ import { useCreateMedia, useUpdateMedia, useLookupMedia, type MediaEntry, type L
 import { api } from "@/lib/api";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
 
-type MediaType = "book" | "movie" | "series" | "game";
+type MediaType = "movie" | "series";
 type Status = "want" | "in_progress" | "done";
 
 const TYPE_LABELS: Record<MediaType, string> = {
-  book: "Книга", movie: "Фильм", series: "Сериал", game: "Игра",
+  movie: "Фильм", series: "Сериал",
 };
 
 const STATUS_LABELS: Record<Status, string> = {
@@ -153,7 +153,7 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
         <form onSubmit={handleSubmit} className="space-y-3">
           {!isEdit && (
             <div className="grid grid-cols-4 gap-1.5">
-              {(["book", "movie", "series", "game"] as MediaType[]).map((t) => (
+              {(["movie", "series"] as MediaType[]).map((t) => (
                 <button
                   key={t}
                   type="button"

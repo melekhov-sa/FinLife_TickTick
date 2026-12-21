@@ -36,11 +36,6 @@ NOTIF_KINDS: list[tuple[str, str]] = [
     ("SUB_MEMBER_EXPIRES_SOON", "Подписка истекает"),
     ("SUB_MEMBER_EXPIRED", "Подписка истекла"),
     ("WEEKLY_DIGEST_READY", "Недельный дайджест"),
-    ("MEDIA_DATE_APPEARED", "Медиа: появилась дата выхода"),
-    ("MEDIA_DATE_CHANGED", "Медиа: дата изменилась"),
-    ("MEDIA_NEW_EPISODES", "Медиа: новые серии"),
-    ("FOOTBALL_MATCH_NEW", "Футбол: новый матч"),
-    ("FOOTBALL_MATCH_RESCHEDULED", "Футбол: перенос матча"),
 ]
 
 _KIND_CODES = {c for c, _ in NOTIF_KINDS}

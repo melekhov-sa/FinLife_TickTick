@@ -1,29 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Plus, Star, Pencil, Trash2, BookOpen, Film, Tv, Gamepad2,
-  CalendarPlus, Trophy, Clock, MapPin, RefreshCw, RotateCcw,
-} from "lucide-react";
+import { Plus, Star, Pencil, Trash2, Film, Tv, CalendarPlus, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
 import { useMedia, useUpdateMedia, useDeleteMedia, useKpRefresh, type MediaEntry } from "@/hooks/useMedia";
-import { useFootballMatches, useFootballSync, type FootballMatch } from "@/hooks/useFootball";
 import { MediaModal } from "@/components/modals/MediaModal";
 import { CreateEventModal } from "@/components/modals/CreateEventModal";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { Button } from "@/components/primitives/Button";
 import { Skeleton } from "@/components/primitives/Skeleton";
 
-type MediaType = "book" | "movie" | "series" | "game";
-type ActiveTab = MediaType | "football";
+type MediaType = "movie" | "series";
 type Status = "want" | "in_progress" | "done";
 
-const TABS: { type: ActiveTab; label: string; Icon: React.ElementType }[] = [
-  { type: "book",     label: "Книги",   Icon: BookOpen  },
-  { type: "movie",    label: "Фильмы",  Icon: Film      },
-  { type: "series",   label: "Сериалы", Icon: Tv        },
-  { type: "game",     label: "Игры",    Icon: Gamepad2  },
-  { type: "football", label: "Матчи",   Icon: Trophy    },
+const TABS: { type: MediaType; label: string; Icon: React.ElementType }[] = [
+  { type: "movie",  label: "Фильмы",  Icon: Film },
+  { type: "series", label: "Сериалы", Icon: Tv   },
 ];
 
 const STATUS_FILTERS: { value: Status | "all"; label: string }[] = [
@@ -40,130 +32,8 @@ const STATUS_BADGE: Record<Status, { label: string; cls: string }> = {
 };
 
 const TYPE_PLACEHOLDER: Record<MediaType, React.ElementType> = {
-  book: BookOpen, movie: Film, series: Tv, game: Gamepad2,
+  movie: Film, series: Tv,
 };
-
-// ── Football helpers ──────────────────────────────────────────────────────────
-
-const MONTHS = ["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"];
-const WEEKDAYS = ["вс","пн","вт","ср","чт","пт","сб"];
-const FINISHED = new Set(["FT","AET","PEN","AWD","WO"]);
-const LIVE = new Set(["1H","HT","2H","ET","BT","P","SUSP","INT","LIVE"]);
-const POSTPONED = new Set(["PST"]);
-const CANCELLED = new Set(["CANC","ABD"]);
-
-function footballStatusBadge(status: string) {
-  if (FINISHED.has(status))  return { label: "Завершён",    cls: "bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-slate-400" };
-  if (LIVE.has(status))      return { label: "Идёт",        cls: "bg-emerald-100 dark:bg-emerald-500/[0.15] text-emerald-600 dark:text-emerald-400 animate-pulse" };
-  if (POSTPONED.has(status)) return { label: "Перенесён",   cls: "bg-amber-100 dark:bg-amber-500/[0.15] text-amber-700 dark:text-amber-400" };
-  if (CANCELLED.has(status)) return { label: "Отменён",     cls: "bg-red-100 dark:bg-red-500/[0.15] text-red-600 dark:text-red-400" };
-  return { label: "Запланирован", cls: "bg-[var(--app-accent-weak)] text-[var(--app-accent)]" };
-}
-
-function fmtMatchDate(dateStr: string) {
-  const d = new Date(dateStr + "T00:00:00");
-  return { day: d.getDate(), month: MONTHS[d.getMonth()], weekday: WEEKDAYS[d.getDay()], year: d.getFullYear() };
-}
-
-function isToday(dateStr: string) {
-  return dateStr === new Date().toISOString().slice(0, 10);
-}
-
-function isFutureDate(dateStr: string) {
-  return dateStr >= new Date().toISOString().slice(0, 10);
-}
-
-function buildMatchEventTitle(m: FootballMatch) {
-  const isHome = m.home_team.toLowerCase().includes("zenit") || m.home_team.toLowerCase().includes("зенит");
-  const opponent = isHome ? m.away_team : m.home_team;
-  const location = isHome ? "дома" : "в гостях";
-  return `⚽ Зенит vs ${opponent} (${location})`;
-}
-
-function MatchCard({ match, onCreateEvent }: { match: FootballMatch; onCreateEvent: () => void }) {
-  const { day, month, weekday, year } = fmtMatchDate(match.match_date);
-  const today = isToday(match.match_date);
-  const upcoming = isFutureDate(match.match_date);
-  const badge = footballStatusBadge(match.status);
-  const isZenitHome = match.home_team.toLowerCase().includes("zenit") || match.home_team.toLowerCase().includes("зенит");
-  const currentYear = new Date().getFullYear();
-
-  return (
-    <div className={clsx(
-      "flex gap-4 p-4 rounded-2xl border transition-colors",
-      today
-        ? "bg-[var(--app-accent-weak)] border-[var(--app-accent)]"
-        : "bg-white dark:bg-white/[0.03] border-slate-200 dark:border-white/[0.09] hover:border-slate-300 dark:hover:border-white/[0.15]",
-    )}>
-      {/* Date column */}
-      <div className="flex flex-col items-center justify-center w-12 shrink-0 text-center">
-        <span className="text-[22px] font-bold leading-none" style={{ color: "var(--t-primary)" }}>{day}</span>
-        <span className="text-[12px] font-medium mt-0.5" style={{ color: "var(--t-muted)" }}>{month}</span>
-        <span className="text-[11px] mt-0.5" style={{ color: "var(--t-faint)" }}>{weekday}</span>
-        {year !== currentYear && (
-          <span className="text-[10px] mt-0.5" style={{ color: "var(--t-faint)" }}>{year}</span>
-        )}
-      </div>
-
-      {/* Divider */}
-      <div className="w-px self-stretch bg-slate-200 dark:bg-white/[0.08]" />
-
-      {/* Main content */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-2">
-          <span
-            className={clsx("text-[15px] font-bold leading-tight", isZenitHome ? "text-[var(--app-accent)]" : "")}
-            style={!isZenitHome ? { color: "var(--t-primary)" } : undefined}
-          >
-            {match.home_team}
-          </span>
-          <span className="text-[13px] font-medium shrink-0" style={{ color: "var(--t-faint)" }}>
-            {FINISHED.has(match.status) && match.score_home !== null
-              ? `${match.score_home} : ${match.score_away}`
-              : "vs"}
-          </span>
-          <span
-            className={clsx("text-[15px] font-bold leading-tight", !isZenitHome ? "text-[var(--app-accent)]" : "")}
-            style={isZenitHome ? { color: "var(--t-primary)" } : undefined}
-          >
-            {match.away_team}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className={clsx("text-[11px] font-semibold px-2 py-0.5 rounded-full", badge.cls)}>
-            {badge.label}
-          </span>
-          {match.match_time && (
-            <span className="flex items-center gap-1 text-[12px]" style={{ color: "var(--t-faint)" }}>
-              <Clock size={11} /> {match.match_time}
-            </span>
-          )}
-          <span className="flex items-center gap-1 text-[12px]" style={{ color: "var(--t-faint)" }}>
-            <Trophy size={11} /> {match.competition}
-          </span>
-          {match.venue && (
-            <span className="flex items-center gap-1 text-[12px]" style={{ color: "var(--t-faint)" }}>
-              <MapPin size={11} /> {match.venue}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Add to calendar */}
-      {upcoming && !FINISHED.has(match.status) && !CANCELLED.has(match.status) && (
-        <button
-          onClick={onCreateEvent}
-          title="Добавить в события"
-          className="shrink-0 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-[var(--app-accent-weak)] transition-colors self-center"
-          style={{ color: "var(--t-faint)" }}
-        >
-          <CalendarPlus size={15} />
-        </button>
-      )}
-    </div>
-  );
-}
 
 // ── Media helpers ─────────────────────────────────────────────────────────────
 
@@ -392,25 +262,18 @@ function sortByRelease(entries: MediaEntry[]): MediaEntry[] {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function MediaPage() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("movie");
+  const [activeTab, setActiveTab] = useState<MediaType>("movie");
   const [activeStatus, setActiveStatus] = useState<Status | "all">("all");
   const [editEntry, setEditEntry] = useState<MediaEntry | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [cinemaEntry, setCinemaEntry] = useState<MediaEntry | null>(null);
-  const [showRecentMatches, setShowRecentMatches] = useState(false);
-  const [eventMatch, setEventMatch] = useState<FootballMatch | null>(null);
 
-  const isFootball = activeTab === "football";
-  const mediaType = isFootball ? undefined : (activeTab as MediaType);
+  const mediaType = activeTab;
 
   const { data: entries, isLoading: mediaLoading } = useMedia(
     mediaType,
     activeStatus === "all" ? undefined : activeStatus,
-    { enabled: !isFootball },
   );
-
-  const { data: footballMatches, isLoading: footballLoading } = useFootballMatches(!showRecentMatches);
-  const { mutate: syncFootball, isPending: syncing } = useFootballSync();
 
   const { Icon: ActiveIcon } = TABS.find((t) => t.type === activeTab)!;
 
@@ -429,22 +292,12 @@ export default function MediaPage() {
           onClose={() => setCinemaEntry(null)}
         />
       )}
-      {eventMatch && (
-        <CreateEventModal
-          initialTitle={buildMatchEventTitle(eventMatch)}
-          initialDate={isFutureDate(eventMatch.match_date) ? eventMatch.match_date : ""}
-          onClose={() => setEventMatch(null)}
-        />
-      )}
-
       <PageHeader
         title="Медиалог"
         actions={
-          !isFootball ? (
-            <Button variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
-              Добавить
-            </Button>
-          ) : undefined
+          <Button variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => setShowCreate(true)}>
+            Добавить
+          </Button>
         }
       />
 
@@ -469,129 +322,51 @@ export default function MediaPage() {
           ))}
         </div>
 
-        {/* Football tab content */}
-        {isFootball && (
-          <div className="max-w-2xl">
-            {/* Recent / Upcoming toggle + sync button */}
-            <div className="flex items-center gap-3 mb-5">
-            <div className="flex gap-1 bg-slate-100 dark:bg-white/[0.04] rounded-xl p-1 w-fit">
-              {[
-                { label: "Предстоящие", value: false },
-                { label: "Прошедшие",   value: true  },
-              ].map(({ label, value }) => (
-                <button
-                  key={String(value)}
-                  onClick={() => setShowRecentMatches(value)}
-                  className={clsx(
-                    "px-4 py-1.5 rounded-lg text-[13px] font-semibold transition-all",
-                    showRecentMatches === value
-                      ? "bg-white dark:bg-white/[0.10] shadow-sm"
-                      : "hover:bg-white/60 dark:hover:bg-white/[0.05]",
-                  )}
-                  style={{ color: showRecentMatches === value ? "var(--t-primary)" : "var(--t-muted)" }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        <div className="flex gap-1 mb-5">
+          {STATUS_FILTERS.map(({ value, label }) => (
             <button
-              onClick={() => syncFootball()}
-              disabled={syncing}
-              title="Синхронизировать матчи с AllSportsAPI"
-              className="w-8 h-8 flex items-center justify-center rounded-xl transition-colors hover:bg-slate-100 dark:hover:bg-white/[0.08] disabled:opacity-40"
-              style={{ color: "var(--t-faint)" }}
+              key={value}
+              onClick={() => setActiveStatus(value)}
+              className={clsx(
+                "px-3 py-1 rounded-lg text-[12px] font-semibold transition-colors",
+                activeStatus === value
+                  ? "bg-[var(--app-accent)] text-white"
+                  : "hover:bg-slate-100 dark:hover:bg-white/[0.08]",
+              )}
+              style={activeStatus !== value ? { color: "var(--t-muted)" } : undefined}
             >
-              <RotateCcw size={15} className={syncing ? "animate-spin" : ""} />
+              {label}
             </button>
-            </div>
+          ))}
+        </div>
 
-            {footballLoading && (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => <Skeleton key={i} variant="rect" className="h-24 rounded-2xl" />)}
-              </div>
-            )}
-
-            {!footballLoading && (!footballMatches || footballMatches.length === 0) && (
-              <div className="flex flex-col items-center gap-3 py-16 text-center">
-                <Trophy size={32} className="text-slate-300 dark:text-white/20" />
-                <p className="text-[14px]" style={{ color: "var(--t-muted)" }}>
-                  {showRecentMatches ? "Нет недавних матчей" : "Нет запланированных матчей"}
-                </p>
-                <p className="text-[12px]" style={{ color: "var(--t-faint)" }}>
-                  Если ключ AllSportsAPI добавлен — нажмите синхронизировать
-                </p>
-                <button
-                  onClick={() => syncFootball()}
-                  disabled={syncing}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold transition-all hover:opacity-90 disabled:opacity-50 text-white mt-1"
-                  style={{ background: "var(--app-accent-gradient)" }}
-                >
-                  <RotateCcw size={14} className={syncing ? "animate-spin" : ""} />
-                  {syncing ? "Загружаем матчи…" : "Синхронизировать"}
-                </button>
-              </div>
-            )}
-
-            {!footballLoading && footballMatches && footballMatches.length > 0 && (
-              <div className="space-y-2">
-                {footballMatches.map((m) => (
-                  <MatchCard key={m.id} match={m} onCreateEvent={() => setEventMatch(m)} />
-                ))}
-              </div>
-            )}
+        {mediaLoading && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rect" className="h-28 rounded-2xl" />)}
           </div>
         )}
 
-        {/* Media tab content */}
-        {!isFootball && (
-          <>
-            <div className="flex gap-1 mb-5">
-              {STATUS_FILTERS.map(({ value, label }) => (
-                <button
-                  key={value}
-                  onClick={() => setActiveStatus(value)}
-                  className={clsx(
-                    "px-3 py-1 rounded-lg text-[12px] font-semibold transition-colors",
-                    activeStatus === value
-                      ? "bg-[var(--app-accent)] text-white"
-                      : "hover:bg-slate-100 dark:hover:bg-white/[0.08]",
-                  )}
-                  style={activeStatus !== value ? { color: "var(--t-muted)" } : undefined}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        {!mediaLoading && entries?.length === 0 && (
+          <div className="flex flex-col items-center gap-2 py-16 text-center">
+            <ActiveIcon size={32} className="text-slate-300 dark:text-white/20" />
+            <p className="text-[14px]" style={{ color: "var(--t-muted)" }}>
+              {activeStatus === "all" ? "Список пуст" : `Ничего со статусом «${STATUS_FILTERS.find(f => f.value === activeStatus)?.label}»`}
+            </p>
+          </div>
+        )}
 
-            {mediaLoading && (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {[1, 2, 3, 4].map((i) => <Skeleton key={i} variant="rect" className="h-28 rounded-2xl" />)}
-              </div>
-            )}
-
-            {!mediaLoading && entries?.length === 0 && (
-              <div className="flex flex-col items-center gap-2 py-16 text-center">
-                <ActiveIcon size={32} className="text-slate-300 dark:text-white/20" />
-                <p className="text-[14px]" style={{ color: "var(--t-muted)" }}>
-                  {activeStatus === "all" ? "Список пуст" : `Ничего со статусом «${STATUS_FILTERS.find(f => f.value === activeStatus)?.label}»`}
-                </p>
-              </div>
-            )}
-
-            {!mediaLoading && entries && entries.length > 0 && (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {((activeTab === "movie" || activeTab === "series") ? sortByRelease(entries) : entries).map((e) => (
-                  <MediaCard
-                    key={e.id}
-                    entry={e}
-                    mediaType={activeTab as MediaType}
-                    onEdit={() => setEditEntry(e)}
-                    onCreateEvent={() => setCinemaEntry(e)}
-                  />
-                ))}
-              </div>
-            )}
-          </>
+        {!mediaLoading && entries && entries.length > 0 && (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {sortByRelease(entries).map((e) => (
+              <MediaCard
+                key={e.id}
+                entry={e}
+                mediaType={activeTab}
+                onEdit={() => setEditEntry(e)}
+                onCreateEvent={() => setCinemaEntry(e)}
+              />
+            ))}
+          </div>
         )}
       </main>
     </>
