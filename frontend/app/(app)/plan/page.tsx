@@ -54,6 +54,8 @@ import { ConfirmCompleteModal } from "@/components/modals/ConfirmCompleteModal";
 import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/CreateOperationModal";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { EntryDetailModal } from "@/components/modals/EntryDetailModal";
+import { EventDetailPanel } from "@/components/events/EventDetailPanel";
+import type { EventItem } from "@/types/api";
 import { DayListModal } from "@/components/modals/DayListModal";
 import { CalendarMonthView } from "@/components/plan/CalendarMonthView";
 import { isCompletable, completeTaskLike, uncompleteTaskLike, type CompletableKind } from "@/lib/completion";
@@ -509,6 +511,39 @@ function DoneTodayBlock({
 }
 
 
+/** Собирает карточку события из записи «Плана».
+ *  Всё нужное приходит в meta — отдельный запрос за событием не нужен. */
+function planEntryToEvent(entry: PlanEntry): EventItem {
+  const meta = entry.meta as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  const startDate = entry.date ?? "";
+  const todayISO = new Date().toISOString().slice(0, 10);
+
+  return {
+    occurrence_id: num(meta.occurrence_id) ?? entry.id,
+    event_id: num(meta.event_id) ?? entry.id,
+    title: entry.title,
+    description: str(meta.description),
+    start_date: startDate,
+    start_time: entry.time ?? str(meta.start_time),
+    end_date: str(meta.end_date),
+    end_time: str(meta.end_time),
+    is_all_day: !(entry.time ?? str(meta.start_time)),
+    category_id: num(meta.category_id),
+    category_emoji: entry.category_emoji,
+    category_title: str((entry as unknown as { category_title?: string }).category_title),
+    category_slug: str(meta.category_slug),
+    is_today: startDate === todayISO,
+    is_past: startDate < todayISO,
+    birth_year: num(meta.birth_year),
+    person_age: num(meta.person_age),
+    is_jubilee: meta.is_jubilee === true,
+    is_completed: entry.is_done,
+    completion_mode: (str(meta.completion_mode) ?? "end_of_day") as EventItem["completion_mode"],
+  };
+}
+
 export default function PlanPage() {
   const [tab, setTab] = useState<"active" | "done">("active");
   // «Выполнено сегодня» — чип в строке контролов, список под ней
@@ -949,7 +984,18 @@ export default function PlanPage() {
     <>
       {createTaskDate !== null && <CreateTaskModal initialDate={createTaskDate || undefined} onClose={() => setCreateTaskDate(null)} />}
       {createEventDate !== null && <CreateEventModal initialDate={createEventDate || undefined} onClose={() => setCreateEventDate(null)} />}
-      {detailEntry && <EntryDetailModal entry={detailEntry} onClose={() => setDetailEntry(null)} />}
+      {/* У события своя карточка: повторение, категория, год рождения,
+          дублирование и удаление. Раньше за ней ходили в отдельный раздел
+          «События» — теперь она открывается прямо отсюда. */}
+      {detailEntry && detailEntry.kind === "event" && (
+        <EventDetailPanel
+          event={planEntryToEvent(detailEntry)}
+          onClose={() => setDetailEntry(null)}
+        />
+      )}
+      {detailEntry && detailEntry.kind !== "event" && (
+        <EntryDetailModal entry={detailEntry} onClose={() => setDetailEntry(null)} />
+      )}
       {dayModalDate && (
         <DayListModal
           dateISO={dayModalDate}
@@ -1002,6 +1048,17 @@ export default function PlanPage() {
         title="План"
         density="compact"
         actions={
+          <div className="flex items-center gap-1.5">
+          <a
+            href="/event-templates"
+            title="Шаблоны событий"
+            aria-label="Шаблоны событий"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium px-2 py-1.5 rounded-lg border transition-colors"
+            style={{ color: "var(--t-secondary)", borderColor: "var(--app-border)" }}
+          >
+            <CalendarDays size={14} />
+            <span className="hidden sm:inline">Шаблоны</span>
+          </a>
           <a
             href="/recurring-tasks"
             title="Повторяющиеся задачи"
@@ -1012,6 +1069,7 @@ export default function PlanPage() {
             <Repeat size={14} />
             <span className="hidden sm:inline">Повторяющиеся</span>
           </a>
+          </div>
         }
       />
       <main className="flex-1 p-3 md:p-6 touch-manipulation">

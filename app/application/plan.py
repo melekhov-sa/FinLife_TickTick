@@ -470,6 +470,12 @@ def _event_occ_to_item(
             "is_jubilee": is_jubilee,
             "category_slug": wc.slug if wc else None,
             "completion_mode": ev.completion_mode,
+            # Ниже — чтобы «План» открывал полную карточку события, а не
+            # урезанную: без них пришлось бы догружать событие вторым
+            # запросом или держать для этого отдельный раздел.
+            "description": ev.description,
+            "category_id": ev.category_id,
+            "birth_year": ev.birth_year,
         },
     }
 

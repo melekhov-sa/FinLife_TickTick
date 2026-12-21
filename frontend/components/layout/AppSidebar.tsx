@@ -44,7 +44,6 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", label: "Дашборд",  href: "/dashboard", icon: LayoutDashboard },
   { id: "plan",   label: "План",     href: "/plan",   icon: ClipboardList },
-  { id: "events", label: "События", href: "/events", icon: CalendarDays  },
   { id: "money",  label: "Деньги",  href: "/money",  icon: Wallet        },
   { id: "quick-add", label: "Быстрый ввод", href: "/quick-add", icon: Zap },
   { id: "budget", label: "Бюджет",  href: "/budget", icon: PieChart      },
@@ -79,8 +78,9 @@ function isActive(href: string, pathname: string | null): boolean {
   if (href === "/budget") {
     return pathname.startsWith("/budget") || pathname.startsWith("/planned-ops");
   }
-  if (href === "/events") {
-    return pathname.startsWith("/events") || pathname.startsWith("/event-templates");
+  if (href === "/plan") {
+    // Шаблоны событий открываются из «Плана» — пункт меню подсвечиваем.
+    return pathname.startsWith("/plan") || pathname.startsWith("/event-templates");
   }
   return pathname === href || pathname.startsWith(href + "/");
 }

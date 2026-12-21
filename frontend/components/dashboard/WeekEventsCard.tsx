@@ -101,7 +101,7 @@ export function WeekEventsCard({ events }: Props) {
       )}
 
       <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-white/[0.05]">
-        <a href="/events" className="text-xs font-medium hover:text-[var(--app-accent)] transition-colors" style={{ color: "var(--t-muted)" }}>
+        <a href="/plan" className="text-xs font-medium hover:text-[var(--app-accent)] transition-colors" style={{ color: "var(--t-muted)" }}>
           Все события →
         </a>
       </div>
