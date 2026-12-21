@@ -236,8 +236,6 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
   onEdit: () => void;
   onChanged: () => void;
 }) {
-  const [payAmount, setPayAmount] = useState("");
-  const [payDate, setPayDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -256,19 +254,6 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
     } finally {
       setBusy(false);
     }
-  }
-
-  function addPayment() {
-    const n = parseFloat(payAmount.replace(",", "."));
-    if (!payAmount || isNaN(n) || n <= 0) { setError("Введи сумму возврата"); return; }
-    void run(async () => {
-      await api.post(`/api/v2/debts/${debt.debt_id}/payments`, {
-        amount: payAmount,
-        paid_date: payDate || null,
-      });
-      setPayAmount("");
-      setPayDate("");
-    }, true);
   }
 
   const pct = debt.amount > 0 ? Math.min(100, (debt.paid / debt.amount) * 100) : 0;
@@ -294,7 +279,7 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
             </span>
             {debt.status === "CLOSED" && (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: "var(--app-accent-weak)", color: "var(--app-accent)" }}>
-                Закрыт
+                {debt.remaining > 0 ? `Прощён · ${fmt(debt.remaining)} ${cur(debt.currency)}` : "Закрыт"}
               </span>
             )}
             {debt.overdue && (
@@ -325,40 +310,15 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
           )}
         </div>
 
-        {/* Возврат */}
+        {/* Возврат проводят операцией — это единственный путь: иначе
+            долг гасился бы, не трогая кошелёк, и учёт расходился. */}
         {debt.status === "OPEN" && (
-          <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: "var(--t-faint)" }}>
-              Возврат
-            </p>
-            <div className="flex gap-2">
-              <Input
-                type="number"
-                step="0.01"
-                value={payAmount}
-                onChange={(e) => setPayAmount(e.target.value)}
-                placeholder={`до ${fmt(debt.remaining)}`}
-                tabular
-              />
-              <Button
-                variant="primary"
-                size="md"
-                loading={busy}
-                onClick={addPayment}
-                className="shrink-0"
-              >
-                <Plus size={15} />
-              </Button>
-            </div>
-            <button
-              type="button"
-              className="text-[12px] underline-offset-2"
-              style={{ color: "var(--app-accent)" }}
-              onClick={() => setPayAmount(String(debt.remaining))}
-            >
-              Вернули всё ({fmt(debt.remaining)} {cur(debt.currency)})
-            </button>
-          </div>
+          <p className="text-[12px] leading-snug rounded-xl px-3 py-2"
+             style={{ background: "var(--app-accent-weak)", color: "var(--t-muted)" }}>
+            {isLent ? "Вернули деньги" : "Вернули долг"}? Проведите это операцией
+            в «Деньгах» — выберите статью по долгам и этот долг. Остаток
+            уменьшится сам, а когда дойдёт до нуля, долг закроется.
+          </p>
         )}
 
         {/* История платежей */}
@@ -413,9 +373,12 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
               variant="secondary"
               size="sm"
               disabled={busy}
+              title={debt.remaining > 0
+                ? `Остаток ${fmt(debt.remaining)} ${cur(debt.currency)} будет прощён`
+                : undefined}
               onClick={() => run(() => api.post(`/api/v2/debts/${debt.debt_id}/close`, {}), true)}
             >
-              <CheckCircle2 size={13} className="mr-1" /> Закрыть
+              <CheckCircle2 size={13} className="mr-1" /> Закрыть долг
             </Button>
           ) : (
             <Button
@@ -442,6 +405,15 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
             </Button>
           )}
         </div>
+
+        {/* Закрытие ≠ возврат: деньги по нему не приходили и не уйдут. */}
+        {debt.status === "OPEN" && debt.remaining > 0 && (
+          <p className="text-[11px] leading-snug" style={{ color: "var(--t-faint)" }}>
+            «Закрыть долг» — это простить остаток {fmt(debt.remaining)}{" "}
+            {cur(debt.currency)}: долг уйдёт в закрытые, деньги никуда не
+            двинутся. «Удалить» — стереть запись совсем, будто её не было.
+          </p>
+        )}
       </div>
     </BottomSheet>
   );
@@ -449,6 +421,10 @@ function DebtDetailSheet({ debt, onClose, onEdit, onChanged }: {
 
 function DebtCard({ debt, onClick }: { debt: Debt; onClick: () => void }) {
   const isLent = debt.direction === "LENT";
+  const isClosed = debt.status === "CLOSED";
+  // Закрыть долг руками можно только одним способом — простив остаток.
+  // Значит недоплата у закрытого и есть признак прощения.
+  const forgiven = isClosed && debt.remaining > 0;
   const pct = debt.amount > 0 ? Math.min(100, (debt.paid / debt.amount) * 100) : 0;
   return (
     <button
@@ -484,14 +460,25 @@ function DebtCard({ debt, onClick }: { debt: Debt; onClick: () => void }) {
           </p>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[15px] font-bold tabular-nums" style={{ color: isLent ? "var(--c-success-ink)" : "var(--c-danger-ink)" }}>
-            {fmt(debt.remaining)} {cur(debt.currency)}
+          <p
+            className="text-[15px] font-bold tabular-nums"
+            style={{
+              color: isClosed
+                ? "var(--t-faint)"
+                : isLent ? "var(--c-success-ink)" : "var(--c-danger-ink)",
+            }}
+          >
+            {fmt(isClosed ? debt.amount : debt.remaining)} {cur(debt.currency)}
           </p>
-          {debt.paid > 0 && (
+          {isClosed ? (
+            <p className="text-[10px]" style={{ color: "var(--t-faint)" }}>
+              {forgiven ? `прощено ${fmt(debt.remaining)}` : "возвращён"}
+            </p>
+          ) : debt.paid > 0 ? (
             <p className="text-[10px] tabular-nums" style={{ color: "var(--t-faint)" }}>
               из {fmt(debt.amount)}
             </p>
-          )}
+          ) : null}
         </div>
       </div>
       {debt.paid > 0 && debt.status === "OPEN" && (

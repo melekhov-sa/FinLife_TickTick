@@ -46,12 +46,6 @@ class DebtPatch(BaseModel):
     note: str | None = None
 
 
-class PaymentIn(BaseModel):
-    amount: str
-    paid_date: str | None = None   # default today
-    note: str = ""
-
-
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _parse_amount(raw: str) -> Decimal:
@@ -245,33 +239,14 @@ def delete_debt(debt_id: int, request: Request, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.post("/{debt_id}/payments", status_code=201)
-def add_payment(debt_id: int, body: PaymentIn, request: Request, db: Session = Depends(get_db)):
-    user_id = get_user_id(request, db)
-    d = _get_debt(db, user_id, debt_id)
-
-    p = DebtPaymentModel(
-        debt_id=d.debt_id,
-        account_id=user_id,
-        amount=_parse_amount(body.amount),
-        paid_date=_parse_date(body.paid_date, "paid_date") or date.today(),
-        note=body.note or "",
-    )
-    db.add(p)
-    db.flush()
-
-    paid = _paid_map(db, user_id, [d.debt_id]).get(d.debt_id, Decimal("0"))
-    closed = False
-    if paid >= d.amount and d.status == "OPEN":
-        d.status = "CLOSED"
-        d.closed_at = datetime.now(timezone.utc)
-        closed = True
-    db.commit()
-    return {"id": p.payment_id, "closed": closed, "remaining": float(max(Decimal("0"), d.amount - paid))}
-
-
 @router.delete("/{debt_id}/payments/{payment_id}", status_code=204)
 def delete_payment(debt_id: int, payment_id: int, request: Request, db: Session = Depends(get_db)):
+    """Снять платёж, заведённый руками.
+
+    Руками их больше не заводят — возврат проводят операцией. Ручка
+    осталась для старых записей: завести такой платёж нельзя, а вот
+    ошибиться им когда-то было можно, и убрать его должно быть чем.
+    """
     user_id = get_user_id(request, db)
     d = _get_debt(db, user_id, debt_id)
     p = db.query(DebtPaymentModel).filter(
@@ -302,6 +277,14 @@ def delete_payment(debt_id: int, payment_id: int, request: Request, db: Session 
 
 @router.post("/{debt_id}/close")
 def close_debt(debt_id: int, request: Request, db: Session = Depends(get_db)):
+    """Закрыть долг руками — то есть простить остаток.
+
+    Возвраты денег сюда не ходят: их проводят операцией, и когда сумма
+    операций покрывает долг, он закрывается сам (см. finance.
+    _register_debt_payment). Значит ручное закрытие означает ровно одно:
+    остаток прощён — мной или мне. Отдельного поля для этого не нужно,
+    разница видна по платежам: закрыт с недоплатой — прощён.
+    """
     user_id = get_user_id(request, db)
     d = _get_debt(db, user_id, debt_id)
     d.status = "CLOSED"

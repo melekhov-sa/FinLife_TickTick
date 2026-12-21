@@ -286,6 +286,17 @@ class TestPredefinedDebtCategories:
         ).count() == 0
 
 
+def _legacy_payment(db, debt_id: int, amount, when=date(2026, 1, 10)) -> int:
+    """Платёж, заведённый руками до того, как ручку убрали."""
+    p = DebtPaymentModel(
+        debt_id=debt_id, account_id=ACCT, amount=Decimal(str(amount)),
+        paid_date=when, note="", transaction_id=None,
+    )
+    db.add(p)
+    db.flush()
+    return p.payment_id
+
+
 class TestPaymentOwnership:
     """Платёж из операции руками не снимают.
 
@@ -303,11 +314,10 @@ class TestPaymentOwnership:
         assert "операцию" in r.json()["detail"]
         assert db.query(DebtPaymentModel).count() == 1
 
-    def test_a_hand_made_payment_is_still_deletable(self, client, db, refs):
+    def test_an_old_hand_made_payment_is_still_deletable(self, client, db, refs):
+        """Заводить их больше нельзя, а убрать старые — должно быть чем."""
         _debt(db, 1, "BORROWED", 5000)
-        r = client.post("/api/v2/debts/1/payments", json={"amount": "1000"})
-        assert r.status_code == 201, r.text
-        pid = db.query(DebtPaymentModel).one().payment_id
+        pid = _legacy_payment(db, 1, 1000)
 
         assert client.delete(f"/api/v2/debts/1/payments/{pid}").status_code == 204
         assert db.query(DebtPaymentModel).count() == 0
@@ -316,9 +326,37 @@ class TestPaymentOwnership:
         """Кнопки удаления у такого платежа нет — карточке нужен признак."""
         _debt(db, 1, "BORROWED", 5000)
         _expense(client, "1000", debt_id=1)
-        client.post("/api/v2/debts/1/payments", json={"amount": "500"})
+        _legacy_payment(db, 1, 500)
 
         payments = client.get("/api/v2/debts?status=OPEN").json()["items"][0]["payments"]
         assert sorted((p["amount"], p["from_operation"]) for p in payments) == [
             (500.0, False), (1000.0, True),
         ]
+
+
+class TestNoHandMadePayments:
+    """Возврат заводят операцией, и только ею.
+
+    Пока ручка существовала, один и тот же возврат можно было отметить
+    дважды — здесь и операцией, — и долг гасился за половину денег.
+    Теперь путь один, а ручное закрытие долга значит «остаток прощён».
+    """
+
+    def test_the_endpoint_is_gone(self, client, db, refs):
+        _debt(db, 1, "BORROWED", 5000)
+
+        r = client.post("/api/v2/debts/1/payments", json={"amount": "1000"})
+        assert r.status_code in (404, 405), r.status_code
+        assert db.query(DebtPaymentModel).count() == 0
+
+    def test_closing_by_hand_leaves_the_rest_unpaid(self, client, db, refs):
+        """Прощёный долг: закрыт, но деньги по нему так и не прошли."""
+        _debt(db, 1, "BORROWED", 5000)
+        _expense(client, "1000", debt_id=1)
+
+        assert client.post("/api/v2/debts/1/close").status_code == 200
+
+        item = client.get("/api/v2/debts?status=CLOSED").json()["items"][0]
+        assert item["status"] == "CLOSED"
+        assert item["paid"] == 1000.0
+        assert item["remaining"] == 4000.0   # вот это и есть прощённый остаток
