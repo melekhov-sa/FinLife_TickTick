@@ -22,6 +22,7 @@ import {
   ENTRY_GROUP_LABELS,
   ENTRY_GROUP_ORDER,
   ENTRY_GROUP_STRIPE,
+  DEFAULT_RANGE,
   HOLIDAY_THEME_CLS,
   RANGES,
   TABS,
@@ -511,7 +512,7 @@ export default function PlanPage() {
   // «Выполнено сегодня» — чип в строке контролов, список под ней
   const [doneExpanded, setDoneExpanded] = useState(false);
   // По умолчанию две недели: недели мало, чтобы планировать наперёд.
-  const [range, setRange] = useState(14);
+  const [range, setRange] = useState(DEFAULT_RANGE);
   const [createTaskDate, setCreateTaskDate] = useState<string | null>(null);
   const [createEventDate, setCreateEventDate] = useState<string | null>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
@@ -983,7 +984,7 @@ export default function PlanPage() {
           <div className="flex flex-col gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-2">
             {(() => {
-              const isDefaultFilter = tab === "active" && range === 14 && viewMode === "list";
+              const isDefaultFilter = tab === "active" && range === DEFAULT_RANGE && viewMode === "list";
               const seg = (activeVal: boolean) =>
                 clsx(
                   "px-2.5 py-1.5 rounded-md text-[13px] font-semibold transition-all",
@@ -1054,7 +1055,11 @@ export default function PlanPage() {
 
                   {!isDefaultFilter && (
                     <button
-                      onClick={() => { setTab("active"); setRange(7); setAndPersistViewMode("list"); }}
+                      // Сбрасывать надо ровно в то, что считается значением по
+                      // умолчанию: ставили 7 при дефолте 14, и после «Сбросить»
+                      // точка «фильтр изменён» горела дальше, а период молча
+                      // становился неделей.
+                      onClick={() => { setTab("active"); setRange(DEFAULT_RANGE); setAndPersistViewMode("list"); }}
                       className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors hover:bg-slate-100 dark:hover:bg-white/[0.06]"
                       style={{ color: "var(--t-muted)" }}
                       title="Сбросить фильтр"

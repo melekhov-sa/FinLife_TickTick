@@ -8,6 +8,7 @@ import { FormRow } from "@/components/ui/FormRow";
 import { Select } from "@/components/ui/Select";
 import { RichNoteEditor } from "@/components/ui/RichNoteEditorLazy";
 import { TaskReminders } from "@/components/tasks/TaskReminders";
+import { TaskAttachments } from "@/components/tasks/TaskAttachments";
 import { EventReminders } from "@/components/events/EventReminders";
 import type { WorkCategoryItem, TaskItem } from "@/types/api";
 import { Button } from "@/components/primitives/Button";
@@ -273,6 +274,16 @@ export function EntryDetailModal({ entry, onClose }: Props) {
               placeholder="Опишите задачу…"
               minHeight={100}
             />
+          </FormRow>
+        )}
+
+        {/* Файлы — только у обычной задачи: вложения висят на самой задаче,
+            у вхождения повторяющейся своего id нет. Переехали сюда со
+            страницы «Задачи», когда её убрали: другого места прикрепить
+            файл к задаче в приложении не осталось. */}
+        {entry.kind === "task" && (
+          <FormRow label="Файлы">
+            <TaskAttachments taskId={entry.id} disabled={entry.is_done} />
           </FormRow>
         )}
 

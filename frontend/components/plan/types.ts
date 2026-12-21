@@ -102,6 +102,10 @@ export const TABS = [
   { value: "done",    label: "Выполненные" },
 ] as const;
 
+/** Период, с которым открывается «План». Одно место на всю страницу:
+ *  состояние, признак «фильтр по умолчанию» и кнопка «Сбросить». */
+export const DEFAULT_RANGE = 14;
+
 export const RANGES = [
   { value: 1,  label: "День" },
   { value: 7,  label: "Неделя" },

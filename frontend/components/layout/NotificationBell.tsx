@@ -30,7 +30,7 @@ function getNotifMeta(n: NotificationItem) {
   if (severity === "warning") { iconColor = "text-amber-400"; iconBg = "bg-amber-500/10"; }
 
   let href: string | null = null;
-  if (rule_code === "TASK_OVERDUE")              href = "/tasks";
+  if (rule_code === "TASK_OVERDUE")              href = "/plan";
   else if (rule_code.startsWith("SUB_MEMBER"))   href = "/trackers?tab=subscriptions";
   else if (rule_code === "PAYMENT_DUE_TOMORROW") href = "/money";
 
