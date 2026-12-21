@@ -5,8 +5,6 @@ import { X, Clock, ListChecks, AlignLeft, RotateCcw } from "lucide-react";
 import { clsx } from "clsx";
 import { SidePanel } from "@/components/primitives/SidePanel";
 import { TimeInput } from "@/components/primitives/TimeInput";
-import { EventTaskTemplates } from "./EventTaskTemplates";
-import { EventChecks } from "./EventChecks";
 import { useUpdateEventTemplate } from "@/hooks/useEvents";
 import type { CompletionMode } from "@/types/api";
 
@@ -274,20 +272,6 @@ export function EventTemplatePanel({ template, onClose }: Props) {
                   </div>
                 </button>
               ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Task templates */}
-        <div className="flex items-start gap-3">
-          <ListChecks size={15} className="mt-0.5 shrink-0" style={{ color: "var(--t-faint)" }} />
-          <div className="flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "var(--t-faint)" }}>
-              Задачи к событию
-            </p>
-            <EventTaskTemplates eventId={template.event_id} />
-            <div className="mt-4">
-              <EventChecks eventId={template.event_id} />
             </div>
           </div>
         </div>

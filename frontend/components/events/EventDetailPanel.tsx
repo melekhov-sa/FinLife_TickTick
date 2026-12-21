@@ -11,8 +11,6 @@ import { useUpdateEvent, useDeleteEvent, useDuplicateEvent } from "@/hooks/useEv
 import { EventRecurrenceSheet } from "@/components/events/EventRecurrenceSheet";
 import { pluralizeYears } from "@/lib/utils";
 import { EventReminders } from "./EventReminders";
-import { EventTaskTemplates } from "./EventTaskTemplates";
-import { EventChecks } from "./EventChecks";
 import { TimeInput } from "@/components/primitives/TimeInput";
 import { Tooltip } from "@/components/primitives/Tooltip";
 import { Popover } from "@/components/primitives/Popover";
@@ -341,20 +339,6 @@ export function EventDetailPanel({ event, onClose }: Props) {
           eventId={event.event_id}
           startTime={event.start_time ?? null}
         />
-
-        {/* Task templates */}
-        <div className="flex items-start gap-3">
-          <ListChecks size={15} className="mt-0.5 shrink-0" style={{ color: "var(--t-faint)" }} />
-          <div className="flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-widest mb-1.5" style={{ color: "var(--t-faint)" }}>
-              Задачи к событию
-            </p>
-            <EventTaskTemplates eventId={event.event_id} />
-            <div className="mt-4">
-              <EventChecks eventId={event.event_id} />
-            </div>
-          </div>
-        </div>
 
         {/* Description */}
         <div className="flex items-start gap-3">

@@ -741,6 +741,9 @@ class EventFilterPresetModel(Base):
 # Event Task Templates
 # ============================================================================
 
+# Раздел «задачи к событию» и «проверки» удалён 21.12.2026 — им не
+# пользовались. Модели оставлены, чтобы alembic autogenerate не предложил
+# снести таблицы вместе с данными.
 class EventTaskTemplate(Base):
     """Templates for tasks that are auto-created relative to event occurrences."""
     __tablename__ = "event_task_templates"
@@ -1048,6 +1051,7 @@ class CategorySuggestLog(Base):
     )
 
 
+# Проверки событий (да/нет перед повторением) — раздел удалён 21.12.2026.
 class CheckModel(Base):
     """Проверка: да/нет-вопрос перед событием или на конкретную дату."""
     __tablename__ = "checks"

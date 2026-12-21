@@ -167,22 +167,17 @@ def _run_habit_streak_reminders():
         db.close()
 
 
-def _run_event_task_templates():
+def _run_event_autocomplete():
+    """Закрыть вчерашние вхождения событий с авто-режимом завершения."""
     from app.infrastructure.db.session import get_session_factory
-    from app.application.event_task_templates_service import (
-        dispatch_event_task_templates,
-        auto_complete_event_tasks,
-        auto_complete_occurrences,
-    )
+    from app.application.event_autocomplete import auto_complete_occurrences
 
     Session = get_session_factory()
     db = Session()
     try:
-        dispatch_event_task_templates(db)
-        auto_complete_event_tasks(db)
         auto_complete_occurrences(db)
     except Exception:
-        logger.exception("Event task templates job failed")
+        logger.exception("Event autocomplete job failed")
     finally:
         db.close()
 
@@ -315,11 +310,11 @@ def start_scheduler():
         coalesce=True,
     )
 
-    # Event task templates — daily 07:00 MSK (04:00 UTC)
+    # Автозакрытие вхождений событий — ежедневно 07:00 MSK (04:00 UTC)
     scheduler.add_job(
-        _run_event_task_templates,
+        _run_event_autocomplete,
         CronTrigger(hour=4, minute=0, timezone="UTC"),
-        id="event_task_templates",
+        id="event_autocomplete",
         replace_existing=True,
         max_instances=1,
         coalesce=True,

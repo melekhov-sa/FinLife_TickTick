@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   DndContext,
@@ -29,6 +29,8 @@ import {
   VACATION_THEME,
   entryGroupType,
   holidayTheme,
+  readKindFilter,
+  writeKindFilter,
   type DayGroup,
   type EntryGroupType,
   type HolidayInfo,
@@ -513,6 +515,25 @@ export default function PlanPage() {
   const [doneExpanded, setDoneExpanded] = useState(false);
   // По умолчанию две недели: недели мало, чтобы планировать наперёд.
   const [range, setRange] = useState(DEFAULT_RANGE);
+  // Отбор по типу записи. Держится между заходами: «показать только
+  // события» — это режим работы, а не разовый взгляд.
+  const [kinds, setKinds] = useState<EntryGroupType[]>(() => readKindFilter());
+
+  function toggleKind(kind: EntryGroupType) {
+    setKinds((prev) => {
+      const next = prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind];
+      // Снять последний тип нельзя: пустой список — это пустая страница.
+      const result = next.length > 0 ? ENTRY_GROUP_ORDER.filter((k) => next.includes(k)) : prev;
+      writeKindFilter(result);
+      return result;
+    });
+  }
+
+  const allKinds = kinds.length === ENTRY_GROUP_ORDER.length;
+  const keepKind = useCallback(
+    (entry: { kind: string }) => allKinds || kinds.includes(entryGroupType(entry.kind)),
+    [allKinds, kinds],
+  );
   const [createTaskDate, setCreateTaskDate] = useState<string | null>(null);
   const [createEventDate, setCreateEventDate] = useState<string | null>(null);
   const [showAddMenu, setShowAddMenu] = useState(false);
@@ -805,7 +826,7 @@ export default function PlanPage() {
   const calendarStartISO = toISODate(calendarGridStartDate);
   const calendarMonthKey = monthToISO(calendarMonth);
 
-  const { data: calendarData, isLoading: calendarLoading } = useQuery<PlanData>({
+  const { data: calendarRaw, isLoading: calendarLoading } = useQuery<PlanData>({
     queryKey: ["plan-calendar", calendarMonthKey, tab],
     queryFn: () =>
       api.get<PlanData>(
@@ -815,10 +836,25 @@ export default function PlanPage() {
     enabled: viewMode === "calendar",
   });
 
+  // Тот же отбор по типу, что и в списке: иначе в месяце остались бы
+  // точки записей, которые пользователь попросил не показывать.
+  const calendarData = useMemo(() => {
+    if (!calendarRaw) return undefined;
+    if (allKinds) return calendarRaw;
+    return {
+      ...calendarRaw,
+      day_groups: calendarRaw.day_groups.map((g) => ({
+        ...g,
+        entries: g.entries.filter(keepKind),
+      })),
+      done_today: calendarRaw.done_today.filter(keepKind),
+    };
+  }, [calendarRaw, allKinds, keepKind]);
+
   // Vacation spans from calendar data (used by DayListModal for any date)
   const calendarVacationSpans = useMemo(() => {
     const spans: { start: string; end: string }[] = [];
-    for (const g of (calendarData ?? data)?.day_groups ?? []) {
+    for (const g of (calendarRaw ?? data)?.day_groups ?? []) {
       for (const e of g.entries) {
         if (e.kind === "event" && (e as { category_title?: string | null }).category_title?.toLowerCase() === "отпуск") {
           const start = e.date ?? "";
@@ -828,7 +864,7 @@ export default function PlanPage() {
       }
     }
     return spans;
-  }, [calendarData, data]);
+  }, [calendarRaw, data]);
 
   // Filter wishes + hidden groups, then fill in empty days within the range
   const filteredData = useMemo(() => {
@@ -836,12 +872,12 @@ export default function PlanPage() {
 
     const populated = data.day_groups.map(g => ({
       ...g,
-      entries: g.entries.filter(e => e.kind !== "wish"),
+      entries: g.entries.filter(e => e.kind !== "wish" && keepKind(e)),
     }));
 
     // Compute vacation spans from list data so empty days get the flag too
     const listVacationSpans: { start: string; end: string }[] = [];
-    for (const g of populated) {
+    for (const g of data.day_groups) {
       for (const e of g.entries) {
         if (e.kind === "event" && (e as { category_title?: string | null }).category_title?.toLowerCase() === "отпуск") {
           const start = e.date ?? "";
@@ -894,9 +930,9 @@ export default function PlanPage() {
     return {
       ...data,
       day_groups: allDays,
-      done_today: data.done_today.filter(e => e.kind !== "wish"),
+      done_today: data.done_today.filter(e => e.kind !== "wish" && keepKind(e)),
     };
-  }, [data, tab]);
+  }, [data, tab, keepKind]);
 
   const executeInitialValues: CreateOperationInitialValues | undefined = executeEntry
     ? {
@@ -918,7 +954,9 @@ export default function PlanPage() {
         <DayListModal
           dateISO={dayModalDate}
           entries={
-            (calendarData ?? data)?.day_groups.find((g) => g.date === dayModalDate)?.entries.filter((e) => e.kind !== "wish") ?? []
+            // Окно дня тоже слушается отбора по типу: открыть день из
+            // календаря и увидеть там скрытое — значит не доверять фильтру.
+            (calendarData ?? filteredData)?.day_groups.find((g) => g.date === dayModalDate)?.entries.filter((e) => e.kind !== "wish") ?? []
           }
           holiday={getHolidayRU(dayModalDate)}
           vacation={calendarVacationSpans.some((s) => s.start <= dayModalDate && dayModalDate <= s.end)}
@@ -984,7 +1022,8 @@ export default function PlanPage() {
           <div className="flex flex-col gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-2">
             {(() => {
-              const isDefaultFilter = tab === "active" && range === DEFAULT_RANGE && viewMode === "list";
+              const isDefaultFilter =
+                tab === "active" && range === DEFAULT_RANGE && viewMode === "list" && allKinds;
               const seg = (activeVal: boolean) =>
                 clsx(
                   "px-2.5 py-1.5 rounded-md text-[13px] font-semibold transition-all",
@@ -1040,6 +1079,29 @@ export default function PlanPage() {
                         </div>
                       )}
                       <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--t-faint)" }}>Что показывать</p>
+                        <div className="flex flex-wrap gap-1">
+                          {ENTRY_GROUP_ORDER.map((gt) => {
+                            const on = kinds.includes(gt);
+                            return (
+                              <button
+                                key={gt}
+                                onClick={() => toggleKind(gt)}
+                                className={clsx(
+                                  "px-2 py-1 rounded-md text-[12px] font-semibold border transition-all",
+                                  on
+                                    ? "border-transparent text-white"
+                                    : "border-slate-200 dark:border-white/[0.08] text-slate-500 dark:text-white/45",
+                                )}
+                                style={on ? { background: ENTRY_GROUP_STRIPE[gt] } : undefined}
+                              >
+                                {ENTRY_GROUP_LABELS[gt]}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div>
                         <p className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--t-faint)" }}>Вид</p>
                         <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.07] rounded-lg p-0.5">
                           <button onClick={() => setAndPersistViewMode("list")} className={clsx(seg(viewMode === "list"), "flex-1 flex items-center justify-center gap-1")}>
@@ -1059,7 +1121,13 @@ export default function PlanPage() {
                       // умолчанию: ставили 7 при дефолте 14, и после «Сбросить»
                       // точка «фильтр изменён» горела дальше, а период молча
                       // становился неделей.
-                      onClick={() => { setTab("active"); setRange(DEFAULT_RANGE); setAndPersistViewMode("list"); }}
+                      onClick={() => {
+                        setTab("active");
+                        setRange(DEFAULT_RANGE);
+                        setAndPersistViewMode("list");
+                        setKinds([...ENTRY_GROUP_ORDER]);
+                        writeKindFilter([...ENTRY_GROUP_ORDER]);
+                      }}
                       className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors hover:bg-slate-100 dark:hover:bg-white/[0.06]"
                       style={{ color: "var(--t-muted)" }}
                       title="Сбросить фильтр"

@@ -128,6 +128,34 @@ export function entryGroupType(kind: string): EntryGroupType {
   return "ops";
 }
 
+/** Ключ, под которым «План» помнит выбранные типы записей. */
+export const KIND_FILTER_STORAGE_KEY = "plan-kind-filter";
+
+/** Читает сохранённый отбор по типу. Пустой или битый — значит все. */
+export function readKindFilter(): EntryGroupType[] {
+  if (typeof window === "undefined") return [...ENTRY_GROUP_ORDER];
+  try {
+    const raw = window.localStorage.getItem(KIND_FILTER_STORAGE_KEY);
+    if (!raw) return [...ENTRY_GROUP_ORDER];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [...ENTRY_GROUP_ORDER];
+    const kept = ENTRY_GROUP_ORDER.filter((k) => parsed.includes(k));
+    // Пустой отбор показал бы пустую страницу без всякого объяснения.
+    return kept.length > 0 ? kept : [...ENTRY_GROUP_ORDER];
+  } catch {
+    return [...ENTRY_GROUP_ORDER];
+  }
+}
+
+export function writeKindFilter(kinds: EntryGroupType[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(KIND_FILTER_STORAGE_KEY, JSON.stringify(kinds));
+  } catch {
+    /* приватный режим — переживём без запоминания */
+  }
+}
+
 /** Кольцо прогресса «сегодня»: выполнено / всего. */
 
 export const ENTRY_GROUP_STRIPE: Record<EntryGroupType, string> = {
