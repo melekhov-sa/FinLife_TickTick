@@ -3,6 +3,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { clsx } from "clsx";
 import { getHolidayRU } from "@/lib/holidays";
+import { canRescheduleEntry } from "@/components/plan/types";
 
 export interface VacationSpan { start: string; end: string; }
 
@@ -84,7 +85,7 @@ function EntryPill({
   entry: PlanEntry;
   onEntryClick: (e: PlanEntry) => void;
 }) {
-  const canDrag = (entry.kind === "task" || entry.kind === "event" || entry.kind === "planned_op") && !entry.is_done;
+  const canDrag = canRescheduleEntry(entry);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${entry.kind}-${entry.id}`,
     disabled: !canDrag,

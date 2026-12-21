@@ -31,6 +31,7 @@ import { getCategoryEmoji } from "@/lib/categoryEmoji";
 import { pluralizeYears } from "@/lib/utils";
 import {
   ENTRY_GROUP_STRIPE,
+  canRescheduleEntry,
   entryGroupType,
   type PlanEntry,
 } from "@/components/plan/types";
@@ -233,13 +234,7 @@ export function EntryRow({
   const { mutate: incrementHabit } = useIncrementHabitToday();
   const { mutate: decrementHabit } = useDecrementHabitToday();
 
-  // Переносить можно всё, у чего есть свой экземпляр: обычную задачу,
-  // вхождение повторяющейся задачи, событие и плановую операцию.
-  // Привычка — нет: у неё нет понятия «перенести на другой день».
-  const canDrag = (
-    entry.kind === "task" || entry.kind === "task_occ" ||
-    entry.kind === "event" || entry.kind === "planned_op"
-  ) && !entry.is_done;
+  const canDrag = canRescheduleEntry(entry);
   // Своё эмодзи → подбор по названию → запасное по типу. Пустым место
   // не остаётся никогда.
   const rowEmoji =

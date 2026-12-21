@@ -19,6 +19,27 @@ export interface PlanEntry {
   meta: Record<string, unknown>;
 }
 
+/**
+ * Можно ли подвинуть запись на другой день.
+ *
+ * Одно условие на оба вида страницы — список (EntryRow) и календарь
+ * (CalendarDayCell). Раньше у каждого была своя копия, и починка одной
+ * оставляла вторую как была: вхождение повторяющейся задачи тянулось
+ * мышью в списке, но не в календаре.
+ *
+ * Привычка не переносится намеренно: у её вхождения нет поля для новой
+ * даты — в конкретный день она либо отмечена, либо нет. Выполненное не
+ * переносится тоже: у проведённой операции бэкенд это и отвергнет.
+ */
+export function canRescheduleEntry(entry: { kind: string; is_done: boolean }): boolean {
+  return (
+    entry.kind === "task" ||
+    entry.kind === "task_occ" ||
+    entry.kind === "event" ||
+    entry.kind === "planned_op"
+  ) && !entry.is_done;
+}
+
 export interface HolidayInfo {
   name: string;
   icon: string;
