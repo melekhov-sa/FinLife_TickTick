@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.application.events import (
     CreateEventUseCase, validate_event_form, rebuild_event_occurrences,
+    EventValidationError,
 )
 from app.application.recurrence_rules import (
     CreateRecurrenceRuleUseCase, UpdateRecurrenceRuleUseCase,
@@ -156,18 +157,17 @@ class TestOnetimeAutoOccurrence:
         ).first()
         assert occ.source == "manual"
 
-    def test_onetime_no_occurrence_without_date(self, db_session):
+    def test_onetime_without_date_is_refused(self, db_session):
+        """Раньше такое событие создавалось без вхождения — то есть
+        призраком: в календаре его не видно, удалить нечем. Теперь отказ."""
         cat_id = _add_category(db_session)
-        event_id = CreateEventUseCase(db_session).execute(
-            account_id=ACCOUNT,
-            title="No date event",
-            category_id=cat_id,
-            actor_user_id=ACCOUNT,
-        )
-        occs = db_session.query(EventOccurrenceModel).filter(
-            EventOccurrenceModel.event_id == event_id,
-        ).all()
-        assert len(occs) == 0
+        with pytest.raises(EventValidationError, match="дату"):
+            CreateEventUseCase(db_session).execute(
+                account_id=ACCOUNT,
+                title="No date event",
+                category_id=cat_id,
+                actor_user_id=ACCOUNT,
+            )
 
     def test_onetime_with_period(self, db_session):
         cat_id = _add_category(db_session)

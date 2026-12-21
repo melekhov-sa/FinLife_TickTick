@@ -1,7 +1,7 @@
 """Tests for DueSpec and ReminderSpec domain validation"""
 import pytest
 from app.domain.task_due_spec import (
-    validate_due_spec, validate_reminders,
+    validate_due_spec, validate_reminders, default_due_to_today,
     DueSpecValidationError, ReminderSpecValidationError,
 )
 
@@ -132,3 +132,30 @@ class TestReminderSpec:
     def test_rejects_missing_offset(self):
         with pytest.raises(ReminderSpecValidationError):
             validate_reminders("DATETIME", [{}])
+
+
+class TestDefaultDueToToday:
+    """Задач без даты в приложении больше не заводят — NONE становится сегодня."""
+
+    def test_none_becomes_today(self):
+        assert default_due_to_today("NONE", None, "2026-12-20") == ("DATE", "2026-12-20")
+
+    def test_none_with_stray_date_still_becomes_today(self):
+        # NONE с датой — невалидная пара, которую validate_due_spec отвергнет.
+        # Нормализация должна её чинить, а не пропускать дальше.
+        assert default_due_to_today("NONE", "2026-03-15", "2026-12-20") == ("DATE", "2026-12-20")
+
+    def test_explicit_date_is_kept(self):
+        assert default_due_to_today("DATE", "2026-03-15", "2026-12-20") == ("DATE", "2026-03-15")
+
+    def test_datetime_keeps_its_kind_when_date_is_missing(self):
+        """Тип срока не сбрасываем: иначе время потерялось бы вместе с ним."""
+        assert default_due_to_today("DATETIME", None, "2026-12-20") == ("DATETIME", "2026-12-20")
+
+    def test_window_keeps_its_kind_when_date_is_missing(self):
+        assert default_due_to_today("WINDOW", "", "2026-12-20") == ("WINDOW", "2026-12-20")
+
+    def test_result_passes_validation(self):
+        """Нормализованная пара обязана проходить валидатор."""
+        kind, due = default_due_to_today("NONE", None, "2026-12-20")
+        validate_due_spec(kind, due, None, None, None)

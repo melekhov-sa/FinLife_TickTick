@@ -12,6 +12,7 @@ import { TimeInput } from "@/components/primitives/TimeInput";
 import { Switch } from "@/components/primitives/Switch";
 import { useToast } from "@/components/primitives/Toast";
 import { api } from "@/lib/api";
+import { todayISO } from "@/lib/utils";
 import { CreateEventRequestSchema } from "@/schemas/api.generated";
 import {
   validateWithSchema, mergeErrors, parseBackendErrors,
@@ -82,7 +83,7 @@ export function CreateEventModal({ onClose, initialDate, initialTitle }: Props) 
   // ── Core fields ──────────────────────────────────────────────
   const [title, setTitle] = useState(initialTitle ?? "");
   const [categoryId, setCategoryId] = useState<number | "">("");
-  const [startDate, setStartDate] = useState(initialDate ?? "");
+  const [startDate, setStartDate] = useState(initialDate ?? todayISO());
 
   // ── Toggles ──────────────────────────────────────────────────
   const [hasTime, setHasTime] = useState(false);

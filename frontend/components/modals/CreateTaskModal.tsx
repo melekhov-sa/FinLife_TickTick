@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { WorkCategoryItem } from "@/types/api";
 import { api } from "@/lib/api";
+import { todayISO } from "@/lib/utils";
 import { Select } from "@/components/ui/Select";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { RichNoteEditor } from "@/components/ui/RichNoteEditorLazy";
@@ -62,8 +63,9 @@ const MODES = [
   { value: "recurring", label: "Повторяется" },
 ];
 
+// «Без срока» убран намеренно: бездатная задача выпадает из «Сегодня»,
+// недели и просрочки разом, и ей нельзя поставить напоминание.
 const DUE_KINDS = [
-  { value: "NONE", label: "Без срока" },
   { value: "DATE", label: "Дата" },
   { value: "DATETIME", label: "Дата и время" },
   { value: "WINDOW", label: "Окно" },
@@ -111,12 +113,6 @@ const chipInactiveCls =
 const chipBaseCls =
   "py-2 text-[11px] md:text-xs font-medium rounded-xl border transition-colors";
 
-// ── Today's date helper ────────────────────────────────────────────────────
-
-function todayISO(): string {
-  return new Date().toISOString().split("T")[0];
-}
-
 // ── Component ──────────────────────────────────────────────────────────────
 
 export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMode }: Props) {
@@ -137,8 +133,8 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
 
   // One-time fields
-  const [dueKind, setDueKind] = useState(initialDate ? "DATE" : "NONE");
-  const [dueDate, setDueDate] = useState(initialDate ?? "");
+  const [dueKind, setDueKind] = useState("DATE");
+  const [dueDate, setDueDate] = useState(initialDate ?? todayISO());
   const [dueTime, setDueTime] = useState("");
   const [dueStartTime, setDueStartTime] = useState("");
   const [dueEndTime, setDueEndTime] = useState("");
@@ -233,12 +229,6 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
 
   function handleDueKindChange(kind: string) {
     setDueKind(kind);
-    if (kind === "NONE") {
-      setDueDate("");
-      setDueTime("");
-      setDueStartTime("");
-      setDueEndTime("");
-    }
     // OFFSET reminders only work with DATETIME/WINDOW — clear them on kind change
     if (kind !== "DATETIME" && kind !== "WINDOW") {
       setReminders([]);
@@ -339,7 +329,7 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
     if (!title.trim()) custom.title = "Введите название задачи";
 
     if (mode === "once") {
-      if (dueKind !== "NONE" && !dueDate) {
+      if (!dueDate) {
         custom.due_date = "Укажите дату";
       }
       if (dueKind === "DATETIME") {
@@ -427,7 +417,6 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
 
   // ── Derived flags ──────────────────────────────────────────────────────
 
-  const showDateFields = dueKind !== "NONE";
   const showTimeField = dueKind === "DATETIME";
   const showWindowFields = dueKind === "WINDOW";
   const showReminderSection = dueKind === "DATETIME" || dueKind === "WINDOW";
@@ -612,15 +601,13 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
               </div>
             </FormRow>
 
-            {/* Date field */}
-            {showDateFields && (
-              <FormRow label="Дата" required error={fieldErrors.due_date}>
-                <DateInput
-                  value={dueDate}
-                  onChange={(v) => { setDueDate(v); clearFieldError("due_date"); }}
-                />
-              </FormRow>
-            )}
+            {/* Date field — дата обязательна при любом типе срока */}
+            <FormRow label="Дата" required error={fieldErrors.due_date}>
+              <DateInput
+                value={dueDate}
+                onChange={(v) => { setDueDate(v); clearFieldError("due_date"); }}
+              />
+            </FormRow>
 
             {/* Single time */}
             {showTimeField && (

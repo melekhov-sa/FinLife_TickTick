@@ -159,6 +159,12 @@ class CreateEventUseCase:
         if not title:
             raise EventValidationError("Название не может быть пустым")
 
+        if not freq and not occ_start_date:
+            # Разовое событие без даты создавало призрак: запись в events
+            # есть, вхождения нет — а календарь и все списки строятся по
+            # вхождениям, так что увидеть или удалить его было нельзя.
+            raise EventValidationError("Укажите дату события")
+
         repeat_rule_id = None
         if freq:
             if not start_date:

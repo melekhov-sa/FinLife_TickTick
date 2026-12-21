@@ -18,6 +18,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { api } from "@/lib/api";
+import { todayISO } from "@/lib/utils";
 import type { CollisionDetection } from "@dnd-kit/core";
 import { KanbanTaskCard } from "./KanbanTaskCard";
 import { TaskDetailPanel } from "@/components/tasks/TaskDetailPanel";
@@ -130,7 +131,9 @@ export function KanbanBoard({ project }: Props) {
           title,
           board_status: columnKey,
           status: "ACTIVE",
-          due_date: null,
+          // Бэкенд проставляет сегодняшний день задачам без даты —
+          // показываем то же, чтобы карточка не мигала «без срока».
+          due_date: todayISO(),
           completed_at: null,
           is_overdue: false,
           tags: [],

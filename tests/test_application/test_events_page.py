@@ -79,6 +79,7 @@ class TestCreateOneTime:
             CreateEventUseCase(db_session).execute(
                 account_id=ACCOUNT, title="  ", category_id=1,
                 actor_user_id=ACCOUNT,
+                occ_start_date="2027-01-15",
             )
 
 
@@ -124,6 +125,7 @@ class TestArchiveReactivate:
         event_id = CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Спорт", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
         assert len(_active_events(db_session)) == 0
@@ -134,6 +136,7 @@ class TestArchiveReactivate:
         event_id = CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Спорт", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
         archived = _archived_events(db_session)
@@ -146,6 +149,7 @@ class TestArchiveReactivate:
         event_id = CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Музыка", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
         assert len(_active_events(db_session)) == 0
@@ -161,6 +165,7 @@ class TestArchiveReactivate:
         event_id = CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Чтение", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         with pytest.raises(EventValidationError):
             ReactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
@@ -171,6 +176,7 @@ class TestArchiveReactivate:
         event_id = CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Дом", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
         with pytest.raises(EventValidationError):
@@ -189,9 +195,11 @@ class TestFilterCategory:
 
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="ДР", category_id=1, actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Совещание", category_id=2, actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
 
         # Filter by category 1
@@ -215,6 +223,7 @@ class TestFilterType:
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Разовое", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Повторяющееся", category_id=1,
@@ -237,6 +246,7 @@ class TestFilterType:
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Разовое", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Повторяющееся", category_id=1,
@@ -265,14 +275,17 @@ class TestSearch:
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="День рождения Кати", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="Совещание", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="День рождения Пети", category_id=1,
             actor_user_id=ACCOUNT,
+            occ_start_date="2027-01-15",
         )
 
         q = "рождения"

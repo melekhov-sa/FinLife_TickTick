@@ -580,10 +580,13 @@ def update_task(task_id: int, body: UpdateTaskRequest, request: Request, db: Ses
         if body.due_date:
             task.due_date = date.fromisoformat(body.due_date)
             task.due_kind = "DATETIME" if task.due_time else "DATE"
-        else:
-            task.due_date = None
-            task.due_time = None
-            task.due_kind = "NONE"
+        elif task.due_date is not None:
+            # Дату можно поменять, но не снять: иначе запрет на создание
+            # задач без даты обходился бы в два клика — создал с датой,
+            # стёр. Задачи, заведённые до этого правила, под запрет не
+            # попадают: у них снимать уже нечего, и правка остального
+            # (название, заметка) не должна упираться в 400.
+            raise HTTPException(status_code=400, detail="У задачи должна быть дата")
     if "due_time" in fields:
         if body.due_time:
             parsed = time_type.fromisoformat(body.due_time)

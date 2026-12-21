@@ -22,6 +22,30 @@ class DueSpecValidationError(ValueError):
     pass
 
 
+def default_due_to_today(
+    due_kind: str,
+    due_date: str | None,
+    today: str,
+) -> tuple[str, str | None]:
+    """Задача без даты становится задачей на сегодня.
+
+    Бездатная задача выпадает из всего планирования разом: её нет ни в
+    «Сегодня», ни в неделе, ни в просрочке, ей нельзя поставить
+    напоминание — она просто копится в списке. Поэтому NONE на входе
+    больше не создаётся: дату подставляем сами.
+
+    Режим NONE сохранён в VALID_DUE_KINDS намеренно — задачи, заведённые
+    до этого правила, остаются как есть и должны проходить валидацию.
+    """
+    if due_kind == "NONE":
+        return "DATE", today
+    if not due_date:
+        # Тип срока дату требует, а её нет. Подставляем сегодня, а не
+        # падаем 400-й: время (DATETIME/WINDOW) при этом сохраняется.
+        return due_kind, today
+    return due_kind, due_date
+
+
 class ReminderSpecValidationError(ValueError):
     pass
 

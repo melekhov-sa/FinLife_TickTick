@@ -118,8 +118,15 @@ export function TaskDetailPanel({ task, onClose, projectTags }: Props) {
   }
 
   function saveDueDate(val: string) {
+    // Дату можно поменять, но не снять: задач без даты в приложении
+    // больше не заводят. Пустое значение (крестик внутри нативного
+    // date-инпута) откатываем к прежнему, иначе бэкенд ответит 400.
+    if (!val) {
+      setDueDate(isoToInputDate(task.due_date));
+      return;
+    }
     setDueDate(val);
-    update({ taskId: task.task_id, data: { due_date: val || null } });
+    update({ taskId: task.task_id, data: { due_date: val } });
   }
 
   function saveCategoryId(val: string) {
@@ -287,15 +294,6 @@ export function TaskDetailPanel({ task, onClose, projectTags }: Props) {
                 )} style={{ color: (!isOverdue && dueDate !== new Date().toISOString().slice(0,10)) ? "var(--t-muted)" : undefined }}>
                   {dateLabel}
                 </span>
-              )}
-              {dueDate && (
-                <button
-                  onClick={() => saveDueDate("")}
-                  className="text-[11px] hover:text-red-400 transition-colors"
-                  style={{ color: "var(--t-faint)" }}
-                >
-                  ✕
-                </button>
               )}
             </div>
           </div>

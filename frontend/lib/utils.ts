@@ -13,3 +13,16 @@ export function pluralizeYears(n: number): string {
   if (last1 >= 2 && last1 <= 4) return "года";
   return "лет";
 }
+
+/**
+ * Сегодняшняя дата в формате YYYY-MM-DD по часам устройства.
+ *
+ * Собирается из локальных полей, а не через toISOString(): тот отдаёт UTC,
+ * и после полуночи по Москве подставил бы вчерашний день.
+ */
+export function todayISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate(),
+  ).padStart(2, "0")}`;
+}

@@ -617,25 +617,25 @@ class TestEventFormValidation:
                 actor_user_id=ACCT,
             )
 
-    def test_event_without_occurrence_date_creates_no_occurrence(self, db_session: Session):
-        """If occ_start_date is missing, event exists but no occurrence created."""
-        from app.application.events import CreateEventUseCase
+    def test_event_without_occurrence_date_is_refused(self, db_session: Session):
+        """Без occ_start_date раньше оставался призрак: событие в таблице
+        есть, вхождения нет, а календарь строится по вхождениям."""
+        from app.application.events import CreateEventUseCase, EventValidationError
 
         cat = _category(db_session)
         db_session.commit()
 
-        event_id = CreateEventUseCase(db_session).execute(
-            account_id=ACCT,
+        with pytest.raises(EventValidationError, match="дату"):
+            CreateEventUseCase(db_session).execute(
+                account_id=ACCT,
+                title="Без даты occurrence",
+                category_id=cat.category_id,
+                actor_user_id=ACCT,
+            )
+
+        assert db_session.query(CalendarEventModel).filter_by(
             title="Без даты occurrence",
-            category_id=cat.category_id,
-            actor_user_id=ACCT,
-        )
-
-        ev = db_session.query(CalendarEventModel).filter_by(event_id=event_id).first()
-        assert ev is not None
-
-        occ = db_session.query(EventOccurrenceModel).filter_by(event_id=event_id).first()
-        assert occ is None, "No occurrence should be created without occ_start_date"
+        ).first() is None
 
     def test_multiple_events_get_unique_ids(self, db_session: Session):
         """Creating multiple events should generate unique IDs."""

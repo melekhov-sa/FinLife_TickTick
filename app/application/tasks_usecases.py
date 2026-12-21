@@ -1,5 +1,6 @@
 """Task use cases - one-off tasks"""
 import logging
+from datetime import date as date_type
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
@@ -7,6 +8,7 @@ from sqlalchemy import func, text
 from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import TaskModel, EventLog
 from app.domain.task import Task
+from app.domain.task_due_spec import default_due_to_today
 from app.readmodels.projectors.tasks import TasksProjector
 from app.readmodels.projectors.xp import XpProjector
 from app.readmodels.projectors.activity import ActivityProjector
@@ -45,6 +47,13 @@ class CreateTaskUseCase:
         title = title.strip()
         if not title:
             raise TaskValidationError("Название задачи не может быть пустым")
+
+        # Единственная точка создания задач в приложении — поэтому запрет на
+        # задачи без даты стоит здесь, а не в роутере: иначе его обходили бы
+        # канбан проекта, CalDAV-синхронизация с iOS и быстрое добавление.
+        due_kind, due_date = default_due_to_today(
+            due_kind, due_date, date_type.today().isoformat()
+        )
 
         task_id = self._generate_id()
         payload = Task.create(
