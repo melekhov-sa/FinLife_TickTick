@@ -98,6 +98,10 @@ class FinStateBlock(BaseModel):
     credit_total: int
     savings_total: int
     collection_total: int
+    # Оценка коллекции — именно она входит в активы (кошелёк COLLECTION
+    # держит то же число, поэтому в сумму он больше не добавляется).
+    collection_value: int = 0
+    # Сколько вложено: справочная строка карточки, в итог не входит.
     collection_cost: int
     # Активы и пассивы целиком, включая долги людям и от людей.
     # Фин. результат — их разница.

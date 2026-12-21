@@ -97,13 +97,21 @@ export function FinanceBlock({ finState, financialSummary }: Props) {
               </div>
             </div>
 
-            {/* Collection cost basis — only when the collection has items */}
-            {finState.collection_cost > 0 && (
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[12px] md:text-[13px] min-w-0 truncate" style={{ color: "var(--t-muted)" }}>Коллекция (себес.)</span>
-                <span className="text-[13px] md:text-[14px] font-semibold tabular-nums whitespace-nowrap shrink-0" style={{ color: "var(--t-secondary)" }}>
-                  {fmt(finState.collection_cost)} ₽
-                </span>
+            {/* Коллекция: в активы входит оценка, себестоимость — подписью,
+                чтобы было видно, сколько вложено и сколько это стоит. */}
+            {(finState.collection_value ?? 0) > 0 && (
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[12px] md:text-[13px] min-w-0 truncate" style={{ color: "var(--t-muted)" }}>Коллекция</span>
+                <div className="text-right shrink-0">
+                  <p className="text-[13px] md:text-[14px] font-semibold tabular-nums whitespace-nowrap leading-snug" style={{ color: "var(--t-secondary)" }}>
+                    {fmt(finState.collection_value)} ₽
+                  </p>
+                  {finState.collection_cost > 0 && finState.collection_cost !== finState.collection_value && (
+                    <p className="text-[11px] md:text-[12px] tabular-nums whitespace-nowrap leading-snug" style={{ color: "var(--t-faint)" }}>
+                      вложено {fmt(finState.collection_cost)} ₽
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </div>

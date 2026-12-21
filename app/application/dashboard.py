@@ -818,7 +818,24 @@ class DashboardService:
         savings_total    = _total("SAVINGS")
         collection_total = _total("COLLECTION")
 
-        # Collection cost basis (sum of acquisition_price from the Collection feature).
+        # Коллекция — один актив, а не два.
+        # Раньше в активы попадали обе цифры сразу: баланс кошелька
+        # COLLECTION (он равен сумме оценок) и себестоимость предметов. При
+        # заведённом кошельке коллекция считалась дважды, а в карточке была
+        # видна только одна строка — итог с ней не сходился.
+        # Теперь берём оценку предметов, а там, где оценки нет, — вложенное:
+        # коллекция без проставленной цены не должна пропадать из активов.
+        collection_value = int(
+            self.db.query(func.coalesce(func.sum(
+                func.coalesce(
+                    func.nullif(CollectionItem.current_value, 0),
+                    CollectionItem.acquisition_price,
+                )
+            ), 0))
+            .filter(CollectionItem.account_id == account_id)
+            .scalar() or 0
+        )
+        # Себестоимость — только справочная строка в карточке, в итог не входит.
         collection_cost = int(
             self.db.query(func.coalesce(func.sum(CollectionItem.acquisition_price), 0))
             .filter(CollectionItem.account_id == account_id)
@@ -832,7 +849,7 @@ class DashboardService:
         debt_lent, debt_borrowed = self._debt_totals_rub(account_id)
 
         assets_total = (
-            regular_total + savings_total + collection_total + collection_cost + debt_lent
+            regular_total + savings_total + collection_value + debt_lent
         )
         liabilities_total = abs(credit_total) + debt_borrowed
         financial_result = assets_total - liabilities_total
@@ -847,18 +864,15 @@ class DashboardService:
         regular_30    = _total_30d_ago("REGULAR")
         credit_30     = _total_30d_ago("CREDIT")
         savings_30    = _total_30d_ago("SAVINGS")
-        collection_30 = _total_30d_ago("COLLECTION")
 
-        if all(v is not None for v in [regular_30, credit_30, savings_30, collection_30]):
-            # collection_cost is historical cost (no 30d snapshot) — add to both
-            # sides so it cancels and doesn't distort the 30-day capital delta.
-            # collection_cost и долги снимков за 30 дней не имеют —
-            # прибавляем их к обеим сторонам, чтобы они сократились и не
-            # исказили дельту. Иначе итог вырос бы на чистый долг, а
-            # выглядело бы как заработок за месяц.
+        if all(v is not None for v in [regular_30, credit_30, savings_30]):
+            # У коллекции и личных долгов снимков за 30 дней нет — прибавляем
+            # их к обеим сторонам, чтобы они сократились и не исказили дельту.
+            # Иначе итог вырос бы на чистый долг, а выглядело бы как
+            # заработок за месяц.
             net_worth_30 = (
-                regular_30 + savings_30 + credit_30 + collection_30  # type: ignore[operator]
-                + collection_cost + debt_lent - debt_borrowed
+                regular_30 + savings_30 + credit_30  # type: ignore[operator]
+                + collection_value + debt_lent - debt_borrowed
             )
             capital_delta_30 = financial_result - net_worth_30
         else:
@@ -869,6 +883,7 @@ class DashboardService:
             "credit_total":     credit_total,
             "savings_total":    savings_total,
             "collection_total": collection_total,
+            "collection_value": collection_value,
             "collection_cost":  collection_cost,
             "assets_total":      assets_total,
             "liabilities_total": liabilities_total,

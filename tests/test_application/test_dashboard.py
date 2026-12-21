@@ -924,6 +924,100 @@ class TestAssetsAndLiabilities:
         assert r["assets_total"] == 0
         assert r["liabilities_total"] == 0
 
+    def test_collection_counts_once_even_with_a_wallet(self, db_session):
+        """Кошелёк «Коллекция» и предметы — это один и тот же актив.
+
+        Раньше в активы попадали обе цифры: баланс кошелька (он равен сумме
+        оценок) и себестоимость предметов. Коллекция на 30 000 прибавляла
+        к капиталу 60 000, а в карточке была видна одна строка.
+        """
+        from app.infrastructure.db.models import CollectionCategory, CollectionItem
+
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="100000")
+        _add_wallet(db_session, 2, wallet_type="COLLECTION", balance="30000")
+        db_session.add(CollectionCategory(id=1, account_id=ACCOUNT, name="Монеты"))
+        db_session.flush()
+        db_session.add(CollectionItem(
+            id=1, account_id=ACCOUNT, category_id=1,
+            acquisition_price=Decimal("25000"), current_value=Decimal("30000"),
+        ))
+        db_session.flush()
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["collection_value"] == 30000
+        assert r["assets_total"] == 100000 + 30000
+
+    def test_collection_is_valued_at_the_current_price(self, db_session):
+        from app.infrastructure.db.models import CollectionCategory, CollectionItem
+
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="0")
+        db_session.add(CollectionCategory(id=1, account_id=ACCOUNT, name="Карты"))
+        db_session.flush()
+        db_session.add(CollectionItem(
+            id=1, account_id=ACCOUNT, category_id=1,
+            acquisition_price=Decimal("1000"), current_value=Decimal("4000"),
+        ))
+        db_session.flush()
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["assets_total"] == 4000
+        # Себестоимость остаётся справочной строкой карточки.
+        assert r["collection_cost"] == 1000
+
+    def test_an_unpriced_item_falls_back_to_what_was_paid(self, db_session):
+        """Без проставленной оценки предмет не должен пропадать из активов."""
+        from app.infrastructure.db.models import CollectionCategory, CollectionItem
+
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="0")
+        db_session.add(CollectionCategory(id=1, account_id=ACCOUNT, name="Монеты"))
+        db_session.flush()
+        db_session.add(CollectionItem(
+            id=1, account_id=ACCOUNT, category_id=1,
+            acquisition_price=Decimal("30281"), current_value=Decimal("0"),
+        ))
+        db_session.flush()
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["collection_value"] == 30281
+        assert r["assets_total"] == 30281
+
+    def test_collection_does_not_distort_the_30_day_delta(self, db_session):
+        """Коллекция в дельту не попадает: снимка за 30 дней у неё нет,
+        и без сокращения она выглядела бы как заработок за месяц."""
+        from app.infrastructure.db.models import CollectionCategory, CollectionItem
+
+        _add_wallet(db_session, 1, wallet_type="REGULAR",
+                    balance="100000", balance_30d_ago="90000")
+        db_session.add(CollectionCategory(id=1, account_id=ACCOUNT, name="Монеты"))
+        db_session.flush()
+        db_session.add(CollectionItem(
+            id=1, account_id=ACCOUNT, category_id=1,
+            acquisition_price=Decimal("25000"), current_value=Decimal("30000"),
+        ))
+        db_session.flush()
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["capital_delta_30"] == 10000
+
+    def test_the_card_can_show_the_collection_value(self, db_session):
+        """Оценка должна доезжать до карточки: схема ответа отфильтровывает
+        всё, чего в ней не объявлено, и строка «Коллекция» осталась бы пустой.
+        """
+        from app.api.v2.dashboard import FinStateBlock
+        from app.infrastructure.db.models import CollectionCategory, CollectionItem
+
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="100000")
+        db_session.add(CollectionCategory(id=1, account_id=ACCOUNT, name="Монеты"))
+        db_session.flush()
+        db_session.add(CollectionItem(
+            id=1, account_id=ACCOUNT, category_id=1,
+            acquisition_price=Decimal("25000"), current_value=Decimal("30000"),
+        ))
+        db_session.flush()
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert FinStateBlock(**r).collection_value == 30000
+
     def test_debt_load_uses_both_sides(self, db_session):
         _add_wallet(db_session, 1, wallet_type="REGULAR", balance="100000")
         _add_debt(db_session, 1, "BORROWED", "50000")

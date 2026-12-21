@@ -1472,9 +1472,11 @@ def net_worth_report(
 ):
     """Динамика капитала по месяцам (RUB-кошельки).
 
-    money   — все не-CREDIT кошельки (REGULAR + SAVINGS + COLLECTION),
+    money   — ликвидные кошельки (REGULAR + SAVINGS); кошелёк COLLECTION
+              сюда не входит: коллекция учитывается отдельной оценкой,
+              иначе попадала бы в капитал дважды,
     debt    — |CREDIT| (кредитные балансы хранятся отрицательными),
-    capital — money − debt + себестоимость коллекции.
+    capital — money − debt + оценка коллекции.
     Считается 1-в-1 как «Фин. результат» на дашборде. Личные долги
     (мне должны / я должен) в капитал НЕ входят — показываются отдельно.
     Балансы на конец месяца восстанавливаются обратным проходом по ленте
@@ -1607,11 +1609,17 @@ def net_worth_report(
                 borrowed += remaining
         return lent, borrowed
 
-    # Себестоимость коллекции — как на дашборде (financial_result её включает).
-    # Снимков по месяцам нет → добавляем константой во все точки (история приблизит).
+    # Оценка коллекции — ровно как на дашборде: текущая цена предмета, а
+    # где её не ставили — вложенное. Снимков по месяцам нет → добавляем
+    # константой во все точки (история приблизит).
     from app.infrastructure.db.models import CollectionItem
-    collection_cost = Decimal(str(
-        db.query(func.coalesce(func.sum(CollectionItem.acquisition_price), 0))
+    collection_value = Decimal(str(
+        db.query(func.coalesce(func.sum(
+            func.coalesce(
+                func.nullif(CollectionItem.current_value, 0),
+                CollectionItem.acquisition_price,
+            )
+        ), 0))
         .filter(CollectionItem.account_id == user_id)
         .scalar() or 0
     ))
@@ -1623,7 +1631,7 @@ def net_worth_report(
         for wid, series in per_wallet_series.items():
             if wtype[wid] == "CREDIT":
                 credit += series[i]
-            else:
+            elif wtype[wid] != "COLLECTION":
                 money += series[i]
         lent_i, borrowed_i = _debt_totals_at(boundaries[i])
         out_months.append({
@@ -1633,11 +1641,12 @@ def net_worth_report(
             "lent": float(lent_i),
             "borrowed": float(borrowed_i),
             # капитал = как «Фин. результат» на дашборде (без личных долгов, с коллекцией)
-            "capital": float(money + credit + collection_cost),
+            "capital": float(money + credit + collection_value),
         })
 
     money_now = sum(
-        (Decimal(str(w.balance)) for w in wallets if w.wallet_type != "CREDIT"),
+        (Decimal(str(w.balance)) for w in wallets
+         if w.wallet_type not in ("CREDIT", "COLLECTION")),
         Decimal("0"),
     )
     credit_now = sum(
@@ -1668,6 +1677,6 @@ def net_worth_report(
             "debt": float(-credit_now),
             "lent": float(lent_now),
             "borrowed": float(borrowed_now),
-            "capital": float(money_now + credit_now + collection_cost),
+            "capital": float(money_now + credit_now + collection_value),
         },
     }

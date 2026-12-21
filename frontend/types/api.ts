@@ -88,6 +88,9 @@ export interface FinStateBlock {
   credit_total: number;
   savings_total: number;
   collection_total: number;
+  /** Оценка коллекции — именно она входит в активы. */
+  collection_value: number;
+  /** Сколько в коллекцию вложено. Справочно, в итог не входит. */
   collection_cost: number;
   /** Активы и пассивы целиком, включая долги. Разница — фин. результат. */
   assets_total?: number;
