@@ -34,17 +34,22 @@ export async function proxy(request: NextRequest) {
     }
   );
 
+  // getClaims, а не getUser: getUser — сетевой запрос в Supabase на каждый
+  // переход между страницами (каждый RSC-запрос проходит через middleware).
+  // getClaims проверяет подпись JWT локально по закэшированным ключам
+  // (JWKS), при старом симметричном ключе сам откатывается на getUser.
+  // Защищает данные всё равно бэкенд — он проверяет токен на каждом запросе
+  // к API; здесь только решаем, пускать ли на страницу или вести на /login.
   let user: { id: string } | null = null;
   try {
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
+    const { data } = await supabase.auth.getClaims();
+    const sub = data?.claims?.sub;
+    user = sub ? { id: sub } : null;
   } catch (err) {
-    console.error("[proxy] getUser failed:", err);
+    console.error("[proxy] getClaims failed:", err);
     // Fail-safe: treat as unauthenticated
     user = null;
   }
-
-  console.log(`[proxy] ${pathname} user=${user?.id ?? "null"} public=${isPublic}`);
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
@@ -74,13 +79,15 @@ export async function proxy(request: NextRequest) {
 // Кроме _next/* и картинок исключаем: шрифты (public/fonts), манифест PWA и
 // service worker — всё это лежит в public и обязано отдаваться без сессии.
 //
-// Отдельно исключён `api/v2/widget/` — данные для виджетов на домашнем экране.
-// Они приходят из Scriptable без куки и авторизуются собственным токеном в
-// адресе; без этого исключения запрос улетал бы на /login и до бэкенда не
-// доходил. Обрати внимание на слэш: `api/v2/widget-token` под исключение НЕ
-// попадает и остаётся под обычной Supabase-авторизацией.
+// Запросы к API (`api/`) тоже исключены целиком. Бэкенд сам проверяет
+// Bearer-токен на каждом запросе, а проход через middleware стоил лишнего
+// похода в Supabase на каждый вызов API — по несколько на каждый экран.
+// Эндпоинты без собственной авторизации — только намеренно публичные:
+// виджеты (свой токен в адресе), публичные списки /share, вебхук Telegram
+// (секрет в адресе), публичный VAPID-ключ, logout. Заодно до бэкенда
+// доходят картинки публичных списков для гостей без входа.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|fonts/|manifest.json|service-worker.js|api/v2/widget/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2|woff|ttf|otf)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|fonts/|manifest.json|service-worker.js|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2|woff|ttf|otf)$).*)",
   ],
 };

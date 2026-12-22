@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { api } from "@/lib/api";
 import { clsx } from "clsx";
 import { CalendarClock, LayoutList, Play, Pencil, Archive, RotateCcw } from "lucide-react";
-import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/CreateOperationModal";
+import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/lazy";
 import { PlannedOpEditModal } from "@/components/modals/PlannedOpEditModal";
 import { Button } from "@/components/primitives/Button";
 import { Badge } from "@/components/primitives/Badge";

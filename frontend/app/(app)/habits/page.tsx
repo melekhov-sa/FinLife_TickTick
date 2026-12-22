@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Plus, Settings2, AlertCircle, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { HabitDetailPanel } from "@/components/habits/HabitDetailPanel";
-import { CreateHabitModal } from "@/components/modals/CreateHabitModal";
+import { CreateHabitModal } from "@/components/modals/lazy";
 import { HabitRow } from "@/components/habits/HabitRow";
 import { DoneSection } from "@/components/habits/DoneSection";
 import { MilestoneOverlay, MILESTONE_STREAKS } from "@/components/habits/MilestoneOverlay";

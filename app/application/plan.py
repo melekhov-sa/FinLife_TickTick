@@ -22,6 +22,7 @@ from app.infrastructure.db.models import (
     TaskReminderModel,
 )
 from app.application.occurrence_dates import OP_OCC_DATE, TASK_OCC_DATE
+from app.application.prefetch import prefetch_into as _prefetch_into
 
 
 # ---------------------------------------------------------------------------
@@ -271,6 +272,22 @@ def _query_task_occurrences(
             anchor_cache[tmpl.rule_id] = row.anchor if row else "SCHEDULE"
         return anchor_cache[tmpl.rule_id]
 
+    def _prefetch(occs: list) -> None:
+        """Шаблоны и якоря правил для всей пачки — запрос на тип, а не на дело."""
+        _prefetch_into(db, tmpl_cache, TaskTemplateModel, TaskTemplateModel.template_id,
+                       (o.template_id for o in occs))
+        rule_ids = {
+            t.rule_id for t in (tmpl_cache.get(o.template_id) for o in occs)
+            if t is not None and t.rule_id not in anchor_cache
+        }
+        if rule_ids:
+            for rid, anchor in db.query(RecurrenceRuleModel.rule_id, RecurrenceRuleModel.anchor).filter(
+                RecurrenceRuleModel.rule_id.in_(rule_ids)
+            ).all():
+                anchor_cache[rid] = anchor
+            for rid in rule_ids:
+                anchor_cache.setdefault(rid, "SCHEDULE")
+
     _task_eff = TASK_OCC_DATE
 
     if tab == "active":
@@ -281,6 +298,7 @@ def _query_task_occurrences(
             _task_eff >= date_from,
             _task_eff <= date_to,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -292,6 +310,7 @@ def _query_task_occurrences(
             TaskOccurrence.status == "ACTIVE",
             _task_eff < today,
         ).all()
+        _prefetch(overdue)
         for occ in overdue:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -304,6 +323,7 @@ def _query_task_occurrences(
             _task_eff >= date_from,
             _task_eff <= date_to,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl:
@@ -314,6 +334,7 @@ def _query_task_occurrences(
         rows = db.query(TaskOccurrence).filter(
             TaskOccurrence.account_id == account_id,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and tmpl.is_archived:
@@ -366,6 +387,10 @@ def _query_event_occurrences(
             ).first()
         return ev_cache[event_id]
 
+    def _prefetch(occs: list) -> None:
+        _prefetch_into(db, ev_cache, CalendarEventModel, CalendarEventModel.event_id,
+                       (o.event_id for o in occs))
+
     if tab == "active":
         rows = db.query(EventOccurrenceModel).filter(
             EventOccurrenceModel.account_id == account_id,
@@ -382,6 +407,7 @@ def _query_event_occurrences(
                 ),
             ),
         ).all()
+        _prefetch(rows)
         for occ in rows:
             ev = _get_ev(occ.event_id)
             if ev and ev.is_active:
@@ -397,6 +423,7 @@ def _query_event_occurrences(
             EventOccurrenceModel.is_completed == False,  # noqa: E712
             EventOccurrenceModel.start_date < date_from,
         ).all()
+        _prefetch(stale)
         for occ in stale:
             ev = _get_ev(occ.event_id)
             if ev and ev.is_active and _event_is_overdue(occ, ev, today):
@@ -413,6 +440,7 @@ def _query_event_occurrences(
                 EventOccurrenceModel.end_date < today,
             ),
         ).all()
+        _prefetch(rows)
         for occ in rows:
             ev = _get_ev(occ.event_id)
             if not ev or not ev.is_active:
@@ -427,6 +455,7 @@ def _query_event_occurrences(
         rows = db.query(EventOccurrenceModel).filter(
             EventOccurrenceModel.account_id == account_id,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             ev = _get_ev(occ.event_id)
             if ev and not ev.is_active:
@@ -499,6 +528,10 @@ def _query_operation_occurrences(
             ).first()
         return tmpl_cache[template_id]
 
+    def _prefetch(occs: list) -> None:
+        _prefetch_into(db, tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
+                       (o.template_id for o in occs))
+
     _op_eff = OP_OCC_DATE
 
     if tab == "active":
@@ -509,6 +542,7 @@ def _query_operation_occurrences(
             _op_eff >= date_from,
             _op_eff <= date_to,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -520,6 +554,7 @@ def _query_operation_occurrences(
             OperationOccurrence.status == "ACTIVE",
             _op_eff < today,
         ).all()
+        _prefetch(overdue)
         for occ in overdue:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -532,6 +567,7 @@ def _query_operation_occurrences(
             _op_eff >= date_from,
             _op_eff <= date_to,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl:
@@ -541,6 +577,7 @@ def _query_operation_occurrences(
         rows = db.query(OperationOccurrence).filter(
             OperationOccurrence.account_id == account_id,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and tmpl.is_archived:
@@ -595,12 +632,17 @@ def _query_habit_occurrences(
             ).first()
         return habit_cache[habit_id]
 
+    def _prefetch(occs: list) -> None:
+        _prefetch_into(db, habit_cache, HabitModel, HabitModel.habit_id,
+                       (o.habit_id for o in occs))
+
     if tab == "active":
         rows = db.query(HabitOccurrence).filter(
             HabitOccurrence.account_id == account_id,
             HabitOccurrence.scheduled_date == today,
             HabitOccurrence.status == "ACTIVE",
         ).all()
+        _prefetch(rows)
         for occ in rows:
             habit = _get_habit(occ.habit_id)
             if habit and not habit.is_archived:
@@ -612,6 +654,7 @@ def _query_habit_occurrences(
             HabitOccurrence.scheduled_date == today,
             HabitOccurrence.status == "DONE",
         ).all()
+        _prefetch(rows)
         for occ in rows:
             habit = _get_habit(occ.habit_id)
             if habit and not habit.is_archived:
@@ -622,6 +665,7 @@ def _query_habit_occurrences(
             HabitOccurrence.account_id == account_id,
             HabitOccurrence.scheduled_date == today,
         ).all()
+        _prefetch(rows)
         for occ in rows:
             habit = _get_habit(occ.habit_id)
             if habit and habit.is_archived:
@@ -677,11 +721,14 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
 
     # Recurring task occurrences completed today
     tmpl_cache: dict[int, TaskTemplateModel] = {}
-    for occ in db.query(TaskOccurrence).filter(
+    task_occs = db.query(TaskOccurrence).filter(
         TaskOccurrence.account_id == account_id,
         TaskOccurrence.status == "DONE",
         func.date(TaskOccurrence.completed_at) == today,
-    ).all():
+    ).all()
+    _prefetch_into(db, tmpl_cache, TaskTemplateModel, TaskTemplateModel.template_id,
+                   (o.template_id for o in task_occs))
+    for occ in task_occs:
         if occ.template_id not in tmpl_cache:
             tmpl_cache[occ.template_id] = db.query(TaskTemplateModel).filter(
                 TaskTemplateModel.template_id == occ.template_id
@@ -696,11 +743,14 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
 
     # Habit occurrences completed today
     habit_cache: dict[int, HabitModel] = {}
-    for occ in db.query(HabitOccurrence).filter(
+    habit_occs = db.query(HabitOccurrence).filter(
         HabitOccurrence.account_id == account_id,
         HabitOccurrence.scheduled_date == today,
         HabitOccurrence.status == "DONE",
-    ).all():
+    ).all()
+    _prefetch_into(db, habit_cache, HabitModel, HabitModel.habit_id,
+                   (o.habit_id for o in habit_occs))
+    for occ in habit_occs:
         if occ.habit_id not in habit_cache:
             habit_cache[occ.habit_id] = db.query(HabitModel).filter(
                 HabitModel.habit_id == occ.habit_id
@@ -713,11 +763,14 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
 
     # Planned operations completed today
     op_tmpl_cache: dict[int, OperationTemplateModel] = {}
-    for occ in db.query(OperationOccurrence).filter(
+    op_occs = db.query(OperationOccurrence).filter(
         OperationOccurrence.account_id == account_id,
         OperationOccurrence.status == "DONE",
         func.date(OperationOccurrence.completed_at) == today,
-    ).all():
+    ).all()
+    _prefetch_into(db, op_tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
+                   (o.template_id for o in op_occs))
+    for occ in op_occs:
         if occ.template_id not in op_tmpl_cache:
             op_tmpl_cache[occ.template_id] = db.query(OperationTemplateModel).filter(
                 OperationTemplateModel.template_id == occ.template_id
@@ -736,6 +789,20 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
 # ---------------------------------------------------------------------------
 # Summary (KPI cards) — always from "active" perspective
 # ---------------------------------------------------------------------------
+
+def _not_archived(db: Session, id_col, archived_col, ids) -> set:
+    """Какие из ids (шаблонов или привычек) не в архиве — одним запросом.
+
+    Раньше счётчики Плана спрашивали базу про каждое дело отдельно, и
+    стоимость открытия Плана росла с числом дел. Проверка та же, что была
+    («есть и не в архиве»), только пачкой.
+    """
+    ids = {i for i in ids if i is not None}
+    if not ids:
+        return set()
+    rows = db.query(id_col, archived_col).filter(id_col.in_(ids)).all()
+    return {rid for rid, archived in rows if not archived}
+
 
 def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) -> dict:
     week_end = today + timedelta(days=6)
@@ -758,10 +825,8 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
         TaskOccurrence.status == "ACTIVE",
         _occ_eff == today,
     ).all()
-    for occ in task_occ_today:
-        tmpl = db.query(TaskTemplateModel).filter(TaskTemplateModel.template_id == occ.template_id).first()
-        if tmpl and not tmpl.is_archived:
-            tc += 1
+    live = _not_archived(db, TaskTemplateModel.template_id, TaskTemplateModel.is_archived, (o.template_id for o in task_occ_today))
+    tc += sum(1 for o in task_occ_today if o.template_id in live)
     # events for today
     tc += db.query(func.count(EventOccurrenceModel.id)).filter(
         EventOccurrenceModel.account_id == account_id,
@@ -781,20 +846,17 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
         OperationOccurrence.status == "ACTIVE",
         OP_OCC_DATE == today,
     ).all()
-    for occ in op_occ_today:
-        tmpl = db.query(OperationTemplateModel).filter(OperationTemplateModel.template_id == occ.template_id).first()
-        if tmpl and not tmpl.is_archived:
-            tc += 1
+    live = _not_archived(db, OperationTemplateModel.template_id, OperationTemplateModel.is_archived, (o.template_id for o in op_occ_today))
+    tc += sum(1 for o in op_occ_today if o.template_id in live)
     # habits for today
     habit_occ_today = db.query(HabitOccurrence).filter(
         HabitOccurrence.account_id == account_id,
         HabitOccurrence.scheduled_date == today,
         HabitOccurrence.status == "ACTIVE",
     ).all()
-    for occ in habit_occ_today:
-        habit = db.query(HabitModel).filter(HabitModel.habit_id == occ.habit_id).first()
-        if habit and not habit.is_archived:
-            tc += 1
+    live_habits = _not_archived(db, HabitModel.habit_id, HabitModel.is_archived, (o.habit_id for o in habit_occ_today))
+    habits_today_live = sum(1 for o in habit_occ_today if o.habit_id in live_habits)
+    tc += habits_today_live
 
     # --- week_count: active items in 7-day window ---
     wc = 0
@@ -810,10 +872,8 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
         _occ_eff >= today,
         _occ_eff <= week_end,
     ).all()
-    for occ in task_occ_week:
-        tmpl = db.query(TaskTemplateModel).filter(TaskTemplateModel.template_id == occ.template_id).first()
-        if tmpl and not tmpl.is_archived:
-            wc += 1
+    live = _not_archived(db, TaskTemplateModel.template_id, TaskTemplateModel.is_archived, (o.template_id for o in task_occ_week))
+    wc += sum(1 for o in task_occ_week if o.template_id in live)
     wc += db.query(func.count(EventOccurrenceModel.id)).filter(
         EventOccurrenceModel.account_id == account_id,
         EventOccurrenceModel.is_cancelled == False,  # noqa: E712
@@ -832,15 +892,10 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
         OP_OCC_DATE >= today,
         OP_OCC_DATE <= week_end,
     ).all()
-    for occ in op_occ_week:
-        tmpl = db.query(OperationTemplateModel).filter(OperationTemplateModel.template_id == occ.template_id).first()
-        if tmpl and not tmpl.is_archived:
-            wc += 1
+    live = _not_archived(db, OperationTemplateModel.template_id, OperationTemplateModel.is_archived, (o.template_id for o in op_occ_week))
+    wc += sum(1 for o in op_occ_week if o.template_id in live)
     # Habits for today are part of week count
-    for occ in habit_occ_today:
-        habit = db.query(HabitModel).filter(HabitModel.habit_id == occ.habit_id).first()
-        if habit and not habit.is_archived:
-            wc += 1
+    wc += habits_today_live
 
     # --- overdue_count: tasks + planned_ops + ручные события ---
     oc = 0
@@ -855,19 +910,15 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
         TaskOccurrence.status == "ACTIVE",
         _occ_eff < today,
     ).all()
-    for occ in overdue_task_occs:
-        tmpl = db.query(TaskTemplateModel).filter(TaskTemplateModel.template_id == occ.template_id).first()
-        if tmpl and not tmpl.is_archived:
-            oc += 1
+    live = _not_archived(db, TaskTemplateModel.template_id, TaskTemplateModel.is_archived, (o.template_id for o in overdue_task_occs))
+    oc += sum(1 for o in overdue_task_occs if o.template_id in live)
     overdue_op_occs = db.query(OperationOccurrence).filter(
         OperationOccurrence.account_id == account_id,
         OperationOccurrence.status == "ACTIVE",
         OP_OCC_DATE < today,
     ).all()
-    for occ in overdue_op_occs:
-        tmpl = db.query(OperationTemplateModel).filter(OperationTemplateModel.template_id == occ.template_id).first()
-        if tmpl and not tmpl.is_archived:
-            oc += 1
+    live = _not_archived(db, OperationTemplateModel.template_id, OperationTemplateModel.is_archived, (o.template_id for o in overdue_op_occs))
+    oc += sum(1 for o in overdue_op_occs if o.template_id in live)
     # События с ручным закрытием теперь тоже висят в просрочке, пока их не
     # отметят, — значит и считать их надо, иначе счётчик разойдётся со списком.
     stale_events = db.query(EventOccurrenceModel).filter(
@@ -876,10 +927,15 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
         EventOccurrenceModel.is_completed == False,  # noqa: E712
         EventOccurrenceModel.start_date < today,
     ).all()
+    stale_ev_ids = {o.event_id for o in stale_events}
+    stale_ev_map = {
+        e.event_id: e
+        for e in db.query(CalendarEventModel).filter(
+            CalendarEventModel.event_id.in_(stale_ev_ids)
+        ).all()
+    } if stale_ev_ids else {}
     for occ in stale_events:
-        ev = db.query(CalendarEventModel).filter(
-            CalendarEventModel.event_id == occ.event_id
-        ).first()
+        ev = stale_ev_map.get(occ.event_id)
         if ev and ev.is_active and _event_is_overdue(occ, ev, today):
             oc += 1
 

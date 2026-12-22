@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { Tabs } from "@/components/primitives/Tabs";
-import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/CreateOperationModal";
+import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/lazy";
 import { ActionSheet } from "@/components/primitives/ActionSheet";
 import { hapticTick } from "@/lib/native";
 import { Select } from "@/components/ui/Select";

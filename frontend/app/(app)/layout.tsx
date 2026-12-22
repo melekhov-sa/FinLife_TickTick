@@ -7,10 +7,8 @@ import { DaypartGlow } from "@/components/layout/DaypartGlow";
 import { AppTopbar } from "@/components/layout/AppTopbar";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { AuthGuard } from "@/components/layout/AuthGuard";
-import { OnboardingModal } from "@/components/layout/OnboardingModal";
-import { CreateTaskModal } from "@/components/modals/CreateTaskModal";
-import { CreateOperationModal } from "@/components/modals/CreateOperationModal";
-import { LevelUpOverlay } from "@/components/LevelUpOverlay";
+import dynamic from "next/dynamic";
+import { CreateTaskModal, CreateOperationModal, preloadCreateModals } from "@/components/modals/lazy";
 import { useLevelUpWatcher } from "@/hooks/useLevelUpWatcher";
 import { CompletionFeedbackLayer } from "@/components/feedback/CompletionFeedbackLayer";
 import { PageTitleProvider } from "@/contexts/PageTitle";
@@ -26,6 +24,17 @@ import {
 } from "@/lib/native";
 import { useRouter } from "next/navigation";
 import type { DashboardItem } from "@/types/api";
+
+// Онбординг показывается один раз в жизни, оверлей уровня — изредка:
+// незачем грузить их код при каждом старте.
+const OnboardingModal = dynamic(
+  () => import("@/components/layout/OnboardingModal").then((m) => m.OnboardingModal),
+  { ssr: false },
+);
+const LevelUpOverlay = dynamic(
+  () => import("@/components/LevelUpOverlay").then((m) => m.LevelUpOverlay),
+  { ssr: false },
+);
 
 function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
@@ -214,6 +223,22 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const onlineStatus = useOnlineStatus();
 
   useViewportHeight();
+
+  // Модалки создания вынесены в отдельные чанки (components/modals/lazy).
+  // Подгружаем их в простое после старта, чтобы первое нажатие «+» не
+  // ждало сеть, а стартовый бандл остался лёгким.
+  useEffect(() => {
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(preloadCreateModals, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(preloadCreateModals, 1500);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
     <AuthGuard>

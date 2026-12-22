@@ -5,7 +5,7 @@ import { Plus, Star, Pencil, Trash2, Film, Tv, CalendarPlus, RefreshCw } from "l
 import { clsx } from "clsx";
 import { useMedia, useUpdateMedia, useDeleteMedia, useKpRefresh, type MediaEntry } from "@/hooks/useMedia";
 import { MediaModal } from "@/components/modals/MediaModal";
-import { CreateEventModal } from "@/components/modals/CreateEventModal";
+import { CreateEventModal } from "@/components/modals/lazy";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { Button } from "@/components/primitives/Button";
 import { Skeleton } from "@/components/primitives/Skeleton";

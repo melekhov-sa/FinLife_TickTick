@@ -10,7 +10,7 @@ import { Button } from "@/components/primitives/Button";
 import { Badge } from "@/components/primitives/Badge";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
-import { CreateEventModal } from "@/components/modals/CreateEventModal";
+import { CreateEventModal } from "@/components/modals/lazy";
 import { EventTemplatePanel } from "@/components/events/EventTemplatePanel";
 import type { CompletionMode } from "@/types/api";
 

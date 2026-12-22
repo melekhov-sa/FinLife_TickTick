@@ -3,8 +3,13 @@ Occurrence Generator - lazily generates occurrences for habits, task templates, 
 
 Called when loading pages. Uses recurrence engine to compute dates,
 then inserts missing occurrences into the DB (idempotent - checks before insert).
+
+Генератор зовётся на каждой загрузке дашборда, поэтому правила и уже
+существующие даты грузятся пачкой на весь тип (один IN-запрос), а не
+по запросу на каждый шаблон: число запросов не растёт с числом дел.
 """
 import logging
+from collections import defaultdict
 from datetime import date, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -34,20 +39,62 @@ class OccurrenceGenerator:
     def __init__(self, db: Session):
         self.db = db
 
+    # ── Пакетные выборки ──────────────────────────────────────────────────────
+
+    def _rules_by_id(self, rule_ids) -> dict[int, RecurrenceRuleModel]:
+        """Правила повторения для всех id одним запросом."""
+        ids = {rid for rid in rule_ids if rid is not None}
+        if not ids:
+            return {}
+        rows = self.db.query(RecurrenceRuleModel).filter(
+            RecurrenceRuleModel.rule_id.in_(ids)
+        ).all()
+        return {r.rule_id: r for r in rows}
+
+    def _existing_dates(self, owner_col, date_col, owner_ids, start: date, end: date,
+                        *extra_filters) -> dict[int, set[date]]:
+        """{owner_id: {даты}} уже созданных вхождений в окне — одним запросом.
+
+        Окно берётся общее для типа. Даты конкретного шаблона лежат внутри
+        него (у шаблона окно только уже: active_from/active_until), так что
+        проверка «дата уже есть» даёт тот же ответ, что и поштучный запрос.
+        """
+        out: dict[int, set[date]] = defaultdict(set)
+        if not owner_ids:
+            return out
+        rows = self.db.query(owner_col, date_col).filter(
+            *extra_filters,
+            owner_col.in_(owner_ids),
+            date_col >= start,
+            date_col <= end,
+        ).all()
+        for owner_id, d in rows:
+            out[owner_id].add(d)
+        return out
+
+    # ── Генерация по типам ────────────────────────────────────────────────────
+
     def generate_habit_occurrences(self, account_id: int) -> int:
         """Generate missing habit occurrences. Returns count of new rows."""
         habits = self.db.query(HabitModel).filter(
             HabitModel.account_id == account_id,
             HabitModel.is_archived == False,
         ).all()
+        if not habits:
+            return 0
 
         window_start, window_end = _get_window()
         count = 0
 
+        rules = self._rules_by_id(h.rule_id for h in habits)
+        existing = self._existing_dates(
+            HabitOccurrence.habit_id, HabitOccurrence.scheduled_date,
+            [h.habit_id for h in habits], window_start, window_end,
+            HabitOccurrence.account_id == account_id,
+        )
+
         for habit in habits:
-            rule = self.db.query(RecurrenceRuleModel).filter(
-                RecurrenceRuleModel.rule_id == habit.rule_id
-            ).first()
+            rule = rules.get(habit.rule_id)
             if not rule:
                 continue
 
@@ -64,16 +111,7 @@ class OccurrenceGenerator:
             except ValueError:
                 continue
 
-            # Get existing dates for this habit in one query
-            existing_dates = {
-                row.scheduled_date for row in
-                self.db.query(HabitOccurrence.scheduled_date).filter(
-                    HabitOccurrence.account_id == account_id,
-                    HabitOccurrence.habit_id == habit.habit_id,
-                    HabitOccurrence.scheduled_date >= ws,
-                    HabitOccurrence.scheduled_date <= we,
-                ).all()
-            }
+            existing_dates = existing.get(habit.habit_id, set())
 
             for d in dates:
                 if d in existing_dates:
@@ -102,14 +140,21 @@ class OccurrenceGenerator:
             TaskTemplateModel.account_id == account_id,
             TaskTemplateModel.is_archived == False,
         ).all()
+        if not templates:
+            return 0
 
         window_start, window_end = _get_window()
         count = 0
 
+        rules = self._rules_by_id(t.rule_id for t in templates)
+        existing = self._existing_dates(
+            TaskOccurrence.template_id, TaskOccurrence.scheduled_date,
+            [t.template_id for t in templates], window_start, window_end,
+            TaskOccurrence.account_id == account_id,
+        )
+
         for tmpl in templates:
-            rule = self.db.query(RecurrenceRuleModel).filter(
-                RecurrenceRuleModel.rule_id == tmpl.rule_id
-            ).first()
+            rule = rules.get(tmpl.rule_id)
             if not rule:
                 continue
             # Цепочечные повторения вперёд не генерируются: следующее вхождение
@@ -130,15 +175,7 @@ class OccurrenceGenerator:
             except ValueError:
                 continue
 
-            existing_dates = {
-                row.scheduled_date for row in
-                self.db.query(TaskOccurrence.scheduled_date).filter(
-                    TaskOccurrence.account_id == account_id,
-                    TaskOccurrence.template_id == tmpl.template_id,
-                    TaskOccurrence.scheduled_date >= ws,
-                    TaskOccurrence.scheduled_date <= we,
-                ).all()
-            }
+            existing_dates = existing.get(tmpl.template_id, set())
 
             for d in dates:
                 if d in existing_dates:
@@ -172,16 +209,28 @@ class OccurrenceGenerator:
             OperationTemplateModel.account_id == account_id,
             OperationTemplateModel.is_archived == False,
         ).all()
+        if not templates:
+            return 0
 
         window_start, window_end = _get_window()
         if until is not None and until > window_end:
             window_end = until
         count = 0
 
+        rules = self._rules_by_id(t.rule_id for t in templates)
+        # Намеренно по scheduled_date, а не по перенесённой дате:
+        # это ключ «вхождение на такую-то дату правила уже есть».
+        # Загляни генератор в display_date — и перенос операции из
+        # марта в апрель заставил бы его создать новое мартовское
+        # вхождение, то есть дубль вместо переноса.
+        existing = self._existing_dates(
+            OperationOccurrence.template_id, OperationOccurrence.scheduled_date,
+            [t.template_id for t in templates], window_start, window_end,
+            OperationOccurrence.account_id == account_id,
+        )
+
         for tmpl in templates:
-            rule = self.db.query(RecurrenceRuleModel).filter(
-                RecurrenceRuleModel.rule_id == tmpl.rule_id
-            ).first()
+            rule = rules.get(tmpl.rule_id)
             if not rule:
                 continue
 
@@ -198,20 +247,7 @@ class OccurrenceGenerator:
             except ValueError:
                 continue
 
-            # Намеренно по scheduled_date, а не по перенесённой дате:
-            # это ключ «вхождение на такую-то дату правила уже есть».
-            # Загляни генератор в display_date — и перенос операции из
-            # марта в апрель заставил бы его создать новое мартовское
-            # вхождение, то есть дубль вместо переноса.
-            existing_dates = {
-                row.scheduled_date for row in
-                self.db.query(OperationOccurrence.scheduled_date).filter(
-                    OperationOccurrence.account_id == account_id,
-                    OperationOccurrence.template_id == tmpl.template_id,
-                    OperationOccurrence.scheduled_date >= ws,
-                    OperationOccurrence.scheduled_date <= we,
-                ).all()
-            }
+            existing_dates = existing.get(tmpl.template_id, set())
 
             for d in dates:
                 if d in existing_dates:
@@ -241,16 +277,33 @@ class OccurrenceGenerator:
             CalendarEventModel.is_active == True,
             CalendarEventModel.repeat_rule_id != None,
         ).all()
+        if not events:
+            return 0
 
         today = date.today()
         window_start = today
         window_end = today + timedelta(days=90)
         count = 0
 
+        event_ids = [ev.event_id for ev in events]
+        rules = self._rules_by_id(ev.repeat_rule_id for ev in events)
+        # Existing dates with source='rule'
+        existing = self._existing_dates(
+            EventOccurrenceModel.event_id, EventOccurrenceModel.start_date,
+            event_ids, window_start, window_end,
+            EventOccurrenceModel.account_id == account_id,
+            EventOccurrenceModel.source == "rule",
+        )
+        # Default reminders for all events at once
+        default_reminders_by_event: dict[int, list[EventDefaultReminderModel]] = defaultdict(list)
+        for dr in self.db.query(EventDefaultReminderModel).filter(
+            EventDefaultReminderModel.event_id.in_(event_ids),
+            EventDefaultReminderModel.is_enabled == True,
+        ).all():
+            default_reminders_by_event[dr.event_id].append(dr)
+
         for ev in events:
-            rule = self.db.query(RecurrenceRuleModel).filter(
-                RecurrenceRuleModel.rule_id == ev.repeat_rule_id
-            ).first()
+            rule = rules.get(ev.repeat_rule_id)
             if not rule:
                 continue
 
@@ -261,23 +314,8 @@ class OccurrenceGenerator:
                 logger.warning("Skipping event %s: invalid recurrence rule: %s", ev.event_id, e)
                 continue
 
-            # Get existing dates for this event with source='rule'
-            existing_dates = {
-                row.start_date for row in
-                self.db.query(EventOccurrenceModel.start_date).filter(
-                    EventOccurrenceModel.account_id == account_id,
-                    EventOccurrenceModel.event_id == ev.event_id,
-                    EventOccurrenceModel.source == "rule",
-                    EventOccurrenceModel.start_date >= window_start,
-                    EventOccurrenceModel.start_date <= window_end,
-                ).all()
-            }
-
-            # Load default reminders once per event
-            default_reminders = self.db.query(EventDefaultReminderModel).filter(
-                EventDefaultReminderModel.event_id == ev.event_id,
-                EventDefaultReminderModel.is_enabled == True,
-            ).all()
+            existing_dates = existing.get(ev.event_id, set())
+            default_reminders = default_reminders_by_event.get(ev.event_id, [])
 
             for d in dates:
                 if d in existing_dates:

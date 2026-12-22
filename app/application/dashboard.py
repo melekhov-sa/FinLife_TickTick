@@ -28,6 +28,7 @@ from app.infrastructure.db.models import (
 from app.application.occurrence_dates import (
     OP_OCC_DATE, TASK_OCC_DATE, effective_date,
 )
+from app.application.prefetch import prefetch_into
 from app.utils.money import format_money
 from app.application.event_status import MANUAL_COMPLETION, is_event_overdue
 
@@ -281,6 +282,8 @@ class DashboardService:
             TaskOccurrence.status == "ACTIVE",
             eff_date < today,
         ).all()
+        prefetch_into(self.db, tmpl_cache, TaskTemplateModel, TaskTemplateModel.template_id,
+                      (o.template_id for o in rows))
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -292,6 +295,8 @@ class DashboardService:
             TaskOccurrence.status == "ACTIVE",
             eff_date == today,
         ).all()
+        prefetch_into(self.db, tmpl_cache, TaskTemplateModel, TaskTemplateModel.template_id,
+                      (o.template_id for o in rows))
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -303,6 +308,8 @@ class DashboardService:
             TaskOccurrence.status == "DONE",
             func.date(TaskOccurrence.completed_at) == today,
         ).all()
+        prefetch_into(self.db, tmpl_cache, TaskTemplateModel, TaskTemplateModel.template_id,
+                      (o.template_id for o in rows))
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl:
@@ -345,6 +352,8 @@ class DashboardService:
             OperationOccurrence.status == "ACTIVE",
             OP_OCC_DATE < today,
         ).all()
+        prefetch_into(self.db, tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
+                      (o.template_id for o in rows))
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -356,6 +365,8 @@ class DashboardService:
             OperationOccurrence.status == "ACTIVE",
             OP_OCC_DATE == today,
         ).all()
+        prefetch_into(self.db, tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
+                      (o.template_id for o in rows))
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl and not tmpl.is_archived:
@@ -367,6 +378,8 @@ class DashboardService:
             OperationOccurrence.status == "DONE",
             func.date(OperationOccurrence.completed_at) == today,
         ).all()
+        prefetch_into(self.db, tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
+                      (o.template_id for o in rows))
         for occ in rows:
             tmpl = _get_tmpl(occ.template_id)
             if tmpl:
@@ -445,6 +458,7 @@ class DashboardService:
                 reminders_by_event.setdefault(rem.event_id, []).append(label)
 
         ev_cache: dict[int, CalendarEventModel] = {}
+        prefetch_into(self.db, ev_cache, CalendarEventModel, CalendarEventModel.event_id, event_ids)
         for occ in rows:
             if occ.event_id not in ev_cache:
                 ev_cache[occ.event_id] = self.db.query(CalendarEventModel).filter(
@@ -500,6 +514,8 @@ class DashboardService:
         ).all()
 
         habit_cache: dict[int, HabitModel] = {}
+        prefetch_into(self.db, habit_cache, HabitModel, HabitModel.habit_id,
+                      (o.habit_id for o in rows))
         for occ in rows:
             if occ.habit_id not in habit_cache:
                 habit_cache[occ.habit_id] = self.db.query(HabitModel).filter(
@@ -550,6 +566,8 @@ class DashboardService:
 
         wcur_map = self._load_wallet_currency_map(account_id)
         tmpl_cache: dict[int, OperationTemplateModel] = {}
+        prefetch_into(self.db, tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
+                      (o.template_id for o in rows))
         result: list[dict] = []
         for occ in rows:
             if occ.template_id not in tmpl_cache:

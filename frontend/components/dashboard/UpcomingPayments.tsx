@@ -7,7 +7,7 @@ import type { UpcomingPayment } from "@/types/api";
 import {
   CreateOperationModal,
   type CreateOperationInitialValues,
-} from "@/components/modals/CreateOperationModal";
+} from "@/components/modals/lazy";
 
 interface Props {
   payments: UpcomingPayment[];

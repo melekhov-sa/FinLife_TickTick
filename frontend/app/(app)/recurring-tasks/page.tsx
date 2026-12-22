@@ -15,7 +15,7 @@ import { Select, type SelectOption } from "@/components/primitives/Select";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
 import { EmptyState } from "@/components/primitives/EmptyState";
-import { CreateTaskModal } from "@/components/modals/CreateTaskModal";
+import { CreateTaskModal } from "@/components/modals/lazy";
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { ConfirmDialog } from "@/components/primitives/ConfirmDialog";
 

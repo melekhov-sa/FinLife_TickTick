@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { HabitDetailPanel } from "@/components/habits/HabitDetailPanel";
-import { CreateHabitModal } from "@/components/modals/CreateHabitModal";
+import { CreateHabitModal } from "@/components/modals/lazy";
 import { AdminBlock } from "@/components/habits/AdminBlock";
 import { useHabits } from "@/hooks/useHabits";
 import type { HabitItem } from "@/types/api";

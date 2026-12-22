@@ -18,7 +18,10 @@ from app.api.deps import get_db
 
 _TOKEN_CACHE: dict[str, tuple[str, float]] = {}  # sha256(token) -> (email, expires_at)
 _CACHE_LOCK = threading.Lock()
-_CACHE_TTL_SEC = 60
+# Проверка токена — сетевой запрос в Supabase. Кэшируем результат на 5 минут
+# (но не дольше срока жизни самого JWT): при активной работе раз в минуту
+# один запрос ждал Supabase. Цена — отозванная сессия живёт до 5 минут.
+_CACHE_TTL_SEC = 300
 
 
 def _decode_jwt_exp(token: str) -> float | None:

@@ -48,10 +48,10 @@ import {
 } from "@/components/plan/calendar";
 import { PullToRefresh } from "@/components/primitives/PullToRefresh";
 import { getHolidayRU } from "@/lib/holidays";
-import { CreateTaskModal } from "@/components/modals/CreateTaskModal";
-import { CreateEventModal } from "@/components/modals/CreateEventModal";
+import { CreateTaskModal } from "@/components/modals/lazy";
+import { CreateEventModal } from "@/components/modals/lazy";
 import { ConfirmCompleteModal } from "@/components/modals/ConfirmCompleteModal";
-import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/CreateOperationModal";
+import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/lazy";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { EntryDetailModal } from "@/components/modals/EntryDetailModal";
 import { EventDetailPanel } from "@/components/events/EventDetailPanel";
