@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Paperclip, Trash2, FileText, Image, FileSpreadsheet, Archive } from "lucide-react";
+import { Paperclip, Trash2, FileText, Image as ImageIcon, FileSpreadsheet, Archive } from "lucide-react";
 import { clsx } from "clsx";
 import { useTaskAttachments, useUploadAttachment, useDeleteAttachment } from "@/hooks/useTasks";
 import { Skeleton } from "@/components/primitives/Skeleton";
@@ -16,7 +16,7 @@ function formatSize(bytes: number): string {
 }
 
 function fileIcon(mime: string) {
-  if (mime.startsWith("image/")) return <Image size={14} className="text-emerald-400/70" />;
+  if (mime.startsWith("image/")) return <ImageIcon size={14} className="text-emerald-400/70" />;
   if (mime.includes("spreadsheet") || mime.includes("excel") || mime === "text/csv") return <FileSpreadsheet size={14} className="text-green-400/70" />;
   if (mime === "application/zip" || mime === "application/x-zip-compressed") return <Archive size={14} className="text-amber-400/70" />;
   return <FileText size={14} className="text-[var(--app-accent)]/70" />;

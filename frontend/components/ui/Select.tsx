@@ -124,7 +124,7 @@ export function Select({
       window.removeEventListener("scroll", reposition, true);
       window.removeEventListener("resize", reposition);
     };
-  }, [open, reposition, showSearch]);
+  }, [open, isMobile, reposition, showSearch]);
 
   useEffect(() => {
     if (!open) return;

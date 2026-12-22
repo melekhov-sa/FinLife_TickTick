@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  *   • disabled → просто текст, hover нет.
  *
  * Не клонирует children. Не управляет состоянием через ref снаружи.
- * Хранит локальный draft, синхронизирует с `value` через useEffect.
+ * Хранит локальный draft: он берётся из `value` в момент входа в редактирование.
  */
 
 export type InlineEditFieldSize = "sm" | "md" | "lg";
@@ -83,10 +83,13 @@ export const InlineEditField = forwardRef<HTMLDivElement, InlineEditFieldProps>(
     const [draft, setDraft] = useState(value);
     const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
-    // Sync external value → draft, но только когда мы НЕ в режиме редактирования.
-    useEffect(() => {
-      if (!editing) setDraft(value);
-    }, [value, editing]);
+    // Черновик берём из актуального value в момент входа в редактирование —
+    // вне редактирования он не показывается, синхронизировать его не нужно.
+    const startEditing = () => {
+      if (disabled || editing) return;
+      setDraft(value);
+      setEditing(true);
+    };
 
     // Autofocus + select при входе в редактирование.
     useEffect(() => {
@@ -144,8 +147,8 @@ export const InlineEditField = forwardRef<HTMLDivElement, InlineEditFieldProps>(
           <button
             type="button"
             disabled={disabled}
-            onClick={() => !disabled && setEditing(true)}
-            onFocus={() => !disabled && setEditing(true)}
+            onClick={startEditing}
+            onFocus={startEditing}
             aria-label={ariaLabel ?? "Редактировать"}
             className={cn(
               "block w-full text-left transition-colors",

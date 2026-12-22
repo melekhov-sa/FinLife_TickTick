@@ -131,6 +131,10 @@ tests/                      # pytest
 ## Definition of done
 
 - После изменений фронта — `npx tsc --noEmit` в `frontend/` (должно быть 0 ошибок).
+- И `npm run lint` в `frontend/`: 0 ошибок; предупреждений не больше потолка
+  в CI (`--max-warnings` в `.github/workflows/tests.yml`). Форму из пропсов
+  сбрасывать не эффектом с setState, а в рендере по смене id
+  (`if (formFor !== id) { setFormFor(id); setX(...) }`).
 - После изменений Python (роутеры, модели, **скрипты/сиды**) — компиляция:
   `py -m py_compile <файл>` (локальный `.venv` битый, но launcher `py` работает).
   Это ловит синтаксис до деплоя — особенно строки с кавычками/«ёлочками».

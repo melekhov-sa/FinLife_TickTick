@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DateInput } from "@/components/primitives/DateInput";
@@ -23,14 +23,18 @@ interface Props {
 
 export function ShoppingItemSheet({ item, onClose }: Props) {
   const qc = useQueryClient();
-  const [price, setPrice] = useState("");
-  const [wantBy, setWantBy] = useState("");
+  const [price, setPrice] = useState(item?.price != null ? String(item.price) : "");
+  const [wantBy, setWantBy] = useState(item?.want_by ?? "");
 
-  useEffect(() => {
-    if (!item) return;
-    setPrice(item.price != null ? String(item.price) : "");
-    setWantBy(item.want_by ?? "");
-  }, [item]);
+  // Открыли другой товар — заполняем поля его значениями (в рендере, без эффекта).
+  const [formFor, setFormFor] = useState(item);
+  if (item !== formFor) {
+    setFormFor(item);
+    if (item) {
+      setPrice(item.price != null ? String(item.price) : "");
+      setWantBy(item.want_by ?? "");
+    }
+  }
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: () =>

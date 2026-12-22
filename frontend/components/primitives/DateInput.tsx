@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DayPicker } from "react-day-picker";
 import { ru } from "date-fns/locale";
@@ -92,9 +92,6 @@ export function DateInput({
     setCoords({ top: flip ? r.top - 6 : r.bottom + 6, left });
   }
 
-  useLayoutEffect(() => {
-    if (open) calcCoords();
-  }, [open]);
 
   // Пересчитываем при скролле/ресайзе пока открыт
   useEffect(() => {
@@ -246,7 +243,11 @@ export function DateInput({
         ref={triggerRef}
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          // Позицию меряем в момент открытия — в обработчике, а не эффектом.
+          if (!open) calcCoords();
+          setOpen(!open);
+        }}
         className={cn(
           "flex items-center w-full gap-2 rounded-lg border bg-white text-left transition-colors",
           "border-slate-300 dark:border-white/15 dark:bg-white/[0.03]",

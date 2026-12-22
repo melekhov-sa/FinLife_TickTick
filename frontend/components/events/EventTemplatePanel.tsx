@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { X, Clock, AlignLeft, RotateCcw } from "lucide-react";
 import { clsx } from "clsx";
 import { SidePanel } from "@/components/primitives/SidePanel";
@@ -56,13 +56,16 @@ export function EventTemplatePanel({ template, onClose }: Props) {
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { mutate: update } = useUpdateEventTemplate();
 
-  useEffect(() => {
+  // Открыли другую запись — заново заполняем форму (прямо в рендере, без эффекта).
+  const [formFor, setFormFor] = useState(template.event_id);
+  if (formFor !== template.event_id) {
+    setFormFor(template.event_id);
     setTitle(template.title);
     setDesc(template.description ?? "");
     setStartTime(template.default_start_time ?? "");
     setEndTime(template.default_end_time ?? "");
     setCompletionMode(template.completion_mode);
-  }, [template.event_id]);
+  }
 
   const debounceSave = useCallback(
     (field: string, value: string | null) => {

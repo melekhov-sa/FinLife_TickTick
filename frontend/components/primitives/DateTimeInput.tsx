@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DayPicker } from "react-day-picker";
 import { ru } from "date-fns/locale";
@@ -82,7 +82,7 @@ export function DateTimeInput({
   max,
 }: DateTimeInputProps) {
   const [open, setOpen] = useState(false);
-  const [manualTime, setManualTime] = useState("");
+  const [manualTime, setManualTime] = useState(() => parseValue(value).time || "");
   const [coords, setCoords] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const calendarRef = useRef<HTMLDivElement | null>(null);
@@ -92,9 +92,12 @@ export function DateTimeInput({
   const maxDate = parseDateOnly(max);
   const display = formatDisplay(value);
 
-  useEffect(() => {
+  // Время в значении сменилось снаружи — переносим в поле ручного ввода.
+  const [manualFor, setManualFor] = useState(selectedTime);
+  if (manualFor !== selectedTime) {
+    setManualFor(selectedTime);
     setManualTime(selectedTime || "");
-  }, [selectedTime]);
+  }
 
   function calcCoords() {
     if (!triggerRef.current) return;
@@ -108,9 +111,6 @@ export function DateTimeInput({
     setCoords({ top: flip ? r.top - 6 : r.bottom + 6, left });
   }
 
-  useLayoutEffect(() => {
-    if (open) calcCoords();
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -285,7 +285,11 @@ export function DateTimeInput({
         ref={triggerRef}
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          // Позицию меряем в момент открытия — в обработчике, а не эффектом.
+          if (!open) calcCoords();
+          setOpen(!open);
+        }}
         className={cn(
           "flex items-center w-full gap-2 rounded-lg border bg-white text-left transition-colors",
           "border-slate-300 dark:border-white/15 dark:bg-white/[0.03]",

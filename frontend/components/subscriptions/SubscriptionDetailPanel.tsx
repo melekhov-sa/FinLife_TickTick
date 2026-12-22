@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { X, Trash2, Calendar, DollarSign, UserMinus, UserPlus } from "lucide-react";
 import { AddMemberModal } from "@/components/modals/AddMemberModal";
 import { clsx } from "clsx";
@@ -50,10 +50,14 @@ function MemberRow({ member, subId }: { member: SubscriptionMember; subId: numbe
   const { mutate: updateMember } = useUpdateMember();
   const { mutate: removeMember } = useArchiveMember();
 
-  useEffect(() => {
+  // Значения участника обновились с сервера — подтягиваем их в поля.
+  const memberSrc = `${member.paid_until ?? ""}|${member.payment_per_month ?? ""}`;
+  const [valsFor, setValsFor] = useState(memberSrc);
+  if (valsFor !== memberSrc) {
+    setValsFor(memberSrc);
     setDateVal(member.paid_until ?? "");
     setPayVal(member.payment_per_month?.toString() ?? "");
-  }, [member.paid_until, member.payment_per_month]);
+  }
 
   function saveDateVal() {
     updateMember({ subId, memberId: member.member_id, data: { paid_until: dateVal || null } });
@@ -188,10 +192,13 @@ export function SubscriptionDetailPanel({ sub, onClose }: Props) {
   const { mutate: update }  = useUpdateSubscription();
   const { mutate: archive } = useArchiveSubscription();
 
-  useEffect(() => {
+  // Открыли другую запись — заново заполняем форму (прямо в рендере, без эффекта).
+  const [formFor, setFormFor] = useState(sub.id);
+  if (formFor !== sub.id) {
+    setFormFor(sub.id);
     setName(sub.name);
     setPaidUntil(sub.paid_until_self ?? "");
-  }, [sub.id]);
+  }
 
   function saveName() {
     const t = name.trim();

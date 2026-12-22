@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DateInput } from "@/components/primitives/DateInput";
@@ -48,12 +48,15 @@ interface Props {
 
 export function RenewSubSheet({ sub, onClose }: Props) {
   const qc = useQueryClient();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(sub?.paid_until ?? "");
 
   // Каждая новая подписка открывает шит со своей исходной датой
-  useEffect(() => {
+  // (подстройка под проп прямо в рендере, без эффекта).
+  const [formFor, setFormFor] = useState(sub);
+  if (sub !== formFor) {
+    setFormFor(sub);
     if (sub) setValue(sub.paid_until);
-  }, [sub]);
+  }
 
   const { mutate: renew, isPending } = useMutation({
     mutationFn: ({ paidUntil }: { paidUntil: string }) =>

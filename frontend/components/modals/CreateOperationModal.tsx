@@ -232,8 +232,6 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
     enabled: opType === "EXPENSE",
   });
 
-  const freqCats = finCats?.filter((c) => c.category_type === opType && c.is_frequent) ?? [];
-
   const visibleWallets = sortWalletsByUsage(
     (wallets ?? []).filter((w) => !(opType === "EXPENSE" && w.wallet_type === "SAVINGS")),
   );
@@ -362,7 +360,7 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       });
     }
     return opts;
-  }, [freqCats, finCats, opType, debtPendingTitle]);
+  }, [finCats, opType, debtPendingTitle]);
 
   const debtOptions: SelectOption[] = useMemo(() => [
     { value: "", label: "— не гасит долг —" },

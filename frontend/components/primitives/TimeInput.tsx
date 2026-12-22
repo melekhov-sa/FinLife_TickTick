@@ -79,7 +79,7 @@ export function TimeInput({
 }: TimeInputProps) {
   const [open, setOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [manual, setManual] = useState("");
+  const [manual, setManual] = useState(value || "");
   const [coords, setCoords] = useState({ top: 0, left: 0, flip: false });
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -87,9 +87,12 @@ export function TimeInput({
 
   const presets = step ? generatePresets(step) : DEFAULT_PRESETS;
 
-  useEffect(() => {
+  // Значение сменилось снаружи — переносим в поле ручного ввода.
+  const [manualFor, setManualFor] = useState(value);
+  if (manualFor !== value) {
+    setManualFor(value);
     setManual(value || "");
-  }, [value]);
+  }
 
   // Позиция считается от кнопки и ставится fixed: поповер лежит в портале,
   // иначе прокрутка модалки обрезала бы его — и поле ручного ввода

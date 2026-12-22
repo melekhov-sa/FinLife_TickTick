@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { X, Calendar, Tag, Clock, AlignLeft, Trash2, Copy } from "lucide-react";
 import { clsx } from "clsx";
@@ -96,7 +96,10 @@ export function EventDetailPanel({ event, onClose }: Props) {
     })),
   ];
 
-  useEffect(() => {
+  // Открыли другую запись — заново заполняем форму (прямо в рендере, без эффекта).
+  const [formFor, setFormFor] = useState(event.occurrence_id);
+  if (formFor !== event.occurrence_id) {
+    setFormFor(event.occurrence_id);
     setTitle(event.title);
     setDesc(event.description ?? "");
     setStartDate(event.start_date);
@@ -104,7 +107,7 @@ export function EventDetailPanel({ event, onClose }: Props) {
     setStartTime(event.start_time ?? "");
     setCatId(event.category_id ? String(event.category_id) : "");
     setBirthYear(event.birth_year ? String(event.birth_year) : "");
-  }, [event.occurrence_id]);
+  }
 
   const debounceSave = useCallback((field: "description", value: string) => {
     if (saveTimeout.current) clearTimeout(saveTimeout.current);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -71,13 +71,17 @@ export function EventRecurrenceSheet({
   });
 
   // Форма открывается заполненной текущим расписанием
-  useEffect(() => {
-    if (!data) return;
-    setFreq(data.freq ?? "");
-    setWeekdays(data.rec_weekdays ? data.rec_weekdays.split(",").filter(Boolean) : []);
-    setIntervalDays(data.rec_interval ? String(data.rec_interval) : "1");
-    setUntilDate(data.until_date ?? "");
-  }, [data]);
+  // (подстройка под ответ сервера прямо в рендере, без эффекта).
+  const [formFor, setFormFor] = useState<Recurrence | undefined>(undefined);
+  if (data !== formFor) {
+    setFormFor(data);
+    if (data) {
+      setFreq(data.freq ?? "");
+      setWeekdays(data.rec_weekdays ? data.rec_weekdays.split(",").filter(Boolean) : []);
+      setIntervalDays(data.rec_interval ? String(data.rec_interval) : "1");
+      setUntilDate(data.until_date ?? "");
+    }
+  }
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: () =>

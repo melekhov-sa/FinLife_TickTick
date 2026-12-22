@@ -89,7 +89,6 @@ export function ConfirmDialog({
         animation: "fl-overlay-in .15s ease-out",
       }}
       onClick={onCancel}
-      aria-modal="true"
       role="presentation"
     >
       <div

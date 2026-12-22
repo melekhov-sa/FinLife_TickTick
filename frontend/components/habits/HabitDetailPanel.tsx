@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { X, Tag, Clock, AlignLeft, Trash2, Flame, Trophy } from "lucide-react";
 import { clsx } from "clsx";
@@ -54,13 +54,16 @@ export function HabitDetailPanel({ habit, onClose }: Props) {
     })),
   ];
 
-  useEffect(() => {
+  // Открыли другую запись — заново заполняем форму (прямо в рендере, без эффекта).
+  const [formFor, setFormFor] = useState(habit.habit_id);
+  if (formFor !== habit.habit_id) {
+    setFormFor(habit.habit_id);
     setTitle(habit.title);
     setNote(habit.note ?? "");
     setLevel(habit.level);
     setCatId(habit.category_id ? String(habit.category_id) : "");
     setReminderTime(habit.reminder_time ?? "");
-  }, [habit.habit_id]);
+  }
 
   const debounceSave = useCallback((field: "note", value: string) => {
     if (saveTimeout.current) clearTimeout(saveTimeout.current);
