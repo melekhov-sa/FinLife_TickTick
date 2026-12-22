@@ -45,7 +45,7 @@ jobs:
           cache: pip
 
       - name: Установить зависимости
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt -r requirements-dev.txt
 
       # Отдельной базы не нужно: conftest поднимает SQLite в памяти
       # и подменяет JSONB на JSON.
