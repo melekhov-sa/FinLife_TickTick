@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { X, Clock, ListChecks, AlignLeft, RotateCcw } from "lucide-react";
+import { X, Clock, AlignLeft, RotateCcw } from "lucide-react";
 import { clsx } from "clsx";
 import { SidePanel } from "@/components/primitives/SidePanel";
 import { TimeInput } from "@/components/primitives/TimeInput";
@@ -35,12 +35,6 @@ interface Props {
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-
-const COMPLETION_MODE_LABELS: Record<CompletionMode, string> = {
-  end_of_day: "Конец дня",
-  at_event_end: "После окончания",
-  manual: "Вручную",
-};
 
 const COMPLETION_MODE_OPTIONS: { value: CompletionMode; label: string; description: string }[] = [
   { value: "end_of_day", label: "Конец дня", description: "Событие считается выполненным в конце дня" },

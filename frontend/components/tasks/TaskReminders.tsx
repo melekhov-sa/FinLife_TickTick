@@ -3,7 +3,6 @@
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Bell, X, Plus } from "lucide-react";
 import { useState } from "react";
-import { clsx } from "clsx";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/primitives/Toast";
 import { Tooltip } from "@/components/primitives/Tooltip";

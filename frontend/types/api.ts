@@ -473,6 +473,10 @@ export interface BudgetMatrix {
   debt_borrowed?: BudgetDebtSection;
   avg_months: number;
   wallet_balance: number;
+  /** Скрытые в матрице строки (настройка «показывать скрытые» выключена). */
+  hidden_category_ids?: number[];
+  hidden_goal_ids?: number[];
+  hidden_withdrawal_goal_ids?: number[];
 }
 
 export interface BudgetDebtRow {

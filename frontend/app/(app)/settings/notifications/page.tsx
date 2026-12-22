@@ -17,6 +17,7 @@ import { Button } from "@/components/primitives/Button";
 import { Card } from "@/components/primitives/Card";
 import { Input } from "@/components/primitives/Input";
 import { Skeleton } from "@/components/primitives/Skeleton";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,34 +32,6 @@ interface Settings {
   telegram_bot_token_set: boolean;
   rules: { id: number; code: string; title: string; description: string; enabled: boolean }[];
   kinds: { code: string; title: string; enabled: boolean; silent: boolean }[];
-}
-
-// ── PWA Install Hook ─────────────────────────────────────────────────────────
-
-function usePwaInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-
-  useEffect(() => {
-    if (window.matchMedia("(display-mode: standalone)").matches) {
-      setIsInstalled(true);
-      return;
-    }
-    function handler(e: Event) { e.preventDefault(); setDeferredPrompt(e); }
-    window.addEventListener("beforeinstallprompt", handler);
-    window.addEventListener("appinstalled", () => setIsInstalled(true));
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
-
-  async function install() {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const r = await deferredPrompt.userChoice;
-    if (r.outcome === "accepted") setIsInstalled(true);
-    setDeferredPrompt(null);
-  }
-
-  return { canInstall: !!deferredPrompt, isInstalled, install };
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────────
@@ -300,7 +273,7 @@ export default function NotificationSettingsPage() {
       setTgError("");
       setTimeout(() => setSaved(""), 2000);
     },
-    onError: (e: any) => setTgError(e.message || "Ошибка"),
+    onError: (e: Error) => setTgError(e.message || "Ошибка"),
   });
 
   const disconnectMut = useMutation({
@@ -312,7 +285,7 @@ export default function NotificationSettingsPage() {
       qc.invalidateQueries({ queryKey: ["notification-settings"] });
       setTimeout(() => setSaved(""), 2000);
     },
-    onError: (e: any) => setTgError(e.message || "Ошибка"),
+    onError: (e: Error) => setTgError(e.message || "Ошибка"),
   });
 
   const kindsMut = useMutation({
@@ -338,7 +311,7 @@ export default function NotificationSettingsPage() {
   const testMut = useMutation({
     mutationFn: () => api.post("/api/v2/notification-settings/telegram/test"),
     onSuccess: () => { setSaved("Тестовое сообщение отправлено"); setTimeout(() => setSaved(""), 3000); },
-    onError: (e: any) => setTgError(e.message || "Ошибка отправки"),
+    onError: (e: Error) => setTgError(e.message || "Ошибка отправки"),
   });
 
   if (isLoading) {

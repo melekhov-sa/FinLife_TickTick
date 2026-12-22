@@ -55,13 +55,6 @@ function dateToWeekdayCode(iso: string): string | null {
 }
 
 
-const REMINDER_OPTIONS = [
-  { value: "", label: "Нет" },
-  { value: "10", label: "За 10 минут" },
-  { value: "60", label: "За 1 час" },
-  { value: "1440", label: "За 1 день" },
-];
-
 const EVENT_FIXED_TIME_PRESETS = ["09:00", "12:00", "15:00", "18:00", "20:00"];
 
 const EVENT_OFFSET_PRESETS: { minutes: number; label: string }[] = [
@@ -95,7 +88,6 @@ export function CreateEventModal({ onClose, initialDate, initialTitle }: Props) 
   const [birthYear, setBirthYear] = useState("");
   const [showExtra, setShowExtra] = useState(false);
   const [repeat, setRepeat] = useState("");
-  const [reminder, setReminder] = useState("");
   const [stagedReminders, setStagedReminders] = useState<StagedReminder[]>([]);
   const [showReminderPicker, setShowReminderPicker] = useState(false);
   const [description, setDescription] = useState("");
@@ -190,9 +182,6 @@ export function CreateEventModal({ onClose, initialDate, initialTitle }: Props) 
         body.rec_day_yearly = startDate ? Number(startDate.split("-")[2]) : null;
       }
       if (repeat === "interval") body.rec_interval = recInterval ? Number(recInterval) : null;
-    }
-    if (reminder) {
-      body.reminder_offset = Number(reminder);
     }
     return body;
   }

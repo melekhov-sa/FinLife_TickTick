@@ -15,7 +15,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { PageHeader } from "@/components/primitives/PageHeader";
-import { SlidersHorizontal, X as XIcon, Trash2 } from "lucide-react";
+import { SlidersHorizontal, X as XIcon } from "lucide-react";
 import { ConfirmDialog } from "@/components/primitives/ConfirmDialog";
 import { EntryRow } from "@/components/plan/EntryRow";
 import {
@@ -23,7 +23,6 @@ import {
   ENTRY_GROUP_ORDER,
   ENTRY_GROUP_STRIPE,
   DEFAULT_RANGE,
-  HOLIDAY_THEME_CLS,
   RANGES,
   TABS,
   VACATION_THEME,
@@ -33,10 +32,8 @@ import {
   writeKindFilter,
   type DayGroup,
   type EntryGroupType,
-  type HolidayInfo,
   type PlanData,
   type PlanEntry,
-  type PlanSummary,
 } from "@/components/plan/types";
 import {
   calendarGridEnd,
@@ -62,7 +59,7 @@ import { isCompletable, completeTaskLike, uncompleteTaskLike, type CompletableKi
 import { useToast } from "@/components/primitives/Toast";
 import { useUndoFab } from "@/components/primitives/UndoFab";
 import { clsx } from "clsx";
-import { CalendarDays, List, Play, SkipForward, Plus, Minus, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, GripVertical, CheckCircle2, Circle, Repeat } from "lucide-react";
+import { CalendarDays, List, Plus, ChevronDown, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import { api } from "@/lib/api";
 import { useCompleteEvent, useUncompleteEvent } from "@/hooks/useEvents";
 import { TimeInput } from "@/components/primitives/TimeInput";

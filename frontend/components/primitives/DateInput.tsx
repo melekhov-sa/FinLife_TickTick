@@ -83,7 +83,6 @@ export function DateInput({
     if (!triggerRef.current) return;
     const r = triggerRef.current.getBoundingClientRect();
     const spaceBelow = window.innerHeight - r.bottom;
-    const top = spaceBelow >= 320 ? r.bottom + 6 : r.top - 6; // flip вверх если мало места
     const flip = spaceBelow < 320;
 
     let left = r.left;

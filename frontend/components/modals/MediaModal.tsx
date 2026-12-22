@@ -18,12 +18,6 @@ const STATUS_LABELS: Record<Status, string> = {
   want: "Хочу", in_progress: "В процессе", done: "Завершено",
 };
 
-const STATUS_COLORS: Record<Status, string> = {
-  want: "bg-slate-500",
-  in_progress: "bg-amber-500",
-  done: "bg-emerald-500",
-};
-
 interface Props {
   entry?: MediaEntry;
   defaultType?: MediaType;

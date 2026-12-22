@@ -77,7 +77,7 @@ function MetricCard({
   const { Icon } = config;
 
   let TrendIcon: React.ElementType | null = null;
-  let trendCls = "text-slate-400";
+  const trendCls = "text-slate-400";
   if (latest && prev) {
     const diff = latest.value - prev.value;
     if (Math.abs(diff) < 0.01) { TrendIcon = Minus; }

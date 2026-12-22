@@ -5,7 +5,7 @@ import { clsx } from "clsx";
 import { api } from "@/lib/api";
 import {
   Wallet, Tag, Receipt, CheckSquare, Heart,
-  ArrowRight, X, Check, Plus, Trash2, Sparkles,
+  ArrowRight, Check, Plus, Trash2,
 } from "lucide-react";
 import { Button } from "@/components/primitives/Button";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
@@ -189,9 +189,6 @@ export function OnboardingModal({ onComplete }: Props) {
     setCats((prev) => [...prev, { title: newCatTitle.trim(), type: newCatType, enabled: true }]);
     setNewCatTitle("");
   }
-
-  const stepInfo = step >= 0 ? STEPS[step] : null;
-  const StepIcon = stepInfo?.icon ?? Sparkles;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" style={{ paddingBottom: kbInset }}>

@@ -19,11 +19,10 @@ interface Props {
   financialSummary: Record<string, FinancialCurrencyBlock>;
 }
 
-export function FinanceBlock({ finState, financialSummary }: Props) {
+export function FinanceBlock({ finState }: Props) {
   const result = finState.financial_result;
   const resultPositive = result >= 0;
   const delta = finState.capital_delta_30;
-  const rub = financialSummary?.["RUB"];
 
   // Личные долги: показываем строки только при ненулевых остатках
   const { data: debtsData } = useQuery<{ totals: Record<string, { lent: number; borrowed: number }> }>({

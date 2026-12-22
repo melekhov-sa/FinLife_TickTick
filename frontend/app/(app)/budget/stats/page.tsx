@@ -62,10 +62,6 @@ function useBudgetStats(months: number) {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function fmt(n: number) {
-  return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(n);
-}
-
 function fmtK(n: number) {
   if (Math.abs(n) >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(".", ",") + "М";
   if (Math.abs(n) >= 1_000) return Math.round(n / 1_000) + "К";

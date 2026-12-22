@@ -12,7 +12,7 @@ import { hapticTick } from "@/lib/native";
 import { Select } from "@/components/ui/Select";
 import type { SelectOption } from "@/components/ui/Select";
 import { clsx } from "clsx";
-import { SlidersHorizontal, X, Pencil, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { WalletItem, FinCategoryItem } from "@/types/api";
 import { api } from "@/lib/api";
 import { sortWalletsByUsage } from "@/lib/walletOrder";
@@ -27,7 +27,6 @@ import { DateInput } from "@/components/primitives/DateInput";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { FormRow } from "@/components/ui/FormRow";
 import { Skeleton } from "@/components/primitives/Skeleton";
-import { Tooltip } from "@/components/primitives/Tooltip";
 import { Table, type TableColumn } from "@/components/primitives/Table";
 import { Badge } from "@/components/primitives/Badge";
 
@@ -65,12 +64,6 @@ const OP_TYPE_LABELS: Record<string, string> = {
   INCOME:   "Доход",
   EXPENSE:  "Расход",
   TRANSFER: "Перемещение",
-};
-
-const OP_ACCENT: Record<string, string> = {
-  INCOME:   "bg-emerald-500",
-  EXPENSE:  "bg-red-400",
-  TRANSFER: "bg-blue-400",
 };
 
 // ── Edit Transaction Modal ─────────────────────────────────────────────────────
@@ -328,7 +321,6 @@ export default function MoneyPage() {
       categoryId: tx.category_id ?? undefined,
     });
   }
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [opTypeFilter, setOpTypeFilter] = useState("");
   const [walletFilter, setWalletFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -413,7 +405,6 @@ export default function MoneyPage() {
   }
 
   const hasFilters = !!(opTypeFilter || walletFilter || categoryFilter || dateFrom || dateTo || search);
-  const activeFilterCount = [opTypeFilter, walletFilter, categoryFilter, dateFrom, dateTo, search].filter(Boolean).length;
 
   return (
     <>

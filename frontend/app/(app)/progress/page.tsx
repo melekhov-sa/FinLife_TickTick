@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { api } from "@/lib/api";
-import { clsx } from "clsx";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 

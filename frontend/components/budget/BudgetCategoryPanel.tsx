@@ -2,7 +2,6 @@
 
 import { createPortal } from "react-dom";
 import { X, TrendingUp, TrendingDown, Minus } from "lucide-react";
-import { clsx } from "clsx";
 import { getCategoryColor } from "@/lib/categoryColor";
 
 export interface CategoryMonthData {

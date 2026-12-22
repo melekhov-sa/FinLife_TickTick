@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Minus, Settings, Trash2, Zap, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
 import { api } from "@/lib/api";
@@ -14,9 +14,7 @@ import {
   useIncrementCounter,
   useDecrementCounter,
   useDeleteCounter,
-  useUpdateCounter,
 } from "@/hooks/useCounters";
-import { pluralizeYears } from "@/lib/utils";
 
 // ── Per-instance config in localStorage ──────────────────────────────────────
 
@@ -42,7 +40,6 @@ function clearCfg(instanceId: string) {
 // ── Setup form ────────────────────────────────────────────────────────────────
 
 function SetupForm({
-  instanceId,
   onDone,
 }: {
   instanceId: string;
@@ -214,7 +211,6 @@ function SetupForm({
 
 function CounterDisplay({
   counter,
-  instanceId,
   onDetach,
 }: {
   counter: CounterItem;

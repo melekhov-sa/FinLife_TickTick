@@ -546,7 +546,7 @@ function EditablePlanTd({
         </button>
       )}
       <span
-        onClick={(e) => {
+        onClick={() => {
           if (!canEdit) return;
           // Инлайн правит ручную строку; плановые операции добавляются сверху
           editing.onInlineStart(key, cell.plan_manual);
@@ -2248,10 +2248,10 @@ export default function BudgetMatrixPage() {
     qc.invalidateQueries({ queryKey: ["budget-matrix"] });
   }
 
-  const { data, isPending, isError } = useQuery<BudgetMatrix & { hidden_category_ids?: number[] }>({
+  const { data, isPending, isError } = useQuery<BudgetMatrix>({
     queryKey: ["budget-matrix", year, month, rangeCount, showHidden],
     queryFn: () =>
-      api.get<BudgetMatrix & { hidden_category_ids?: number[] }>(
+      api.get<BudgetMatrix>(
         `/api/v2/budget/matrix?year=${year}&month=${month}&range_count=${rangeCount}`
         + `&show_hidden=${showHidden}&avg_months=${AVG_MONTHS}`
       ),
@@ -2272,8 +2272,8 @@ export default function BudgetMatrixPage() {
   }
 
   const hiddenCatIds = new Set(data?.hidden_category_ids ?? []);
-  const hiddenGoalIds = new Set((data as any)?.hidden_goal_ids ?? []);
-  const hiddenWGoalIds = new Set((data as any)?.hidden_withdrawal_goal_ids ?? []);
+  const hiddenGoalIds = new Set(data?.hidden_goal_ids ?? []);
+  const hiddenWGoalIds = new Set(data?.hidden_withdrawal_goal_ids ?? []);
 
   async function toggleGoalVisibility(goalId: number, section: "goal" | "withdrawal") {
     const ids = section === "withdrawal" ? hiddenWGoalIds : hiddenGoalIds;

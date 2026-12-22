@@ -13,7 +13,8 @@ export interface AnalyticsTab {
 const TABS_KEY = "finlife:analytics-tabs-v1";
 const OLD_LAYOUT_KEY = "finlife:analytics-layout-v2";
 
-function findPosition(instances: WidgetInstance[], w: number, h: number): { x: number; y: number } {
+// Новый виджет — под всеми остальными, во всю ширину; размер не нужен.
+function findPosition(instances: WidgetInstance[], _w: number, _h: number): { x: number; y: number } {
   const maxY = instances.reduce((m, i) => Math.max(m, i.y + i.h), 0);
   return { x: 0, y: maxY };
 }

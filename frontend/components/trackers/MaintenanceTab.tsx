@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus, Wrench, CheckCircle2, Archive, Pencil, AlertTriangle } from "lucide-react";
 import { clsx } from "clsx";
-import { useMaintenance, useMarkMaintenanceDone, useArchiveMaintenance, type MaintenanceItem } from "@/hooks/useMaintenance";
+import { useMaintenance, useArchiveMaintenance, type MaintenanceItem } from "@/hooks/useMaintenance";
 import { Button } from "@/components/primitives/Button";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { MaintenanceModal } from "@/components/modals/MaintenanceModal";

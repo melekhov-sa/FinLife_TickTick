@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { api } from "@/lib/api";
 import { Button } from "@/components/primitives/Button";
-import { Smartphone, RefreshCw, Copy, Check, ChevronRight } from "lucide-react";
+import { Smartphone, RefreshCw, Copy, Check } from "lucide-react";
 
 // ── API ───────────────────────────────────────────────────────────────────────
 

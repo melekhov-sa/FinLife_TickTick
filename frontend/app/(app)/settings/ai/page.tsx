@@ -80,7 +80,7 @@ export default function AISettingsPage() {
       setKpFlash({ msg: "Ключ сохранён", ok: true });
       setTimeout(() => setKpFlash(null), 3000);
     },
-    onError: (e: any) => {
+    onError: (e: Error) => {
       setKpFlash({ msg: e?.message || "Ошибка сохранения", ok: false });
       setTimeout(() => setKpFlash(null), 4000);
     },
@@ -94,7 +94,7 @@ export default function AISettingsPage() {
       setKpFlash({ msg: "Ключ из БД удалён", ok: true });
       setTimeout(() => setKpFlash(null), 4000);
     },
-    onError: (e: any) => {
+    onError: (e: Error) => {
       setKpFlash({ msg: e?.message || "Ошибка удаления", ok: false });
       setTimeout(() => setKpFlash(null), 4000);
     },
@@ -110,7 +110,7 @@ export default function AISettingsPage() {
       setFlash({ msg: "Ключ сохранён", ok: true });
       setTimeout(() => setFlash(null), 3000);
     },
-    onError: (e: any) => {
+    onError: (e: Error) => {
       setFlash({ msg: e?.message || "Ошибка сохранения", ok: false });
       setTimeout(() => setFlash(null), 4000);
     },
@@ -125,7 +125,7 @@ export default function AISettingsPage() {
       setFlash({ msg: "Ключ из БД удалён (активен .env-фолбэк если есть)", ok: true });
       setTimeout(() => setFlash(null), 4000);
     },
-    onError: (e: any) => {
+    onError: (e: Error) => {
       setFlash({ msg: e?.message || "Ошибка удаления", ok: false });
       setTimeout(() => setFlash(null), 4000);
     },
@@ -134,7 +134,7 @@ export default function AISettingsPage() {
   const testMut = useMutation({
     mutationFn: () => api.post<TestResult>("/api/v2/admin/openai-config/test"),
     onSuccess: (data) => setTestResult(data),
-    onError: (e: any) => setTestResult({ ok: false, error: e?.message || "Ошибка запроса" }),
+    onError: (e: Error) => setTestResult({ ok: false, error: e?.message || "Ошибка запроса" }),
   });
 
   if (!meLoading && me && !me.is_admin) {

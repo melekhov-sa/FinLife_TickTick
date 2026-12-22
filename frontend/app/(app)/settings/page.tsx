@@ -15,39 +15,7 @@ import { Switch } from "@/components/primitives/Switch";
 import { isNative, biometryAvailable, bioLockEnabled, setBioLockEnabled, hapticSuccess, notificationDiagnostics, testLocalNotification } from "@/lib/native";
 import { Button } from "@/components/primitives/Button";
 import { Card } from "@/components/primitives/Card";
-
-// ── PWA Install Hook ─────────────────────────────────────────────────────────
-
-function usePwaInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-
-  useEffect(() => {
-    if (window.matchMedia("(display-mode: standalone)").matches) {
-      setIsInstalled(true);
-      return;
-    }
-
-    function handler(e: Event) {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    }
-    window.addEventListener("beforeinstallprompt", handler);
-    window.addEventListener("appinstalled", () => setIsInstalled(true));
-
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, []);
-
-  async function install() {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const result = await deferredPrompt.userChoice;
-    if (result.outcome === "accepted") setIsInstalled(true);
-    setDeferredPrompt(null);
-  }
-
-  return { canInstall: !!deferredPrompt, isInstalled, install };
-}
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 
 // ── Settings Items ───────────────────────────────────────────────────────────
 

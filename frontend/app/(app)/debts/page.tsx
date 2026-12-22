@@ -6,7 +6,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HandCoins, ArrowUpRight, ArrowDownLeft, CalendarClock, Trash2, Pencil, CheckCircle2, RotateCcw, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/primitives/PageHeader";

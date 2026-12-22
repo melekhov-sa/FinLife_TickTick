@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { X, Calendar, Tag, Clock, AlignLeft, Trash2, Copy, ListChecks } from "lucide-react";
+import { X, Calendar, Tag, Clock, AlignLeft, Trash2, Copy } from "lucide-react";
 import { clsx } from "clsx";
 import type { EventItem, WorkCategoryItem } from "@/types/api";
 import { Select } from "@/components/ui/Select";

@@ -1,6 +1,6 @@
 /* Service Worker for FinLife PWA — push notifications */
 
-self.addEventListener('install', function(event) {
+self.addEventListener('install', function() {
   self.skipWaiting();
 });
 
@@ -14,7 +14,7 @@ self.addEventListener('push', function(event) {
   var data;
   try {
     data = event.data.json();
-  } catch (e) {
+  } catch {
     data = { title: 'FinLife', body: event.data.text(), url: '/' };
   }
 

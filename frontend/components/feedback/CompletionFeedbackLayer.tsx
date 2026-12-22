@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { subscribeToCompletions, type CompletionEvent } from "@/lib/completionFeedback";
 import { hapticSuccess } from "@/lib/native";
