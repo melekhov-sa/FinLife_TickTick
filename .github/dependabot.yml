@@ -46,12 +46,21 @@ updates:
       actions:
         patterns: ["*"]
 
+  # Образ бэкенда: только патчи. Смена python:3.11 → 3.12+ для Dependabot
+  # «minor», а для нас — смена версии Python (делаем отдельно, вместе с CI).
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
+  # Образ фронта: node 22 → 24 — major, отдельной задачей.
   - package-ecosystem: docker
     directory: /frontend
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
