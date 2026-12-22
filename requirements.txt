@@ -27,7 +27,7 @@ iniconfig==2.3.0
 Mako==1.3.10
 Markdown==3.7
 MarkupSafe==3.0.3
-multidict==6.7.1
+multidict==7.3.0
 packaging==26.0
 pluggy==1.6.0
 propcache==0.4.1
