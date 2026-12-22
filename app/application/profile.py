@@ -1,7 +1,7 @@
 """
 Profile service — user profile data including XP and registration info.
 """
-from datetime import date, datetime, timezone
+from datetime import date
 
 from sqlalchemy.orm import Session
 
@@ -10,8 +10,9 @@ from app.application.xp import XpService
 from app.application.xp_analytics import XpAnalyticsService
 from app.application.xp_history import XpHistoryService
 from app.infrastructure.db.models import User
+from app.utils.clock import app_tz, today_local
 
-MSK = timezone(__import__("datetime").timedelta(hours=3))
+MSK = app_tz()
 
 _LEVEL_TITLES = [
     (12, "Архитектор"),
@@ -44,7 +45,7 @@ class ProfileService:
         """Return all data needed to render the profile page."""
         user = self.db.query(User).filter(User.id == user_id).first()
 
-        today_msk = datetime.now(MSK).date()
+        today_msk = today_local()
 
         if user and user.created_at:
             reg_date = user.created_at.date()

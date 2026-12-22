@@ -11,6 +11,7 @@ import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
 import { api } from "@/lib/api";
 import { sortWalletsByUsage } from "@/lib/walletOrder";
+import { todayISO } from "@/lib/utils";
 
 interface GoalOption {
   goal_id: number;
@@ -85,7 +86,7 @@ export function PlannedOpEditModal({ template, onClose }: Props) {
   // Каждые N периодов: freq — единица, interval — сколько их.
   // «Каждые 6 месяцев» это MONTHLY + 6.
   const [repeatEvery, setRepeatEvery] = useState("1");
-  const [activeFrom, setActiveFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [activeFrom, setActiveFrom] = useState(() => todayISO());
   const [walletId, setWalletId] = useState<number | "">(template?.wallet_id ?? "");
   const [destWalletId, setDestWalletId] = useState<number | "">(template?.destination_wallet_id ?? "");
   const [categoryId, setCategoryId] = useState<number | "">(template?.category_id ?? "");

@@ -22,6 +22,7 @@ from app.infrastructure.db.models import (
 from app.application.occurrence_dates import OP_OCC_DATE
 from app.domain.budget import Budget
 from app.readmodels.projectors.budget import BudgetProjector
+from app.utils.clock import now_local, today_local
 
 
 class BudgetValidationError(ValueError):
@@ -889,13 +890,13 @@ class BudgetViewService:
         if grain not in VALID_GRAINS:
             grain = "month"
 
-        now = datetime.now()
+        now = now_local()
         if year is None:
             year = now.year
         if month is None:
             month = now.month
         if date_param is None:
-            date_param = date_type.today()
+            date_param = today_local()
 
         range_start, range_end = self._compute_date_range(grain, date_param, year, month)
         period_label = self._period_label(grain, range_start, range_end, year, month)

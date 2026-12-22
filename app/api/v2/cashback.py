@@ -12,6 +12,7 @@ from app.api.v2.deps import get_user_id
 from app.application.cashback import compute_highlights
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import CashbackCategory, CashbackEntry, WalletBalance
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -68,7 +69,7 @@ class EntryPatch(BaseModel):
 def _parse_month(month: str | None) -> date:
     """«YYYY-MM» → 1-е число месяца. None → текущий месяц."""
     if not month:
-        today = date.today()
+        today = today_local()
         return date(today.year, today.month, 1)
     parts = month.split("-")
     if len(parts) != 2:

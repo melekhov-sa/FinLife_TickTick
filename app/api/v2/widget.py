@@ -11,9 +11,8 @@
 from __future__ import annotations
 
 import secrets
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -22,7 +21,6 @@ from sqlalchemy.orm import Session
 from app.api.v2.deps import get_user_id
 from app.application.cashback import best_per_category
 from app.application.dashboard import DashboardService
-from app.config import get_settings
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import (
     CashbackCategory,
@@ -30,6 +28,7 @@ from app.infrastructure.db.models import (
     WalletBalance,
     WidgetTokenModel,
 )
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -234,5 +233,5 @@ def get_widget(
         raise HTTPException(404, f"Неизвестный вид виджета: {kind}")
 
     account_id = _account_by_token(db, token)
-    today = datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    today = today_local()
     return builder(db, account_id, today)

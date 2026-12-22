@@ -1,7 +1,6 @@
 """GET/POST/DELETE /api/v2/body-metrics — body metrics tracker."""
-from datetime import date, datetime
+from datetime import date
 from typing import Optional
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -9,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
-from app.config import get_settings
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -49,7 +48,7 @@ def list_metrics(request: Request, metric_type: Optional[str] = None, db: Sessio
 def create_metric(body: BodyMetricCreate, request: Request, db: Session = Depends(get_db)):
     from app.infrastructure.db.models import BodyMetricModel
     user_id = get_user_id(request, db)
-    today = datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    today = today_local()
 
     metric = BodyMetricModel(
         account_id=user_id,

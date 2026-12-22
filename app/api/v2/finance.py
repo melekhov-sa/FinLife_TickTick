@@ -17,6 +17,7 @@ from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import WalletBalance, CategoryInfo, TransactionFeed, MandatoryCategory
 from app.application.category_suggest import rank_categories
 from app.application.wallet_usage import wallet_usage_counts
+from app.utils.clock import now_utc, today_local
 
 router = APIRouter()
 
@@ -220,7 +221,7 @@ def suggest_fin_categories(
         ).all()
     }
 
-    since = datetime.now() - timedelta(days=90)
+    since = now_utc() - timedelta(days=90)
     rows = (
         db.query(TransactionFeed.category_id, TransactionFeed.amount, TransactionFeed.occurred_at)
         .filter(
@@ -233,7 +234,8 @@ def suggest_fin_categories(
     )
     rows = [r for r in rows if r[0] not in system_ids]
 
-    now = datetime.now()
+    # occurred ниже приводится к naive UTC — и now тоже naive UTC
+    now = now_utc().replace(tzinfo=None)
     prepared = [
         (
             cid,
@@ -258,7 +260,7 @@ def list_fin_categories(
     cats = q.order_by(CategoryInfo.sort_order, CategoryInfo.title).all()
 
     # Top-5 frequent per type (last 30 days)
-    since = date.today() - timedelta(days=30)
+    since = today_local() - timedelta(days=30)
 
     # Служебные статьи («Прочие расходы» и подобные) в «частые» не берём:
     # туда сваливается неразобранное, по количеству они легко обходят
@@ -663,9 +665,8 @@ def aggregate_transactions(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    from datetime import date as _date
     user_id = get_user_id(request, db)
-    today = _date.today()
+    today = today_local()
     _MONTHS_RU = ["янв", "фев", "мар", "апр", "май", "июн",
                   "июл", "авг", "сен", "окт", "ноя", "дек"]
 
@@ -925,9 +926,9 @@ def suggest_category(
         return []
 
     try:
-        target_date = date.fromisoformat(body.date) if body.date else date.today()
+        target_date = date.fromisoformat(body.date) if body.date else today_local()
     except ValueError:
-        target_date = date.today()
+        target_date = today_local()
 
     # ── Обучение на исправлениях: прошлые «подсказали X → юзер выбрал Y» ─────
     from app.infrastructure.db.models import CategorySuggestLog
@@ -1382,7 +1383,7 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
             debt_id=body.debt_id,
             transaction_id=tx_id,
             amount=amount,
-            when=(tx_occurred_at.date() if tx_occurred_at else date.today()),
+            when=(tx_occurred_at.date() if tx_occurred_at else today_local()),
         )
 
     # Set list_id / budget_month on the read model (not event-sourced)

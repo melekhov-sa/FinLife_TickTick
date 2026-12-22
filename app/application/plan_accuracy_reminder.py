@@ -16,6 +16,7 @@ from app.application.plan_accuracy import (
 )
 from app.application.push_service import send_push_to_user
 from app.infrastructure.telegram import send_tg
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ def _pending_count(db: Session, user_id: int, y: int, m: int) -> int:
 
 def send_plan_accuracy_reminders(db: Session, today: date | None = None) -> int:
     """Для всех юзеров: напомнить оценить прошлый месяц. Возвращает число писем."""
-    today = today or date.today()
+    today = today or today_local()
     # только что закрытый месяц = предыдущий
     py = today.year - 1 if today.month == 1 else today.year
     pm = 12 if today.month == 1 else today.month - 1

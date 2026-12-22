@@ -8,6 +8,7 @@ import { Button } from "@/components/primitives/Button";
 import {
   useCapitalGoal, useSetCapitalGoal, useDeleteCapitalGoal,
 } from "@/hooks/useCapitalGoal";
+import { todayISO } from "@/lib/utils";
 
 function fmt(n: number) {
   return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(n));
@@ -49,7 +50,7 @@ export function CapitalGoalCard() {
     const value = Number(amount.replace(/\s/g, "").replace(",", "."));
     if (!value || value <= 0) { setError("Укажите сумму цели"); return; }
     if (!targetDate) { setError("Укажите дату"); return; }
-    if (targetDate <= new Date().toISOString().slice(0, 10)) {
+    if (targetDate <= todayISO()) {
       setError("Дата должна быть в будущем");
       return;
     }

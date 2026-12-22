@@ -10,6 +10,7 @@ from app.api.v2.deps import get_user_id
 from app.application.id_sequence import next_entity_id
 from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel, WalletBalance
 from app.application.occurrence_dates import OP_OCC_DATE, effective_date
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -166,7 +167,7 @@ def list_upcoming(request: Request, db: Session = Depends(get_db)):
     # their occurrences on the next page load.
     OccurrenceGenerator(db).generate_operation_occurrences(user_id)
 
-    today = date.today()
+    today = today_local()
     horizon = today + timedelta(days=90)
 
     rows = (
@@ -260,7 +261,7 @@ def create_planned_op(body: PlannedOpCreate, request: Request, db: Session = Dep
         except Exception:
             raise HTTPException(status_code=400, detail="Некорректная сумма")
 
-    active_from = date.fromisoformat(body.active_from) if body.active_from else date.today()
+    active_from = date.fromisoformat(body.active_from) if body.active_from else today_local()
     active_until = date.fromisoformat(body.active_until) if body.active_until else None
 
     _WEEKDAY_NAMES = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]

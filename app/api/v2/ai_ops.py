@@ -9,8 +9,6 @@ DELETE /api/v2/ai-ops/bank-refs/{ref_id} — удалить привязку
 POST /api/v2/transactions после подтверждения пользователем.
 """
 import json
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -23,7 +21,7 @@ from app.infrastructure.db.models import (
 from app.infrastructure.db.session import get_db
 from app.application.app_config import get_openai_key
 from app.application.ai_ops_parser import parse_operations, learn_from_confirmation
-from app.config import get_settings
+from app.utils.clock import now_local
 
 router = APIRouter()
 
@@ -146,7 +144,7 @@ def resolve_parse(
     ops_dicts = [op.model_dump() for op in body.ops]
     log.final_json = json.dumps(ops_dicts, ensure_ascii=False)
     log.status = "DISCARDED" if body.discarded else "RESOLVED"
-    log.resolved_at = datetime.now(ZoneInfo(get_settings().TIMEZONE))
+    log.resolved_at = now_local()
 
     learned = 0
     if not body.discarded:

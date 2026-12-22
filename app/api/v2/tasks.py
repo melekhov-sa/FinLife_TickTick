@@ -20,6 +20,7 @@ from app.api.v2.deps import get_user_id
 from app.domain.recurrence import CHAINABLE_FREQ
 from app.infrastructure.db.models import TaskModel, WorkCategory, TaskTemplateModel, TaskOccurrence, RecurrenceRuleModel, TaskProjectTagModel
 from app.application.occurrence_dates import TASK_OCC_DATE, effective_date
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -61,7 +62,7 @@ def list_tasks(
     db: Session = Depends(get_db),
 ):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
 
     q = db.query(TaskModel).filter(TaskModel.account_id == user_id)
     if status in ("ACTIVE", "DONE", "ARCHIVED"):
@@ -356,7 +357,7 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
                 title=body.title,
                 freq=body.freq or "DAILY",
                 interval=body.interval,
-                start_date=body.start_date or date.today().isoformat(),
+                start_date=body.start_date or today_local().isoformat(),
                 note=body.note,
                 active_until=body.active_until,
                 category_id=body.category_id,
@@ -457,7 +458,6 @@ def reorder_tasks(body: ReorderTasksRequest, request: Request, db: Session = Dep
 
 @router.post("/tasks/{task_id}/complete")
 def complete_task(task_id: int, request: Request, db: Session = Depends(get_db)):
-    from datetime import datetime, timezone, timedelta
     from fastapi import HTTPException
     from app.application.tasks_usecases import CompleteTaskUseCase, TaskValidationError
     from app.readmodels.projectors.xp import preview_task_xp
@@ -476,7 +476,7 @@ def complete_task(task_id: int, request: Request, db: Session = Depends(get_db))
     except TaskValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    today_msk = datetime.now(tz=timezone(timedelta(hours=3))).date()
+    today_msk = today_local()
     xp = preview_task_xp(due_date, today_msk)
     days_early = (due_date - today_msk).days if due_date and today_msk < due_date else 0
     days_overdue = (today_msk - due_date).days if due_date and today_msk > due_date else 0
@@ -520,7 +520,7 @@ def archive_task(task_id: int, request: Request, db: Session = Depends(get_db)):
 @router.get("/tasks/{task_id}", response_model=TaskItem)
 def get_task(task_id: int, request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     task = db.query(TaskModel).filter(
         TaskModel.task_id == task_id,
         TaskModel.account_id == user_id,
@@ -998,7 +998,7 @@ def list_task_templates(request: Request, db: Session = Depends(get_db), archive
         cats = db.query(WorkCategory).filter(WorkCategory.category_id.in_(cat_ids)).all()
         emoji_map = {c.category_id: c.emoji for c in cats if c.emoji}
 
-    today = date.today()
+    today = today_local()
     next_occ_rows = (
         db.query(TaskOccurrence.template_id, func.min(TASK_OCC_DATE).label("next_date"))
         .filter(

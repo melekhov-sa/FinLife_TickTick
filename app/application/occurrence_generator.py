@@ -13,6 +13,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ from app.infrastructure.db.models import (
 
 def _get_window() -> tuple[date, date]:
     """Generation window: [today-30, max(today+90, Dec 31 of current year)]."""
-    today = date.today()
+    today = today_local()
     window_start = today - timedelta(days=30)
     window_end = max(today + timedelta(days=90), date(today.year, 12, 31))
     return window_start, window_end
@@ -280,7 +281,7 @@ class OccurrenceGenerator:
         if not events:
             return 0
 
-        today = date.today()
+        today = today_local()
         window_start = today
         window_end = today + timedelta(days=90)
         count = 0

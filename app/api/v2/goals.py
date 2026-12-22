@@ -30,6 +30,7 @@ from app.infrastructure.db.models import (
     WalletBalance,
 )
 from app.infrastructure.db.session import get_db
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -400,9 +401,8 @@ class PreviewSavingPlanBody(BaseModel):
 
 
 def _this_month() -> str:
-    from datetime import date as date_type
 
-    today = date_type.today()
+    today = today_local()
     return month_key(today.year, today.month)
 
 

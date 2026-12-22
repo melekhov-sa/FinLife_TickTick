@@ -29,12 +29,13 @@ from app.infrastructure.db.models import (
     OperationOccurrence, OperationTemplateModel,
 )
 from app.application.occurrence_dates import OP_OCC_DATE
+from app.utils.clock import local_date, local_date_of, local_day_bounds, today_local
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 
 def _default_period() -> str:
-    t = date.today()
+    t = today_local()
     return f"{t.year:04d}-{t.month:02d}"
 
 
@@ -117,7 +118,7 @@ def analytics_productivity(
 
 def _analytics_productivity_impl(request: Request, db: Session):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     d30 = today - timedelta(days=30)
     d7 = today - timedelta(days=7)
 
@@ -317,7 +318,7 @@ def _analytics_productivity_impl(request: Request, db: Session):
 @router.get("/activity-heatmap")
 def activity_heatmap(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     start = today - timedelta(days=364)
 
     rows = (
@@ -329,8 +330,9 @@ def activity_heatmap(request: Request, db: Session = Depends(get_db)):
 
     if not activity:
         task_rows = (
-            db.query(func.date(TaskModel.completed_at).label("d"), func.count().label("cnt"))
-            .filter(TaskModel.account_id == user_id, TaskModel.status == "DONE", TaskModel.completed_at >= start)
+            db.query(local_date(TaskModel.completed_at).label("d"), func.count().label("cnt"))
+            .filter(TaskModel.account_id == user_id, TaskModel.status == "DONE",
+                    TaskModel.completed_at >= local_day_bounds(start)[0])
             .group_by("d").all()
         )
         habit_rows = (
@@ -365,7 +367,7 @@ def wallet_balances_analytics(request: Request, currency: str = Query(default="R
     wallet_list = [{"title": w.title, "balance": float(w.balance)} for w in wallets]
     total = sum(float(w.balance) for w in wallets)
 
-    today = date.today()
+    today = today_local()
     m12 = today.replace(day=1) - timedelta(days=365)
     monthly_flow = (
         db.query(
@@ -391,7 +393,7 @@ def wallet_balances_analytics(request: Request, currency: str = Query(default="R
 @router.get("/spending-by-weekday")
 def spending_by_weekday(request: Request, currency: str = Query(default="RUB"), db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    d90 = date.today() - timedelta(days=90)
+    d90 = today_local() - timedelta(days=90)
     rows = (
         db.query(
             extract("dow", TransactionFeed.occurred_at).label("dow"),
@@ -417,7 +419,7 @@ def spending_by_weekday(request: Request, currency: str = Query(default="RUB"), 
 @router.get("/subscriptions-analytics")
 def subscriptions_analytics(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     subs = db.query(SubscriptionModel).filter(SubscriptionModel.account_id == user_id, SubscriptionModel.is_archived == False).all()
     members = db.query(SubscriptionMemberModel).filter(SubscriptionMemberModel.account_id == user_id, SubscriptionMemberModel.is_archived == False).all()
     member_map: dict[int, list] = {}
@@ -445,7 +447,7 @@ def subscriptions_analytics(request: Request, db: Session = Depends(get_db)):
 @router.get("/habits-matrix")
 def habits_matrix(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     d30 = today - timedelta(days=29)
     habits = db.query(HabitModel.id, HabitModel.title).filter(HabitModel.account_id == user_id, HabitModel.is_archived == False).order_by(HabitModel.title).all()
     occurrences = db.query(HabitOccurrence.habit_id, HabitOccurrence.scheduled_date, HabitOccurrence.status).filter(
@@ -484,7 +486,7 @@ def goals_progress(request: Request, db: Session = Depends(get_db)):
 @router.get("/productivity-by-weekday")
 def productivity_by_weekday(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    d90 = date.today() - timedelta(days=90)
+    d90 = today_local() - timedelta(days=90)
     rows = db.query(extract("dow", TaskModel.completed_at).label("dow"), func.count().label("cnt")).filter(
         TaskModel.account_id == user_id, TaskModel.status == "DONE", TaskModel.completed_at >= d90).group_by("dow").all()
     WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
@@ -499,7 +501,7 @@ def productivity_by_weekday(request: Request, db: Session = Depends(get_db)):
 @router.get("/month-comparison")
 def month_comparison(request: Request, currency: str = Query(default="RUB"), db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     cur_start = today.replace(day=1)
     prev_start = (cur_start - timedelta(days=1)).replace(day=1)
 
@@ -618,7 +620,7 @@ def activity_feed(
 @router.get("/tasks-overview")
 def tasks_overview(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
 
     # ── Period boundaries ────────────────────────────────────────────────────
     cur_start = today.replace(day=1)
@@ -652,7 +654,7 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
     on_time = sum(
         1 for t in with_due
         if t.completed_at and t.due_date
-        and t.completed_at.date() <= t.due_date
+        and local_date_of(t.completed_at) <= t.due_date
     )
     on_time_rate = round(on_time / len(with_due) * 100) if with_due else None
 
@@ -668,7 +670,7 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
     )
 
     # ── Heatmap: 91 days daily task completion ───────────────────────────────
-    _heatmap_day = func.date(TaskModel.completed_at)
+    _heatmap_day = local_date(TaskModel.completed_at)
     heatmap_raw = (
         db.query(
             _heatmap_day.label("day"),
@@ -677,7 +679,7 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
         .filter(
             TaskModel.account_id == user_id,
             TaskModel.status == "DONE",
-            TaskModel.completed_at >= d91,
+            TaskModel.completed_at >= local_day_bounds(d91)[0],
         )
         .group_by(_heatmap_day)
         .all()
@@ -899,7 +901,7 @@ def budget_stats(
     db: Session = Depends(get_db),
 ):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
 
     # Window for KPI/categories; trend chart always shows 12M for context
     months_window = _months_back(today, months)

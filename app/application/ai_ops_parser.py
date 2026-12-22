@@ -16,7 +16,6 @@ import logging
 import re
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +24,7 @@ from app.infrastructure.db.models import (
     WalletBalance, CategoryInfo, GoalInfo, SubscriptionModel,
     MerchantRule, WalletBankRef, TransactionFeed,
 )
+from app.utils.clock import now_local, today_local
 
 logger = logging.getLogger(__name__)
 
@@ -334,8 +334,7 @@ def parse_operations(
 ) -> dict:
     """Разобрать текст в предложенные операции. Возвращает dict для ответа API."""
     refs = load_user_refs(db, account_id)
-    tz = ZoneInfo(get_settings().TIMEZONE)
-    today = datetime.now(tz).date()
+    today = today_local()
 
     engine = "llm"
     proposals: list[dict] = []
@@ -393,7 +392,7 @@ def learn_from_confirmation(
 ) -> int:
     """Самообучение: upsert merchant_rules по подтверждённым операциям."""
     learned = 0
-    now = datetime.now(ZoneInfo(get_settings().TIMEZONE))
+    now = now_local()
     for op in confirmed_ops:
         mkey = (op.get("merchant") or "").lower().strip()
         cat_id = op.get("category_id")

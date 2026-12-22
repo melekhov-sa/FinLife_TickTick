@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import DebtModel, DebtPaymentModel
 from app.api.v2.deps import get_user_id
+from app.utils.clock import today_local
 
 router = APIRouter(prefix="/debts", tags=["debts"])
 
@@ -107,7 +108,7 @@ def _serialize(d: DebtModel, paid: Decimal, payments: list[DebtPaymentModel] | N
         "note": d.note or "",
         "status": d.status,
         "overdue": bool(
-            d.status == "OPEN" and d.due_date and d.due_date < date.today()
+            d.status == "OPEN" and d.due_date and d.due_date < today_local()
         ),
     }
     if payments is not None:
@@ -199,7 +200,7 @@ def create_debt(body: DebtIn, request: Request, db: Session = Depends(get_db)):
         contact_id=body.contact_id,
         amount=_parse_amount(body.amount),
         currency=(body.currency or "RUB").upper()[:3],
-        opened_date=_parse_date(body.opened_date, "opened_date") or date.today(),
+        opened_date=_parse_date(body.opened_date, "opened_date") or today_local(),
         due_date=_parse_date(body.due_date, "due_date"),
         note=body.note or "",
     )

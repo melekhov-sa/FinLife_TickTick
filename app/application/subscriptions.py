@@ -11,6 +11,7 @@ from app.infrastructure.db.models import (
     SubscriptionModel, SubscriptionMemberModel, SubscriptionCoverageModel,
     TransactionFeed, ContactModel, WalletBalance,
 )
+from app.utils.clock import today_local
 
 
 class SubscriptionValidationError(ValueError):
@@ -688,7 +689,7 @@ class CompensateSubscriptionUseCase:
         if not new_paid_until:
             raise SubscriptionValidationError("Укажите дату «оплачено до»")
 
-        if new_paid_until <= date.today():
+        if new_paid_until <= today_local():
             raise SubscriptionValidationError(
                 "Дата «оплачено до» должна быть позже сегодняшней"
             )
@@ -1049,7 +1050,7 @@ def compute_subscriptions_overview(
     }
     """
     if today is None:
-        today = date.today()
+        today = today_local()
 
     if not sub_ids:
         return {}

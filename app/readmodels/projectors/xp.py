@@ -14,12 +14,13 @@ Level formula: level N requires 100 * N² XP to complete.
   Level 3 → 4:  900 XP
   ...
 """
-from datetime import date, datetime, timezone, timedelta
+from datetime import date, timezone
 
 from app.readmodels.projectors.base import BaseProjector
 from app.infrastructure.db.models import UserXpState, XpEvent, EventLog
+from app.utils.clock import app_tz
 
-MSK = timezone(timedelta(hours=3))
+MSK = app_tz()
 
 BASE_TASK_COMPLETED_XP = 10
 BONUS_EARLY_COMPLETE_XP = 2

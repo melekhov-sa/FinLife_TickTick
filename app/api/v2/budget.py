@@ -3,7 +3,6 @@ GET /api/v2/budget?year=YYYY&month=M  — plan-vs-actual summary for one month.
 GET /api/v2/budget/matrix             — full multi-period budget matrix.
 POST /api/v2/budget/plan              — save plan lines for a month.
 """
-from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -12,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -31,7 +31,7 @@ def budget_summary(
     from app.application.budget_matrix import BudgetMatrixService
 
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     year = year or today.year
     month = month or today.month
 
@@ -139,7 +139,7 @@ def budget_matrix(
     from datetime import date as date_type
 
     user_id = get_user_id(request, db)
-    today = date_type.today()
+    today = today_local()
 
     if year is None:
         year = today.year
@@ -547,12 +547,12 @@ def plan_suggestion(
     похожести: каждый месяц весит числом близких (±15%) месяцев — та сумма,
     что повторяется чаще, и получается.
     """
-    from datetime import date as _date, datetime as _dt
+    from datetime import datetime as _dt
     from sqlalchemy import func as _f, cast as _cast, TIMESTAMP as _TS, extract as _ex
     from app.infrastructure.db.models import TransactionFeed
 
     user_id = get_user_id(request, db)
-    today = _date.today()
+    today = today_local()
 
     # окно: 6 месяцев до текущего (текущий незакрытый не берём)
     cur = (today.year, today.month)

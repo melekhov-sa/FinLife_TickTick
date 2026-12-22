@@ -5,6 +5,7 @@ from app.readmodels.projectors.base import BaseProjector
 from app.infrastructure.db.models import (
     HabitModel, HabitOccurrence, RecurrenceRuleModel, EventLog
 )
+from app.utils.clock import today_local
 
 STREAK_LOOKBACK_DAYS = 365
 MAX_OCCURRENCES_FOR_STREAK = 500
@@ -122,7 +123,7 @@ class HabitsProjector(BaseProjector):
             HabitModel.habit_id == habit_id
         ).first()
         if habit:
-            today = date.today()
+            today = today_local()
             cs, bs, d30 = self._compute_streaks(habit.account_id, habit_id, habit.rule_id, today)
             habit.current_streak = cs
             habit.best_streak = bs
@@ -151,7 +152,7 @@ class HabitsProjector(BaseProjector):
         habit_id = payload["habit_id"]
         habit = self.db.query(HabitModel).filter(HabitModel.habit_id == habit_id).first()
         if habit:
-            today = date.today()
+            today = today_local()
             cs, bs, d30 = self._compute_streaks(habit.account_id, habit_id, habit.rule_id, today)
             habit.current_streak = cs
             habit.best_streak = bs

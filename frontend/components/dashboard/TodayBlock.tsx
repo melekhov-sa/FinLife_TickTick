@@ -32,7 +32,7 @@ import { hapticTick } from "@/lib/native";
 import { useCreateTask, useReorderTasks } from "@/hooks/useTasks";
 import { useCompleteEvent, useUncompleteEvent } from "@/hooks/useEvents";
 import { isCompletable, completeTaskLike, uncompleteTaskLike, type CompletableKind } from "@/lib/completion";
-import { pluralizeYears } from "@/lib/utils";
+import { dateToISO, pluralizeYears } from "@/lib/utils";
 import type { TodayBlock as TodayBlockType, DashboardItem, UpcomingPayment } from "@/types/api";
 import { CreateOperationModal } from "@/components/modals/lazy";
 import { CreateTaskModal } from "@/components/modals/lazy";
@@ -550,7 +550,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
   function getTomorrowISO(): string {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().split("T")[0];
+    return dateToISO(d);
   }
 
   const { data: tomorrowPlan } = useQuery({

@@ -26,6 +26,7 @@ from app.infrastructure.db.models import (
     EfficiencySnapshot,
     EfficiencySnapshotItem,
 )
+from app.utils.clock import local_date_of
 
 
 # ── Normalisation helpers (pure, testable in isolation) ──────────────────────
@@ -161,7 +162,7 @@ class EfficiencyService:
         ontime_items: list[dict] = []
         on_time_count = 0
         for t in completed_tasks:
-            completed_day = t.completed_at.date() if hasattr(t.completed_at, "date") else t.completed_at
+            completed_day = local_date_of(t.completed_at) if isinstance(t.completed_at, datetime) else t.completed_at
             if completed_day <= t.due_date:
                 on_time_count += 1
             else:

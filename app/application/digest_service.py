@@ -5,7 +5,6 @@ Morning (08:00 MSK): what's planned for today.
 Evening (21:00 MSK): what was accomplished.
 """
 import logging
-from datetime import date
 
 from sqlalchemy import distinct
 from sqlalchemy.exc import IntegrityError
@@ -15,6 +14,7 @@ from app.infrastructure.db.models import User, PushSubscription, DigestDispatchL
 from app.application.occurrence_generator import OccurrenceGenerator
 from app.application.dashboard import DashboardService
 from app.application.push_service import send_push_to_user
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ def send_morning_digest(db: Session) -> int:
         logger.info("Morning digest: no users to notify")
         return 0
 
-    today = date.today()
+    today = today_local()
     total_sent = 0
 
     for user_id in user_ids:
@@ -135,7 +135,7 @@ def send_evening_digest(db: Session) -> int:
         logger.info("Evening digest: no users to notify")
         return 0
 
-    today = date.today()
+    today = today_local()
     total_sent = 0
 
     for user_id in user_ids:

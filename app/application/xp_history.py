@@ -4,13 +4,14 @@ XP History service — read-side queries for XP events with descriptions.
 from __future__ import annotations
 
 import math
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import XpEvent, EventLog
+from app.utils.clock import app_tz
 
-MSK = timezone(timedelta(hours=3))
+MSK = app_tz()
 
 # Maps event_log reason → base human-readable label
 XP_TYPE_LABELS: dict[str, str] = {

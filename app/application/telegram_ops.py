@@ -17,21 +17,19 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.application.ai_ops_parser import parse_operations, learn_from_confirmation
 from app.application.app_config import get_openai_key
-from app.config import get_settings
 from app.infrastructure.db.models import (
     AiParseLog,
     CategoryInfo,
     WalletBalance,
 )
 from app.infrastructure.telegram import tg_api
+from app.utils.clock import now_local
 
 logger = logging.getLogger(__name__)
 
@@ -201,7 +199,7 @@ def handle_callback(db: Session, account_id: int, bot_token: str, cq: dict) -> b
         done("Уже обработано")
         return True
 
-    now = datetime.now(ZoneInfo(get_settings().TIMEZONE))
+    now = now_local()
 
     if action == "skip":
         log.status = "DISCARDED"

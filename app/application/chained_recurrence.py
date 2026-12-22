@@ -12,7 +12,7 @@
 interval. Месяцы и годы считаются календарно: см. shift_by_freq.
 """
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy.exc import IntegrityError
@@ -25,6 +25,7 @@ from app.infrastructure.db.models import (
     TaskOccurrence,
     TaskTemplateModel,
 )
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ MAX_DATE_PROBE_DAYS = 31
 
 
 def _local_today() -> date:
-    return datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    return today_local()
 
 
 def _anchor_date(occ: TaskOccurrence) -> date:

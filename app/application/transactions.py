@@ -1,10 +1,11 @@
 """
 Transaction use cases - business logic for transaction operations
 """
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
 from decimal import Decimal
+from app.utils.clock import app_tz, now_local
 
-MSK = timezone(timedelta(hours=3))
+MSK = app_tz()
 from sqlalchemy.orm import Session
 from sqlalchemy import func, cast, Integer
 
@@ -108,7 +109,7 @@ class CreateTransactionUseCase:
             )
 
         transaction_id = self._generate_transaction_id()
-        occurred_at = occurred_at or datetime.now(MSK)
+        occurred_at = occurred_at or now_local()
 
         event_payload = Transaction.create_income(
             account_id=account_id,
@@ -188,7 +189,7 @@ class CreateTransactionUseCase:
             )
 
         transaction_id = self._generate_transaction_id()
-        occurred_at = occurred_at or datetime.now(MSK)
+        occurred_at = occurred_at or now_local()
 
         event_payload = Transaction.create_expense(
             account_id=account_id,
@@ -339,7 +340,7 @@ class CreateTransactionUseCase:
                 )
 
         transaction_id = self._generate_transaction_id()
-        occurred_at = occurred_at or datetime.now(MSK)
+        occurred_at = occurred_at or now_local()
 
         event_payload = Transaction.create_transfer(
             account_id=account_id,

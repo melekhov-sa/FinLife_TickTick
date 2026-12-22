@@ -12,6 +12,7 @@ from app.api.v2.deps import get_user_id
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import CounterModel, CounterEntryModel
 from app.application.counters import compute_stats
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -86,7 +87,7 @@ def list_counters(
     db: Session = Depends(get_db),
     user_id: int = Depends(get_user_id),
 ):
-    today = date.today()
+    today = today_local()
     counters = (
         db.query(CounterModel)
         .filter(
@@ -131,7 +132,7 @@ def create_counter(
     db.add(counter)
     db.commit()
     db.refresh(counter)
-    return _to_out(db, counter, date.today())
+    return _to_out(db, counter, today_local())
 
 
 @router.patch("/counters/{counter_id}", response_model=CounterOut)
@@ -158,7 +159,7 @@ def update_counter(
         counter.sort_order = body.sort_order
     db.commit()
     db.refresh(counter)
-    return _to_out(db, counter, date.today())
+    return _to_out(db, counter, today_local())
 
 
 @router.delete("/counters/{counter_id}", status_code=204)
@@ -184,12 +185,12 @@ def increment_counter(
     entry = CounterEntryModel(
         counter_id=counter.id,
         account_id=user_id,
-        recorded_date=date.today(),
+        recorded_date=today_local(),
         delta=1,
     )
     db.add(entry)
     db.commit()
-    return _to_out(db, counter, date.today())
+    return _to_out(db, counter, today_local())
 
 
 @router.post("/counters/{counter_id}/decrement", response_model=CounterOut)
@@ -201,7 +202,7 @@ def decrement_counter(
     counter = _get_counter(db, counter_id, user_id)
     if counter.mode != "manual":
         raise HTTPException(400, "Only manual counters can be decremented")
-    today = date.today()
+    today = today_local()
     stats = compute_stats(db, counter, today)
     if stats["current_count"] <= 0:
         raise HTTPException(400, "Counter is already at 0")

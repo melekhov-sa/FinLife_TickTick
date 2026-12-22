@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import SubscriptionModel, SubscriptionMemberModel, ContactModel
 from app.infrastructure.db.session import get_db
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -37,7 +38,7 @@ def get_subscriptions(
     db: Session = Depends(get_db),
     include_archived: bool = Query(False),
 ):
-    today = date.today()
+    today = today_local()
 
     q = db.query(SubscriptionModel).filter(SubscriptionModel.account_id == user_id)
     if not include_archived:

@@ -8,7 +8,7 @@ handle_update(db, tg, update) — разбирает апдейт и отвеч�
   /balance — балансы кошельков
 """
 import logging
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.models import TelegramSettings, WalletBalance
 from app.infrastructure.crypto import encrypt, decrypt
 from app.infrastructure.telegram import tg_api
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ def _cmd_today(db: Session, user_id: int) -> str:
         OccurrenceGenerator(db).generate_all(user_id)
     except Exception:
         logger.warning("today: occurrence generation failed", exc_info=True)
-    block = DashboardService(db).get_today_block(user_id, date.today())
+    block = DashboardService(db).get_today_block(user_id, today_local())
 
     lines = ["📋 <b>План на сегодня</b>", ""]
     if not block["active"] and not block["overdue"]:
@@ -73,7 +74,7 @@ def _cmd_today(db: Session, user_id: int) -> str:
 def _cmd_budget(db: Session, user_id: int) -> str:
     from app.application.budget import build_budget_view
 
-    today = date.today()
+    today = today_local()
     view = build_budget_view(db, user_id, today.year, today.month)
     t = view["totals"]
 

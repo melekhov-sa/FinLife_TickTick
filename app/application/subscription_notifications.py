@@ -16,6 +16,7 @@ from app.infrastructure.db.models import (
     ContactModel, User,
 )
 from app.application.notify import VIA_NONE, deliver
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def check_subscription_notifications(db: Session, today: date | None = None) -> 
     Returns total number of push notifications sent.
     """
     if today is None:
-        today = date.today()
+        today = today_local()
 
     # Find all subscriptions with notifications enabled
     subs = db.query(SubscriptionModel).filter(

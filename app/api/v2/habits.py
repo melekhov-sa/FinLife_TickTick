@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import HabitModel, WorkCategory, HabitOccurrence
 from app.infrastructure.db.session import get_db
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -52,7 +53,7 @@ def get_habits(
     db: Session = Depends(get_db),
     include_archived: bool = Query(False),
 ):
-    today = date.today()
+    today = today_local()
     history_start = today - timedelta(days=HISTORY_DAYS - 1)
 
     q = db.query(HabitModel).filter(HabitModel.account_id == user_id)
@@ -129,7 +130,7 @@ def get_habits(
 def _get_or_create_today_occurrence(
     habit_id: int, user_id: int, db: Session
 ) -> HabitOccurrence:
-    today = date.today()
+    today = today_local()
     occ = db.query(HabitOccurrence).filter(
         HabitOccurrence.habit_id == habit_id,
         HabitOccurrence.account_id == user_id,
@@ -273,7 +274,7 @@ class CreateHabitRequest(BaseModel):
 def create_habit(body: CreateHabitRequest, request: Request, db: Session = Depends(get_db)):
     from app.application.habits import CreateHabitUseCase, HabitValidationError
     user_id = get_user_id(request, db)
-    start = body.start_date or date.today().isoformat()
+    start = body.start_date or today_local().isoformat()
     try:
         habit_id = CreateHabitUseCase(db).execute(
             account_id=user_id,

@@ -5,6 +5,7 @@ import { X, Search, Star } from "lucide-react";
 import { useCreateMedia, useUpdateMedia, useLookupMedia, type MediaEntry, type LookupResult } from "@/hooks/useMedia";
 import { api } from "@/lib/api";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
+import { todayISO } from "@/lib/utils";
 
 type MediaType = "movie" | "series";
 type Status = "want" | "in_progress" | "done";
@@ -131,7 +132,7 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
       release_date_source: releaseDate ? releaseDateSource : null,
       episodes_total: type === "series" ? Number(episodesTotal) || 1 : 1,
       episodes_every: type === "series" ? episodesEvery : null,
-      finished_at: status === "done" ? new Date().toISOString().slice(0, 10) : null,
+      finished_at: status === "done" ? todayISO() : null,
       kp_id: selected?.kp_id ?? null,
     };
 

@@ -17,6 +17,7 @@ from app.infrastructure.db.models import DigestModel
 from app.application.digests import (
     iso_week_key, parse_week_key, generate_and_save_weekly_digest,
 )
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -163,9 +164,8 @@ def backfill_digests(
 
     if body.period_type != "week":
         raise HTTPException(status_code=400, detail="Only week period_type is supported")
-    from datetime import date
     count = min(body.count, 52)
-    today = date.today()
+    today = today_local()
     days_since_sunday = (today.weekday() + 1) % 7
     last_sunday = today - timedelta(days=days_since_sunday)
     generated: list[str] = []

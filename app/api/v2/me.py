@@ -1,6 +1,4 @@
 """GET /api/v2/me — current authenticated user."""
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -12,8 +10,8 @@ from app.api.v2.deps import get_current_user
 from app.infrastructure.db.models import (
     User, EventOccurrenceModel, CalendarEventModel, WorkCategory,
 )
-from app.config import get_settings
 from app.application.app_config import get_openai_key
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -35,7 +33,7 @@ class UserMeResponse(BaseModel):
 
 def _vacation_today(db: Session, account_id: int) -> tuple[bool, str | None]:
     """Today is a vacation day if an event in category «Отпуск» covers it."""
-    today = datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    today = today_local()
     rows = (
         db.query(EventOccurrenceModel, WorkCategory)
         .join(CalendarEventModel, CalendarEventModel.event_id == EventOccurrenceModel.event_id)

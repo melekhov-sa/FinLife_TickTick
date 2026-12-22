@@ -21,8 +21,22 @@ export function pluralizeYears(n: number): string {
  * и после полуночи по Москве подставил бы вчерашний день.
  */
 export function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate(),
-  ).padStart(2, "0")}`;
+  return dateToISO(new Date());
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Дата устройства (местные поля) → YYYY-MM-DD.
+ *
+ * Не d.toISOString().slice(0, 10): для местной полуночи в Москве это
+ * 21:00 UTC предыдущего дня — дата съезжает на сутки назад.
+ */
+export function dateToISO(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** Дата, собранная через Date.UTC(...) (UTC-поля) → YYYY-MM-DD. */
+export function utcDateToISO(d: Date): string {
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }

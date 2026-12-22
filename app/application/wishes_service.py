@@ -2,10 +2,11 @@
 Service for wishes filtering and calculations
 """
 from decimal import Decimal
-from datetime import datetime, timedelta
+from datetime import timedelta
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from app.infrastructure.db.models import WishModel
+from app.utils.clock import now_local
 
 
 class WishesService:
@@ -26,7 +27,7 @@ class WishesService:
 
         # Period filter
         if period != "all":
-            now = datetime.now()
+            now = now_local()
             if period == "14days":
                 date_limit = (now + timedelta(days=14)).date()
                 query = query.filter(or_(

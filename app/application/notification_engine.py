@@ -9,8 +9,7 @@ Architecture:
 """
 import logging
 import requests
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, timedelta
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -32,6 +31,7 @@ from app.infrastructure.db.models import (
     DigestModel,
 )
 from app.application.occurrence_dates import OP_OCC_DATE
+from app.utils.clock import now_local, on_local_day, today_local
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ def _is_duplicate(
             NotificationModel.rule_code == rule_code,
             NotificationModel.entity_type == entity_type,
             NotificationModel.entity_id == entity_id,
-            func.date(NotificationModel.created_at) == today,
+            on_local_day(NotificationModel.created_at, today),
         )
         .first()
         is not None
@@ -363,7 +363,7 @@ class NotificationEngine:
 
     def run(self, today: date | None = None) -> None:
         """Generate notifications for all users for the given date."""
-        today = today or date.today()
+        today = today or today_local()
         users = self.db.query(User).all()
         enabled_rules = {
             r.code
@@ -502,7 +502,7 @@ def _telegram_delivered(db: Session, notification_id: int) -> bool:
 
 def dispatch_pending_deliveries(db: Session) -> None:
     """Process all pending deliveries, respecting quiet hours for external channels."""
-    now = datetime.now(tz=ZoneInfo("Europe/Moscow"))
+    now = now_local()
     pending = (
         db.query(NotificationDelivery)
         .filter_by(status="pending")

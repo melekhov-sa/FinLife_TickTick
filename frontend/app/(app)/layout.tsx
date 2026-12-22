@@ -24,6 +24,7 @@ import {
 } from "@/lib/native";
 import { useRouter } from "next/navigation";
 import type { DashboardItem } from "@/types/api";
+import { todayISO } from "@/lib/utils";
 
 // Онбординг показывается один раз в жизни, оверлей уровня — изредка:
 // незачем грузить их код при каждом старте.
@@ -138,7 +139,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
   }>({
     queryKey: ["native-plan-reminders"],
     queryFn: () => {
-      const iso = new Date().toISOString().slice(0, 10);
+      const iso = todayISO();
       return api.get(`/api/v2/plan?start_date=${iso}&range=3`);
     },
     enabled: typeof window !== "undefined" && isNative(),

@@ -13,6 +13,7 @@ import logging
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +116,7 @@ def _run_weekly_digest_job():
     """Sunday 18:00 MSK (15:00 UTC) — generate weekly digests for all users."""
     from app.infrastructure.db.session import get_session_factory
     from app.application.digests import generate_and_save_weekly_digest, iso_week_key
-    from datetime import date, timedelta
+    from datetime import timedelta
 
     Session = get_session_factory()
     db = Session()
@@ -125,7 +126,7 @@ def _run_weekly_digest_job():
         # The week that just ended is the previous Monday-Sunday.
         # Snap to last Sunday regardless of which weekday the job actually fires
         # (guards against container restart drift into Monday).
-        today = date.today()
+        today = today_local()
         days_since_last_sunday = (today.weekday() + 1) % 7  # 0 if Sun, 1 if Mon, ...
         last_sunday = today - timedelta(days=days_since_last_sunday)
         week_start = last_sunday - timedelta(days=6)
@@ -184,9 +185,8 @@ def _run_event_autocomplete():
 
 def _run_calendar_refresh():
     """Refresh the production-calendar DB cache for current + next year."""
-    from datetime import date
     from app.application.production_calendar import refresh_year
-    today = date.today()
+    today = today_local()
     for year in (today.year, today.year + 1):
         try:
             refresh_year(year)

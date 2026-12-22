@@ -8,7 +8,7 @@ Or call dispatch_due_reminders(db) from your own scheduler.
 """
 import logging
 import requests
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -23,9 +23,10 @@ from app.infrastructure.db.models import (
 )
 from app.infrastructure.telegram import TG_SENT, send_tg
 from app.application.notify import VIA_NONE, deliver
+from app.utils.clock import app_tz, now_local
 
 logger = logging.getLogger(__name__)
-MSK = timezone(timedelta(hours=3))
+MSK = app_tz()
 
 
 def dispatch_due_reminders(db: Session) -> int:
@@ -34,7 +35,7 @@ def dispatch_due_reminders(db: Session) -> int:
 
     Returns the number of push notifications successfully sent.
     """
-    now_msk = datetime.now(MSK)
+    now_msk = now_local()
     total_sent = 0
 
     total_sent += _dispatch_task_reminders(db, now_msk)

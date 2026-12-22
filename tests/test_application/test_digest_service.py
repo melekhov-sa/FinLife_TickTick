@@ -51,9 +51,8 @@ class TestDigestServiceDedup:
         with patch("app.application.digest_service.OccurrenceGenerator") as mock_gen, \
              patch("app.application.digest_service.DashboardService") as mock_dash, \
              patch("app.application.digest_service.send_push_to_user") as mock_push, \
-             patch("app.application.digest_service.date") as mock_date:
+             patch("app.application.digest_service.today_local", return_value=TODAY):
 
-            mock_date.today.return_value = TODAY
 
             mock_gen.return_value.generate_all.return_value = {}
             mock_dash.return_value.get_today_block.return_value = {
@@ -80,9 +79,8 @@ class TestDigestServiceDedup:
 
         with patch("app.application.digest_service.DashboardService") as mock_dash, \
              patch("app.application.digest_service.send_push_to_user") as mock_push, \
-             patch("app.application.digest_service.date") as mock_date:
+             patch("app.application.digest_service.today_local", return_value=TODAY):
 
-            mock_date.today.return_value = TODAY
 
             mock_dash.return_value.get_today_block.return_value = {
                 "active": [],
@@ -109,9 +107,8 @@ class TestDigestServiceDedup:
         with patch("app.application.digest_service.OccurrenceGenerator") as mock_gen, \
              patch("app.application.digest_service.DashboardService") as mock_dash, \
              patch("app.application.digest_service.send_push_to_user") as mock_push, \
-             patch("app.application.digest_service.date") as mock_date:
+             patch("app.application.digest_service.today_local", return_value=TODAY):
 
-            mock_date.today.return_value = TODAY
 
             mock_gen.return_value.generate_all.return_value = {}
             mock_dash.return_value.get_today_block.return_value = {
@@ -139,9 +136,8 @@ class TestDigestServiceDedup:
         with patch("app.application.digest_service.OccurrenceGenerator") as mock_gen, \
              patch("app.application.digest_service.DashboardService") as mock_dash, \
              patch("app.application.digest_service.send_push_to_user") as mock_push, \
-             patch("app.application.digest_service.date") as mock_date:
+             patch("app.application.digest_service.today_local", return_value=TODAY):
 
-            mock_date.today.return_value = TODAY
             mock_gen.return_value.generate_all.return_value = {}
             mock_dash.return_value.get_today_block.return_value = {
                 "active": [],

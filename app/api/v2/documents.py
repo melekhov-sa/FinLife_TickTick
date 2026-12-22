@@ -1,7 +1,6 @@
 """GET/POST/PATCH/DELETE /api/v2/documents — personal document expiry tracking."""
-from datetime import date, datetime
+from datetime import date
 from typing import Optional
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -9,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
-from app.config import get_settings
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -74,7 +73,7 @@ def _enrich(doc, today: date) -> DocumentOut:
 def list_documents(request: Request, include_archived: bool = False, db: Session = Depends(get_db)):
     from app.infrastructure.db.models import DocumentModel
     user_id = get_user_id(request, db)
-    today = datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    today = today_local()
 
     q = db.query(DocumentModel).filter(DocumentModel.account_id == user_id)
     if not include_archived:
@@ -87,7 +86,7 @@ def list_documents(request: Request, include_archived: bool = False, db: Session
 def create_document(body: DocumentCreate, request: Request, db: Session = Depends(get_db)):
     from app.infrastructure.db.models import DocumentModel
     user_id = get_user_id(request, db)
-    today = datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    today = today_local()
 
     doc = DocumentModel(
         account_id=user_id,
@@ -108,7 +107,7 @@ def create_document(body: DocumentCreate, request: Request, db: Session = Depend
 def update_document(doc_id: int, body: DocumentUpdate, request: Request, db: Session = Depends(get_db)):
     from app.infrastructure.db.models import DocumentModel
     user_id = get_user_id(request, db)
-    today = datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    today = today_local()
 
     doc = db.query(DocumentModel).filter(
         DocumentModel.id == doc_id, DocumentModel.account_id == user_id
@@ -142,7 +141,7 @@ def archive_document(doc_id: int, request: Request, db: Session = Depends(get_db
 def restore_document(doc_id: int, request: Request, db: Session = Depends(get_db)):
     from app.infrastructure.db.models import DocumentModel
     user_id = get_user_id(request, db)
-    today = datetime.now(ZoneInfo(get_settings().TIMEZONE)).date()
+    today = today_local()
 
     doc = db.query(DocumentModel).filter(
         DocumentModel.id == doc_id, DocumentModel.account_id == user_id

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { useCreateBodyMetric } from "@/hooks/useBodyMetrics";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
+import { todayISO } from "@/lib/utils";
 
 type MetricType = "weight" | "pressure" | "pulse";
 
@@ -21,7 +22,7 @@ interface Props {
 export function AddMetricModal({ defaultType, onClose }: Props) {
   const { inset: kbInset } = useKeyboardInset();
   const [type, setType] = useState<MetricType>(defaultType);
-  const [dateVal, setDateVal] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dateVal, setDateVal] = useState(() => todayISO());
   const [value, setValue] = useState("");
   const [value2, setValue2] = useState("");
   const [note, setNote] = useState("");

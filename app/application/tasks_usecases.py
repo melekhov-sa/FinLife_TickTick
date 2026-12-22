@@ -1,6 +1,5 @@
 """Task use cases - one-off tasks"""
 import logging
-from datetime import date as date_type
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
@@ -13,6 +12,7 @@ from app.readmodels.projectors.tasks import TasksProjector
 from app.readmodels.projectors.xp import XpProjector
 from app.readmodels.projectors.activity import ActivityProjector
 from app.application.id_sequence import next_entity_id
+from app.utils.clock import today_local
 
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ class CreateTaskUseCase:
         # задачи без даты стоит здесь, а не в роутере: иначе его обходили бы
         # канбан проекта, CalDAV-синхронизация с iOS и быстрое добавление.
         due_kind, due_date = default_due_to_today(
-            due_kind, due_date, date_type.today().isoformat()
+            due_kind, due_date, today_local().isoformat()
         )
 
         task_id = self._generate_id()

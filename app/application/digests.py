@@ -11,6 +11,7 @@ from app.infrastructure.db.models import (
     DigestModel, TaskModel, HabitModel, HabitOccurrence,
     TransactionFeed, CategoryInfo, XpEvent, UserXpState, TaskDueChangeLog,
 )
+from app.utils.clock import local_date, local_day_bounds
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,12 @@ def parse_week_key(key: str) -> tuple[date, date]:
     monday = date.fromisocalendar(year, week, 1)
     sunday = monday + timedelta(days=6)
     return monday, sunday
+
+
+
+def _week_bounds(week_start: date, week_end: date) -> tuple[datetime, datetime]:
+    """Неделя пользователя в UTC: [полночь пн по Москве, полночь после вс)."""
+    return local_day_bounds(week_start)[0], local_day_bounds(week_end)[1]
 
 
 def build_weekly_payload(db: Session, account_id: int, week_start: date) -> dict:
@@ -48,8 +55,7 @@ def build_weekly_payload(db: Session, account_id: int, week_start: date) -> dict
 
 
 def _aggregate_tasks(db: Session, account_id: int, week_start: date, week_end: date) -> dict:
-    ws = datetime(week_start.year, week_start.month, week_start.day, tzinfo=timezone.utc)
-    we = datetime(week_end.year, week_end.month, week_end.day, 23, 59, 59, tzinfo=timezone.utc)
+    ws, we = _week_bounds(week_start, week_end)
 
     completed_tasks = (
         db.query(TaskModel)
@@ -57,7 +63,7 @@ def _aggregate_tasks(db: Session, account_id: int, week_start: date, week_end: d
             TaskModel.account_id == account_id,
             TaskModel.status == "DONE",
             TaskModel.completed_at >= ws,
-            TaskModel.completed_at <= we,
+            TaskModel.completed_at < we,
         )
         .all()
     )
@@ -150,6 +156,8 @@ def _aggregate_habits(db: Session, account_id: int, week_start: date, week_end: 
 
 
 def _aggregate_finance(db: Session, account_id: int, week_start: date, week_end: date) -> dict:
+    # Неделя операций пока по UTC: время операций чинится вместе с
+    # уже сохранёнными данными (шаг 2б плана), иначе часть сдвинется.
     ws = datetime(week_start.year, week_start.month, week_start.day, tzinfo=timezone.utc)
     we = datetime(week_end.year, week_end.month, week_end.day, 23, 59, 59, tzinfo=timezone.utc)
 
@@ -228,11 +236,10 @@ def _aggregate_efficiency(db: Session, account_id: int, snap_date: date) -> dict
 
 
 def _aggregate_xp(db: Session, account_id: int, week_start: date, week_end: date) -> dict:
-    ws = datetime(week_start.year, week_start.month, week_start.day, tzinfo=timezone.utc)
-    we = datetime(week_end.year, week_end.month, week_end.day, 23, 59, 59, tzinfo=timezone.utc)
+    ws, we = _week_bounds(week_start, week_end)
     gained = (
         db.query(func.sum(XpEvent.xp_amount))
-        .filter(XpEvent.user_id == account_id, XpEvent.created_at >= ws, XpEvent.created_at <= we)
+        .filter(XpEvent.user_id == account_id, XpEvent.created_at >= ws, XpEvent.created_at < we)
         .scalar() or 0
     )
     xp_state = db.query(UserXpState).filter(UserXpState.user_id == account_id).first()
@@ -241,20 +248,19 @@ def _aggregate_xp(db: Session, account_id: int, week_start: date, week_end: date
 
 
 def _aggregate_highlights(db: Session, account_id: int, week_start: date, week_end: date) -> dict:
-    ws = datetime(week_start.year, week_start.month, week_start.day, tzinfo=timezone.utc)
-    we = datetime(week_end.year, week_end.month, week_end.day, 23, 59, 59, tzinfo=timezone.utc)
+    ws, we = _week_bounds(week_start, week_end)
     rows = (
         db.query(
-            func.date(TaskModel.completed_at).label("day"),
+            local_date(TaskModel.completed_at).label("day"),
             func.count(TaskModel.task_id).label("cnt"),
         )
         .filter(
             TaskModel.account_id == account_id,
             TaskModel.status == "DONE",
             TaskModel.completed_at >= ws,
-            TaskModel.completed_at <= we,
+            TaskModel.completed_at < we,
         )
-        .group_by(func.date(TaskModel.completed_at))
+        .group_by(local_date(TaskModel.completed_at))
         .order_by(func.count(TaskModel.task_id).desc())
         .limit(1)
         .all()

@@ -17,6 +17,7 @@ from app.infrastructure.db.models import CategoryInfo, PlanAccuracyVerdict
 from app.application.plan_accuracy import (
     CORRIDOR, classify, load_verdicts, load_closures, build_fact_plan_maps,
 )
+from app.utils.clock import today_local
 
 router = APIRouter(prefix="/plan-accuracy", tags=["plan-accuracy"])
 
@@ -44,7 +45,7 @@ def get_plan_accuracy(
     db: Session = Depends(get_db),
 ):
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
 
     window = _months_back(today, months)
     cur = (today.year, today.month)
@@ -126,7 +127,7 @@ def get_chronic(
 ):
     """Статьи, которые регулярно мимо плана (чинить надо план, а не факт)."""
     user_id = get_user_id(request, db)
-    today = date.today()
+    today = today_local()
     window = _months_back(today, months)
     cur = (today.year, today.month)
     closed = [ym for ym in window if ym != cur]

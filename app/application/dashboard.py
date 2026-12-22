@@ -31,6 +31,7 @@ from app.application.occurrence_dates import (
 from app.application.prefetch import prefetch_into
 from app.utils.money import format_money
 from app.application.event_status import MANUAL_COMPLETION, is_event_overdue
+from app.utils.clock import app_tz, on_local_day
 
 OP_KIND_LABEL = {"INCOME": "Доход", "EXPENSE": "Расход", "TRANSFER": "Перевод"}
 _JUBILEE_AGES = {30, 40, 50, 60, 70, 75, 80, 90, 100}
@@ -186,7 +187,7 @@ class DashboardService:
         done_rows = _exclude(self.db.query(TaskModel).filter(
             TaskModel.account_id == account_id,
             TaskModel.status == "DONE",
-            func.date(TaskModel.completed_at) == today,
+            on_local_day(TaskModel.completed_at, today),
         )).all()
 
         # Batch-load reminders for all tasks in one query (avoid N+1)
@@ -306,7 +307,7 @@ class DashboardService:
         rows = self.db.query(TaskOccurrence).filter(
             TaskOccurrence.account_id == account_id,
             TaskOccurrence.status == "DONE",
-            func.date(TaskOccurrence.completed_at) == today,
+            on_local_day(TaskOccurrence.completed_at, today),
         ).all()
         prefetch_into(self.db, tmpl_cache, TaskTemplateModel, TaskTemplateModel.template_id,
                       (o.template_id for o in rows))
@@ -376,7 +377,7 @@ class DashboardService:
         rows = self.db.query(OperationOccurrence).filter(
             OperationOccurrence.account_id == account_id,
             OperationOccurrence.status == "DONE",
-            func.date(OperationOccurrence.completed_at) == today,
+            on_local_day(OperationOccurrence.completed_at, today),
         ).all()
         prefetch_into(self.db, tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
                       (o.template_id for o in rows))
@@ -933,8 +934,8 @@ class DashboardService:
 
         Each item: icon, title, subtitle, time_str, amount_label, amount_css.
         """
-        from datetime import datetime as dt, timezone
-        MSK = timezone(timedelta(hours=3))
+        from datetime import datetime as dt
+        MSK = app_tz()
         window_start = dt(
             today_msk.year, today_msk.month, today_msk.day, tzinfo=MSK
         ) - timedelta(days=6)

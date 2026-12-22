@@ -19,6 +19,7 @@ from app.infrastructure.db.models import (
 from app.application.occurrence_dates import OP_OCC_DATE
 from app.application.budget import MONTH_NAMES, VALID_GRAINS, DAY_NAMES_SHORT, GRANULARITY_ORDER
 from app.domain.category import SYSTEM_CREDIT_REPAYMENT_TITLE
+from app.utils.clock import now_local, today_local
 
 SHORT_MONTH_NAMES = {
     1: "Янв", 2: "Фев", 3: "Мар", 4: "Апр", 5: "Май", 6: "Июн",
@@ -104,14 +105,14 @@ class BudgetMatrixService:
         max_rc = RANGE_LIMITS.get(grain, 12)
         range_count = max(1, min(range_count, max_rc))
 
-        now = datetime.now()
+        now = now_local()
         if anchor_year is None:
             anchor_year = now.year
         if anchor_month is None:
             anchor_month = now.month
         if anchor_date is None:
             if grain in ("day", "week"):
-                anchor_date = date_type.today()
+                anchor_date = today_local()
             else:
                 anchor_date = date_type(anchor_year, anchor_month, 1)
 
@@ -277,7 +278,7 @@ class BudgetMatrixService:
         # при листании бюджета вперёд «последние 3 месяца» попадали бы в
         # будущее и среднее молча обнулялось. Текущий месяц не берём — он
         # ещё не закончился.
-        _today = date_type.today()
+        _today = today_local()
         avg_before_date = date_type(_today.year, _today.month, 1)
 
         if avg_months > 0:

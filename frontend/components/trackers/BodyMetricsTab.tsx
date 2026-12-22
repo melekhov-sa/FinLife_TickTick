@@ -8,6 +8,7 @@ import { Button } from "@/components/primitives/Button";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { LineChart } from "@/components/primitives/charts/LineChart";
 import { AddMetricModal } from "@/components/modals/AddMetricModal";
+import { dateToISO } from "@/lib/utils";
 
 type MetricType = "weight" | "pressure" | "pulse";
 
@@ -138,7 +139,7 @@ export function BodyMetricsTab() {
   const allEntries = byType[selectedType];
 
   const cutoff = period > 0
-    ? new Date(Date.now() - period * 86_400_000).toISOString().slice(0, 10)
+    ? dateToISO(new Date(Date.now() - period * 86_400_000))
     : null;
   const filteredEntries = cutoff ? allEntries.filter((e) => e.recorded_at >= cutoff) : allEntries;
 

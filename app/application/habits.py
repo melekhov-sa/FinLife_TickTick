@@ -14,6 +14,7 @@ from app.readmodels.projectors.activity import ActivityProjector
 from app.application.recurrence_rules import CreateRecurrenceRuleUseCase
 from app.application.occurrence_generator import OccurrenceGenerator
 from app.application.id_sequence import next_entity_id
+from app.utils.clock import today_local
 
 TOGGLE_WINDOW_DAYS = 14
 
@@ -173,7 +174,7 @@ class ToggleHabitOccurrenceUseCase:
     def execute(self, occurrence_id: int, account_id: int, today: date | None = None,
                 actor_user_id: int | None = None) -> str:
         if today is None:
-            today = date.today()
+            today = today_local()
 
         occ = self.db.query(HabitOccurrence).filter(
             HabitOccurrence.id == occurrence_id,
@@ -239,7 +240,7 @@ class CompleteHabitOccurrenceUseCase:
 
 def _get_or_create_today_occ(db: Session, habit_id: int, account_id: int) -> HabitOccurrence:
     """Get or create today's occurrence for a habit (shared by count use cases)."""
-    today = date.today()
+    today = today_local()
     occ = db.query(HabitOccurrence).filter(
         HabitOccurrence.habit_id == habit_id,
         HabitOccurrence.account_id == account_id,

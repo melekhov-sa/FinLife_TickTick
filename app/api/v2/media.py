@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.application.app_config import get_kinopoisk_key
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -163,7 +164,7 @@ def _fetch_kp_data_sync(kp_id: int, key: str, media_type: str) -> dict:
         except Exception:
             seasons = []
 
-        today = date.today()
+        today = today_local()
         next_ep: Optional[tuple[date, str]] = None
         for season in seasons:
             for ep in season.get("episodes") or []:

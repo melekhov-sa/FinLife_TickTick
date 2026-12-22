@@ -10,12 +10,13 @@ Activity weight rules (per event):
 
 day_points = 2*ops + 1*tasks + 1*habits + 5*goals
 """
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 
 from app.readmodels.projectors.base import BaseProjector
 from app.infrastructure.db.models import EventLog, UserActivityDaily
+from app.utils.clock import app_tz
 
-MSK = timezone(timedelta(hours=3))
+MSK = app_tz()
 
 # event_type → which counter to increment
 _COUNTER_MAP: dict[str, str] = {

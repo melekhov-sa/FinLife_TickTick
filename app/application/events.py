@@ -1,6 +1,6 @@
 """Event use cases - calendar events, occurrences, reminders, filter presets"""
 import json
-from datetime import date, time, datetime, timedelta, timezone
+from datetime import date, time, datetime, timedelta
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, and_, Integer
 
@@ -18,8 +18,9 @@ from app.readmodels.projectors.xp import XpProjector
 from app.application.recurrence_rules import CreateRecurrenceRuleUseCase
 
 from app.application.occurrence_generator import OccurrenceGenerator
+from app.utils.clock import app_tz
 
-MSK = timezone(timedelta(hours=3))
+MSK = app_tz()
 ALL_DAY_START_HOUR = 9  # for reminder calculations
 
 

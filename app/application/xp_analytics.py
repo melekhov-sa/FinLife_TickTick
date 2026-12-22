@@ -4,13 +4,14 @@ XP Analytics service — daily and monthly XP aggregation.
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import XpEvent
+from app.utils.clock import app_tz, today_local
 
-MSK = timezone(timedelta(hours=3))
+MSK = app_tz()
 
 _MONTH_NAMES_RU: dict[int, str] = {
     1: "Январь", 2: "Февраль", 3: "Март", 4: "Апрель",
@@ -67,7 +68,7 @@ class XpAnalyticsService:
         months (newest first).  Months with no events have xp=0.
         """
         if today is None:
-            today = datetime.now(MSK).date()
+            today = today_local()
 
         # Build list of (year, month) pairs, newest first
         months: list[tuple[int, int]] = []
@@ -109,7 +110,7 @@ class XpAnalyticsService:
     def get_current_month_label(self, today: date | None = None) -> str:
         """Return a localised label, e.g. 'Февраль 2026'."""
         if today is None:
-            today = datetime.now(MSK).date()
+            today = today_local()
         return f"{_MONTH_NAMES_RU[today.month]} {today.year}"
 
     # ------------------------------------------------------------------
@@ -119,7 +120,7 @@ class XpAnalyticsService:
     def _to_msk_date(self, dt: datetime) -> date:
         """Convert a datetime (tz-naive assumed UTC) to an MSK calendar date."""
         if dt is None:
-            return datetime.now(MSK).date()
+            return today_local()
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         return dt.astimezone(MSK).date()

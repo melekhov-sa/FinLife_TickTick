@@ -11,13 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.application.push_service import send_push_to_user
 from app.infrastructure.db.models import HabitModel, HabitOccurrence, User
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
 
 def dispatch_habit_streak_reminders(db: Session) -> None:
     """Find users with at-risk streaks and push a reminder to each."""
-    today = date.today()
+    today = today_local()
     users = db.query(User).filter(User.is_active == True).all()  # noqa: E712
     for user in users:
         try:

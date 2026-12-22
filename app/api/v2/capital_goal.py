@@ -19,6 +19,7 @@ from app.api.v2.deps import get_user_id
 from app.application.dashboard import DashboardService
 from app.infrastructure.db.models import CapitalGoalModel, TransactionFeed, WalletBalance
 from app.infrastructure.db.session import get_db
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -60,7 +61,7 @@ class CapitalGoalState(BaseModel):
 
 def _current_capital(db: Session, account_id: int) -> float:
     """Тот же «финансовый результат», что показывает дашборд."""
-    state = DashboardService(db).get_fin_state_summary(account_id, date.today())
+    state = DashboardService(db).get_fin_state_summary(account_id, today_local())
     return float(state["financial_result"])
 
 
@@ -120,7 +121,7 @@ def _build_state(db: Session, account_id: int, goal: CapitalGoalModel | None) ->
     if goal is None:
         return CapitalGoalState(goal=None, current_capital=capital)
 
-    today = date.today()
+    today = today_local()
     target = float(goal.target_amount)
     start = float(goal.start_amount)
     remaining = target - capital
@@ -191,7 +192,7 @@ def set_capital_goal(
     account_id: int = Depends(get_user_id),
     db: Session = Depends(get_db),
 ):
-    if payload.target_date <= date.today():
+    if payload.target_date <= today_local():
         raise HTTPException(status_code=400, detail="Дата цели должна быть в будущем")
 
     goal = db.query(CapitalGoalModel).filter(CapitalGoalModel.account_id == account_id).first()
@@ -202,7 +203,7 @@ def set_capital_goal(
             target_amount=payload.target_amount,
             target_date=payload.target_date,
             start_amount=Decimal(str(_current_capital(db, account_id))),
-            start_date=date.today(),
+            start_date=today_local(),
         )
         db.add(goal)
     else:

@@ -30,6 +30,7 @@ from app.application.prefetch import prefetch_into as _prefetch_into
 # ---------------------------------------------------------------------------
 
 from app.application.event_status import is_event_overdue as _event_is_overdue
+from app.utils.clock import local_date_of, on_local_day
 
 KIND_SORT = {"event": 1, "task": 2, "task_occ": 2, "planned_op": 3, "habit": 4, "wish": 5}
 _TIME_MAX = time(23, 59, 59)
@@ -182,7 +183,7 @@ def _query_oneoff_tasks(
         )).all()
         # Filter by completed_at date if available, else show all
         for t in rows:
-            cdate = t.completed_at.date() if t.completed_at else None
+            cdate = local_date_of(t.completed_at)
             if cdate and date_from <= cdate <= date_to:
                 items.append(_task_to_item(t, today, wc_map))
             elif not cdate:
@@ -711,11 +712,11 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
     for t in db.query(TaskModel).filter(
         TaskModel.account_id == account_id,
         TaskModel.status == "DONE",
-        func.date(TaskModel.completed_at) == today,
+        on_local_day(TaskModel.completed_at, today),
     ).all():
         item = _task_to_item(t, today, wc_map)
         item["is_early"] = bool(
-            t.completed_at and t.due_date and t.completed_at.date() < t.due_date
+            t.completed_at and t.due_date and local_date_of(t.completed_at) < t.due_date
         )
         items.append(item)
 
@@ -724,7 +725,7 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
     task_occs = db.query(TaskOccurrence).filter(
         TaskOccurrence.account_id == account_id,
         TaskOccurrence.status == "DONE",
-        func.date(TaskOccurrence.completed_at) == today,
+        on_local_day(TaskOccurrence.completed_at, today),
     ).all()
     _prefetch_into(db, tmpl_cache, TaskTemplateModel, TaskTemplateModel.template_id,
                    (o.template_id for o in task_occs))
@@ -737,7 +738,7 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
         if tmpl and not tmpl.is_archived:
             item = _task_occ_to_item(occ, tmpl, today, wc_map)
             item["is_early"] = bool(
-                occ.completed_at and occ.completed_at.date() < occ.scheduled_date
+                occ.completed_at and local_date_of(occ.completed_at) < occ.scheduled_date
             )
             items.append(item)
 
@@ -766,7 +767,7 @@ def _query_done_today(db: Session, account_id: int, today: date, wc_map: dict) -
     op_occs = db.query(OperationOccurrence).filter(
         OperationOccurrence.account_id == account_id,
         OperationOccurrence.status == "DONE",
-        func.date(OperationOccurrence.completed_at) == today,
+        on_local_day(OperationOccurrence.completed_at, today),
     ).all()
     _prefetch_into(db, op_tmpl_cache, OperationTemplateModel, OperationTemplateModel.template_id,
                    (o.template_id for o in op_occs))
@@ -944,7 +945,7 @@ def _compute_summary(db: Session, account_id: int, today: date, wc_map: dict) ->
     dc += db.query(func.count(TaskModel.task_id)).filter(
         TaskModel.account_id == account_id,
         TaskModel.status == "DONE",
-        func.date(TaskModel.completed_at) == today,
+        on_local_day(TaskModel.completed_at, today),
     ).scalar() or 0
     dc += db.query(func.count(TaskOccurrence.id)).filter(
         TaskOccurrence.account_id == account_id,

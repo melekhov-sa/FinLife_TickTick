@@ -71,6 +71,7 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { Button } from "@/components/primitives/Button";
 import { Popover } from "@/components/primitives/Popover";
 import { FormRow } from "@/components/ui/FormRow";
+import { todayISO } from "@/lib/utils";
 
 
 // ── Reschedule Modal ──────────────────────────────────────────────────────────
@@ -518,7 +519,7 @@ function planEntryToEvent(entry: PlanEntry): EventItem {
   const num = (v: unknown) => (typeof v === "number" ? v : null);
   const str = (v: unknown) => (typeof v === "string" ? v : null);
   const startDate = entry.date ?? "";
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayIso = todayISO();
 
   return {
     occurrence_id: num(meta.occurrence_id) ?? entry.id,
@@ -534,8 +535,8 @@ function planEntryToEvent(entry: PlanEntry): EventItem {
     category_emoji: entry.category_emoji,
     category_title: str((entry as unknown as { category_title?: string }).category_title),
     category_slug: str(meta.category_slug),
-    is_today: startDate === todayISO,
-    is_past: startDate < todayISO,
+    is_today: startDate === todayIso,
+    is_past: startDate < todayIso,
     birth_year: num(meta.birth_year),
     person_age: num(meta.person_age),
     is_jubilee: meta.is_jubilee === true,
@@ -933,7 +934,7 @@ export default function PlanPage() {
     for (let i = 0; i < data.range_days; i++) {
       const d = new Date(today + "T00:00:00");
       d.setDate(d.getDate() + i);
-      const iso = d.toISOString().slice(0, 10);
+      const iso = toISODate(d);
 
       // For "done" tab: stop at future days and skip empty days
       if (tab === "done" && iso > today) break;

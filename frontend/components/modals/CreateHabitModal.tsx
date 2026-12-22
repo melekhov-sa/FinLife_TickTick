@@ -14,6 +14,7 @@ import {
   validateWithSchema, mergeErrors, parseBackendErrors,
   inputErrorBorder, errTextCls, type FieldErrors,
 } from "@/lib/formErrors";
+import { todayISO } from "@/lib/utils";
 
 interface Props {
   onClose: () => void;
@@ -59,7 +60,7 @@ export function CreateHabitModal({ onClose }: Props) {
   const [level, setLevel] = useState(1);
   const [categoryId, setCategoryId] = useState<number | "">("");
   const [interval, setInterval] = useState(1);
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(() => todayISO());
   const [activeUntil, setActiveUntil] = useState("");
   const [reminderTime, setReminderTime] = useState("");
   const [note, setNote] = useState("");

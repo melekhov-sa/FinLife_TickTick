@@ -16,6 +16,7 @@ from app.api.v2.deps import get_user_id
 from app.application.occurrence_generator import OccurrenceGenerator
 from app.infrastructure.db.models import EventOccurrenceModel, CalendarEventModel, WorkCategory
 from app.infrastructure.db.session import get_db
+from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -89,7 +90,7 @@ def get_events(
 ):
     OccurrenceGenerator(db).generate_event_occurrences(user_id)
 
-    today = date.today()
+    today = today_local()
     until = today + timedelta(days=days)
 
     occurrences = (
@@ -160,8 +161,7 @@ def build_rule_fields(body) -> dict:
     Общая для создания и правки: разъедься они, одно и то же повторение
     означало бы разные даты в зависимости от того, как его завели.
     """
-    from datetime import date as _date
-    today = _date.today()
+    today = today_local()
     kind = body.freq
     out = {
         "freq": None, "interval": 1, "start_date": None,
@@ -480,7 +480,6 @@ def _fmt_weekdays(by_weekday: str | None) -> str:
 
 @router.get("/event-templates")
 def list_event_templates(request: Request, db: Session = Depends(get_db)):
-    from datetime import date as date_type
     user_id = get_user_id(request, db)
     events = (
         db.query(CalendarEventModel)
@@ -504,7 +503,7 @@ def list_event_templates(request: Request, db: Session = Depends(get_db)):
         rows2 = db.query(RecurrenceRuleModel).filter(RecurrenceRuleModel.rule_id.in_(rule_ids)).all()
         rules = {r.rule_id: r for r in rows2}
 
-    today = date_type.today()
+    today = today_local()
     result = []
     for ev in events:
         next_occ = (
@@ -664,7 +663,6 @@ def set_event_recurrence(
     не воскресают. Эта семантика уже была в rebuild_event_occurrences —
     здесь она просто становится доступна новому интерфейсу.
     """
-    from datetime import date as _date
     from app.application.events import (
         UpdateEventUseCase, EventValidationError, rebuild_event_occurrences,
     )
@@ -682,7 +680,7 @@ def set_event_recurrence(
     if body.freq == "weekly" and not body.rec_weekdays:
         raise HTTPException(status_code=422, detail="Для еженедельного события выберите хотя бы один день недели")
 
-    today = _date.today()
+    today = today_local()
     fields = build_rule_fields(body)
 
     try:

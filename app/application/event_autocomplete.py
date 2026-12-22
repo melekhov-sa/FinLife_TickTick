@@ -11,11 +11,12 @@
 не имеет.
 """
 import logging
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import CalendarEventModel, EventOccurrenceModel
+from app.utils.clock import today_local
 
 AUTO_COMPLETE_OCCURRENCE_MODES = {"end_of_day", "at_event_end"}
 
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 def auto_complete_occurrences(db: Session) -> None:
     """Закрывает вчерашние неотменённые вхождения событий с авто-режимом."""
-    yesterday = date.today() - timedelta(days=1)
+    yesterday = today_local() - timedelta(days=1)
 
     events = (
         db.query(CalendarEventModel)

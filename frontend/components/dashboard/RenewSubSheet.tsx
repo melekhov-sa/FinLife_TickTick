@@ -6,6 +6,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DateInput } from "@/components/primitives/DateInput";
 import { api } from "@/lib/api";
 import type { ExpiringSub } from "@/types/api";
+import { utcDateToISO } from "@/lib/utils";
 
 /**
  * Продление подписки в два тапа прямо с дашборда.
@@ -22,7 +23,7 @@ function addMonths(iso: string, n: number): string {
   // 31 января + 1 месяц → 28/29 февраля, а не 3 марта
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(d, lastDay));
-  return target.toISOString().slice(0, 10);
+  return utcDateToISO(target);
 }
 
 function formatHuman(iso: string): string {

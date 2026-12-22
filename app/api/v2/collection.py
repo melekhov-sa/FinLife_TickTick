@@ -13,6 +13,7 @@ from app.infrastructure.db.models import (
     PokemonCard, WalletBalance,
 )
 from app.api.v2.deps import get_user_id
+from app.utils.clock import today_local
 
 router = APIRouter(prefix="/collection", tags=["collection"])
 
@@ -356,7 +357,7 @@ def create_item(body: ItemCreate, user_id: int = Depends(get_user_id), db: Sessi
     if body.current_value > 0:
         db.add(CollectionPriceHistory(
             item_id=item.id, account_id=user_id,
-            valued_at=date.today(), value=Decimal(body.current_value),
+            valued_at=today_local(), value=Decimal(body.current_value),
         ))
 
     db.commit()
@@ -428,7 +429,7 @@ def get_price_history(item_id: int, user_id: int = Depends(get_user_id), db: Ses
 @router.post("/actualize-prices", status_code=200)
 def actualize_prices(body: ActualizeRequest,
                      user_id: int = Depends(get_user_id), db: Session = Depends(get_db)):
-    valued_at = body.valued_at or date.today()
+    valued_at = body.valued_at or today_local()
     updated = 0
 
     for entry in body.items:

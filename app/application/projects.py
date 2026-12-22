@@ -12,6 +12,7 @@ from app.infrastructure.db.models import (
     ProjectModel, TaskModel, ProjectTagModel, TaskProjectTagModel,
 )
 from app.application.tasks_usecases import CreateTaskUseCase
+from app.utils.clock import today_local
 
 
 # ── Constants ──
@@ -567,7 +568,7 @@ class ProjectReadService:
                 "completed_at": t.completed_at,
                 "is_overdue": (
                     t.due_date is not None
-                    and t.due_date < date_type.today()
+                    and t.due_date < today_local()
                     and t.board_status != "done"
                 ),
                 "tags": task_tags,

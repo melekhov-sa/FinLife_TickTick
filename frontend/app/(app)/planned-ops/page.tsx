@@ -15,6 +15,7 @@ import { Tooltip } from "@/components/primitives/Tooltip";
 import { SectionHeader } from "@/components/primitives/SectionHeader";
 import { Stat } from "@/components/primitives/Stat";
 import { ConfirmDialog } from "@/components/primitives/ConfirmDialog";
+import { todayISO } from "@/lib/utils";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -103,7 +104,7 @@ function formatScheduledDate(iso: string): string {
 }
 
 function isToday(iso: string): boolean {
-  return iso === new Date().toISOString().slice(0, 10);
+  return iso === todayISO();
 }
 
 function kindStyle(kind: string) {

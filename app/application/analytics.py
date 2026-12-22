@@ -8,6 +8,7 @@ from sqlalchemy import func, extract, case, literal_column
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import TransactionFeed, CategoryInfo
+from app.utils.clock import today_local
 
 
 class AnalyticsService:
@@ -21,7 +22,7 @@ class AnalyticsService:
     ) -> list[dict]:
         """Return [{month: 'YYYY-MM', income: float, expense: float, net: float}, ...]"""
         if today is None:
-            today = date.today()
+            today = today_local()
 
         # Build start date: first day N months ago
         y, m = today.year, today.month
@@ -267,8 +268,8 @@ class AnalyticsService:
         import calendar
         days_in_month = calendar.monthrange(year, month)[1]
         # How many days have passed (for avg)
-        if year == date.today().year and month == date.today().month:
-            days_elapsed = date.today().day
+        if year == today_local().year and month == today_local().month:
+            days_elapsed = today_local().day
         else:
             days_elapsed = days_in_month
 
@@ -298,7 +299,7 @@ class AnalyticsService:
         for top 5 categories over last N months.
         """
         if today is None:
-            today = date.today()
+            today = today_local()
 
         y, m = today.year, today.month
         month_keys = []

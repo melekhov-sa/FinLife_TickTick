@@ -16,6 +16,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import SharedList, SharedListItem, TaskModel
+from app.utils.clock import today_local
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ def create_due_purchase_tasks(db: Session, today: date | None = None) -> int:
     Возвращает число созданных задач.
     """
     if today is None:
-        today = date.today()
+        today = today_local()
 
     rows = (
         db.query(SharedListItem, SharedList)
