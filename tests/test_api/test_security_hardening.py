@@ -70,3 +70,41 @@ class TestProductionApp:
         with patch("app.main.get_settings", return_value=dev):
             dev_app = create_app()
         assert TestClient(dev_app).get("/openapi.json").status_code == 200
+
+
+class TestSignupClosed:
+    """Регистрации нет: валидный токен Supabase с незнакомым email не
+    создаёт аккаунт. Иначе любой, вызвав signUp через публичный anon-ключ,
+    получил бы доступ к приложению в обход интерфейса."""
+
+    @staticmethod
+    def _settings(allow: bool):
+        return get_settings().model_copy(update={"ALLOW_SIGNUP": allow})
+
+    def test_existing_user_still_gets_in(self, db_session):
+        from app.api.v2 import deps
+        from app.infrastructure.db.models import User
+
+        db_session.add(User(email="owner@example.com"))
+        db_session.flush()
+        with patch.object(deps, "get_settings", return_value=self._settings(False)):
+            user = deps._get_or_create_user("owner@example.com", db_session)
+        assert user.email == "owner@example.com"
+
+    def test_unknown_email_is_rejected(self, db_session):
+        from fastapi import HTTPException
+        from app.api.v2 import deps
+        from app.infrastructure.db.models import User
+
+        with patch.object(deps, "get_settings", return_value=self._settings(False)):
+            with pytest.raises(HTTPException) as exc:
+                deps._get_or_create_user("stranger@example.com", db_session)
+        assert exc.value.status_code == 403
+        assert db_session.query(User).filter(User.email == "stranger@example.com").count() == 0
+
+    def test_flag_allows_creating_a_user(self, db_session):
+        from app.api.v2 import deps
+
+        with patch.object(deps, "get_settings", return_value=self._settings(True)):
+            user = deps._get_or_create_user("new@example.com", db_session)
+        assert user.id is not None

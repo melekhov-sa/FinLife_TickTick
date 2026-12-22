@@ -140,13 +140,6 @@ export default function LoginPage() {
             >
               Забыли пароль?
             </button>
-
-            <a
-              href="/register"
-              className="block w-full text-center text-white/40 hover:text-white/60 text-xs transition-colors"
-            >
-              Нет аккаунта? Зарегистрироваться
-            </a>
           </form>
         )}
       </div>

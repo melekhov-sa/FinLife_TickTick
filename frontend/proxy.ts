@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC_ROUTES = new Set(["/login", "/register", "/reset-password", "/logout"]);
+// Регистрации нет: приложение личное, пользователей заводит админ.
+const PUBLIC_ROUTES = new Set(["/login", "/reset-password", "/logout"]);
 const PUBLIC_PREFIXES = ["/share/"];
 
 function isPublicPath(pathname: string): boolean {
@@ -63,7 +64,7 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
-  if (user && (pathname === "/login" || pathname === "/register")) {
+  if (user && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";

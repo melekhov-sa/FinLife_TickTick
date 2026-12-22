@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     SUPABASE_URL: str = ""
     SUPABASE_ANON_KEY: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
+    # Регистрации нет: незнакомый email с валидным токеном Supabase получает
+    # 403, а не новый аккаунт. Чтобы завести пользователя — создать его в
+    # Supabase и на время включить флаг (или добавить строку в users).
+    ALLOW_SIGNUP: bool = False
 
     # AI commentary for weekly digest
     # Set OPENAI_API_KEY to enable automatic AI commentary on digests (uses gpt-4o-mini)

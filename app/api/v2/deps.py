@@ -12,6 +12,7 @@ from fastapi import HTTPException, Request, Depends
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.infrastructure.db.models import User
 from app.infrastructure.supabase_client import get_supabase
 from app.api.deps import get_db
@@ -83,10 +84,16 @@ def _get_email_from_token(token: str) -> str:
 
 def _get_or_create_user(email: str, db: Session) -> User:
     """Return existing local user or create one on first login.
-    Race-safe: if concurrent insert hits unique constraint, re-query."""
+    Race-safe: if concurrent insert hits unique constraint, re-query.
+
+    Новые аккаунты создаются только при ALLOW_SIGNUP: регистрацию через
+    Supabase API можно вызвать в обход интерфейса (anon-ключ публичный),
+    и без этой проверки любой получил бы доступ к приложению."""
     user = db.query(User).filter(User.email == email).first()
     if user:
         return user
+    if not get_settings().ALLOW_SIGNUP:
+        raise HTTPException(status_code=403, detail="Регистрация закрыта")
     try:
         user = User(email=email)
         db.add(user)
