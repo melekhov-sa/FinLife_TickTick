@@ -28,7 +28,15 @@ export function PeriodPicker({ value, onChange, label }: {
   const [cMonth, setCMonth] = useState(value.month);
   const [cCount, setCCount] = useState(value.rangeCount);
 
-  React.useEffect(() => { setCYear(value.year); setCMonth(value.month); setCCount(value.rangeCount); }, [value.year, value.month, value.rangeCount]);
+  // Период сменился снаружи — переносим его в черновик пикера (в рендере).
+  const valueKey = `${value.year}-${value.month}-${value.rangeCount}`;
+  const [draftFor, setDraftFor] = useState(valueKey);
+  if (draftFor !== valueKey) {
+    setDraftFor(valueKey);
+    setCYear(value.year);
+    setCMonth(value.month);
+    setCCount(value.rangeCount);
+  }
 
   function handleToggle() {
     if (!open && btnRef.current) {

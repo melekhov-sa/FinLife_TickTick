@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { hardNavigate } from "@/lib/utils";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -30,7 +31,7 @@ export default function LoginPage() {
         );
         setLoading(false);
       } else {
-        window.location.href = "/";
+        hardNavigate("/");
       }
     } catch (err) {
       // signInWithPassword может бросить (сетевой сбой в вебвью) — иначе кнопка

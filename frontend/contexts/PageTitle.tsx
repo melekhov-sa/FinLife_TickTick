@@ -4,7 +4,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -41,12 +40,10 @@ export function usePageTitleMeta(): PageTitleMeta | null {
 /** Set title+eyebrow from a page component. Clears on unmount. */
 export function useSetPageTitle(meta: PageTitleMeta) {
   const { setMeta } = useContext(PageTitleContext);
-  const metaRef = useRef(meta);
-  metaRef.current = meta;
+  const { title, eyebrow } = meta;
 
   useEffect(() => {
-    setMeta(metaRef.current);
+    setMeta({ title, eyebrow });
     return () => setMeta(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meta.title, meta.eyebrow]);
+  }, [setMeta, title, eyebrow]);
 }

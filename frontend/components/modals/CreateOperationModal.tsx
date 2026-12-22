@@ -26,6 +26,7 @@ import { Input } from "@/components/primitives/Input";
 import { DateInput } from "@/components/primitives/DateInput";
 import { DateTimeInput } from "@/components/primitives/DateTimeInput";
 import { useToast } from "@/components/primitives/Toast";
+import { useSyncOnChange } from "@/hooks/useSyncOnChange";
 
 type OpType = "INCOME" | "EXPENSE" | "TRANSFER";
 
@@ -421,23 +422,24 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
     [goals, selectedToWallet]
   );
 
+  // Подстройки полей ниже — в рендере через useSyncOnChange (срабатывают
+  // при смене перечисленных значений и при открытии, как прежние эффекты).
+
   // Дефолт: выбран SAVINGS-кошелёк, цель не выбрана → системная «Без цели»
-  useEffect(() => {
+  useSyncOnChange([opType, showFromGoal, selectedFromWallet?.wallet_id, goals], () => {
     if (opType !== "TRANSFER" || !showFromGoal || fromGoalId) return;
     const sys = (goals ?? []).find(
       (g) => g.is_system && g.currency === selectedFromWallet?.currency
     );
     if (sys) setFromGoalId(sys.goal_id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opType, showFromGoal, selectedFromWallet?.wallet_id, goals]);
-  useEffect(() => {
+  });
+  useSyncOnChange([opType, showToGoal, selectedToWallet?.wallet_id, goals], () => {
     if (opType !== "TRANSFER" || !showToGoal || toGoalId) return;
     const sys = (goals ?? []).find(
       (g) => g.is_system && g.currency === selectedToWallet?.currency
     );
     if (sys) setToGoalId(sys.goal_id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opType, showToGoal, selectedToWallet?.wallet_id, goals]);
+  });
 
   const incomeGoalOptions: SelectOption[] = useMemo(() => [
     { value: "", label: "Без цели (по умолчанию)" },
@@ -448,24 +450,24 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   ], [goals, selectedIncomeWallet]);
 
   // Сбрасывать цель при смене кошелька/типа для дохода (валюта может не совпасть)
-  useEffect(() => {
+  useSyncOnChange([opType, walletId], () => {
     if (opType === "INCOME") setToGoalId("");
-  }, [opType, walletId]);
+  });
 
-  useEffect(() => {
+  useSyncOnChange([opType, initialValues?.categoryId], () => {
     if (!initialValues?.categoryId) setCategoryId("");
-  }, [opType, initialValues?.categoryId]);
+  });
 
   // Долг привязан к направлению операции: сменили тип — прежний выбор
   // стал бы погашением не того долга.
-  useEffect(() => { setDebtId(""); }, [opType]);
+  useSyncOnChange([opType], () => { setDebtId(""); });
 
   // Сменили статью на обычную — выбранный долг забываем. Иначе он
   // уехал бы в операцию скрытым: поля на экране уже нет.
-  useEffect(() => { if (!debtCategoryChosen) setDebtId(""); }, [debtCategoryChosen]);
+  useSyncOnChange([debtCategoryChosen], () => { if (!debtCategoryChosen) setDebtId(""); });
 
   // Reset subscription section when opType changes away from EXPENSE
-  useEffect(() => {
+  useSyncOnChange([opType], () => {
     if (opType !== "EXPENSE") {
       setSubOpen(false);
       setSubSubscriptionId("");
@@ -474,27 +476,25 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       setSubStartDate("");
       setSubEndDate("");
     }
-  }, [opType]);
+  });
 
   // Reset member when payer type changes to SELF
-  useEffect(() => {
+  useSyncOnChange([subPayerType], () => {
     if (subPayerType === "SELF") setSubMemberId("");
-  }, [subPayerType]);
+  });
 
   // Keep ref in sync with state for use inside async callbacks
   useEffect(() => { categoryIdRef.current = categoryId; }, [categoryId]);
 
-  // Debounced category suggestion
+  // Debounced category suggestion. Подсказки имеют смысл только для дохода
+  // или расхода с суммой и кошельком; стали неуместны — сбрасываем сразу.
+  const amountNum = parseFloat(amount);
+  const canSuggest =
+    (opType === "INCOME" || opType === "EXPENSE") &&
+    !!amount && !isNaN(amountNum) && amountNum > 0 && !!walletId;
+  useSyncOnChange([canSuggest], () => { if (!canSuggest) setSuggestions([]); });
   useEffect(() => {
-    if (opType !== "INCOME" && opType !== "EXPENSE") {
-      setSuggestions([]);
-      return;
-    }
-    const amountVal = parseFloat(amount);
-    if (!amount || isNaN(amountVal) || amountVal <= 0 || !walletId) {
-      setSuggestions([]);
-      return;
-    }
+    if (!canSuggest) return;
     if (suggestTimerRef.current) clearTimeout(suggestTimerRef.current);
     suggestTimerRef.current = setTimeout(async () => {
       try {
@@ -523,7 +523,7 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       }
     }, 600);
     return () => { if (suggestTimerRef.current) clearTimeout(suggestTimerRef.current); };
-  }, [amount, walletId, opType, description, occurredAt]);
+  }, [canSuggest, amount, walletId, opType, description, occurredAt]);
 
   function clearFieldError(field: string) {
     if (fieldErrors[field]) setFieldErrors((prev) => { const next = { ...prev }; delete next[field]; return next; });

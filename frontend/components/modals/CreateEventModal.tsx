@@ -69,6 +69,25 @@ type StagedReminder =
   | { mode: "offset"; offset_minutes: number; label: string }
   | { mode: "fixed_time"; fixed_time: string; label: string };
 
+// ── Toggle component (uses primitive Switch) ─────────────────
+// Вне CreateEventModal: компонент, объявленный внутри рендера, создаётся
+// заново на каждый рендер — React перемонтирует его и сбрасывает состояние.
+function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <div className="py-1.5">
+      <Switch checked={checked} onChange={onChange} label={label} size="sm" />
+    </div>
+  );
+}
+
 export function CreateEventModal({ onClose, initialDate, initialTitle }: Props) {
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -257,23 +276,6 @@ export function CreateEventModal({ onClose, initialDate, initialTitle }: Props) 
     } finally {
       setSaving(false);
     }
-  }
-
-  // ── Toggle component (uses primitive Switch) ─────────────────
-  function Toggle({
-    checked,
-    onChange,
-    label,
-  }: {
-    checked: boolean;
-    onChange: (v: boolean) => void;
-    label: string;
-  }) {
-    return (
-      <div className="py-1.5">
-        <Switch checked={checked} onChange={onChange} label={label} size="sm" />
-      </div>
-    );
   }
 
   // ── Footer ───────────────────────────────────────────────────

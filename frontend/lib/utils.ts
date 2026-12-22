@@ -40,3 +40,12 @@ export function dateToISO(d: Date): string {
 export function utcDateToISO(d: Date): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
+
+/**
+ * Переход с полной перезагрузкой страницы — для входа и выхода.
+ * Осознанно не router.push: перезагрузка сбрасывает кэш react-query
+ * и всё состояние в памяти, чтобы данные прошлой сессии не остались на экране.
+ */
+export function hardNavigate(path: "/" | "/login"): void {
+  window.location.href = path;
+}

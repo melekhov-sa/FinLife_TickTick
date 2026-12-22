@@ -107,8 +107,6 @@ export function Popover({
     if (side === "bottom" || side === "top") {
       const overflowsBelow = rect.bottom > window.innerHeight - pad;
       const roomAbove = rect.top - rect.height > pad;
-      // Замер DOM до отрисовки — штатный случай setState в layout-эффекте.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFlipY(side === "bottom" ? overflowsBelow && roomAbove : false);
     }
 

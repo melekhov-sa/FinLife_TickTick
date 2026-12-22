@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { hardNavigate } from "@/lib/utils";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -11,7 +12,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      if (!data.session) window.location.href = "/login";
+      if (!data.session) hardNavigate("/login");
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
@@ -21,7 +22,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         return;
       }
       if (event === "SIGNED_OUT") {
-        window.location.href = "/login";
+        hardNavigate("/login");
         return;
       }
       setSession(s);
@@ -35,7 +36,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         refreshFailures.current += 1;
         // Only redirect after 3 consecutive failures (allows for temporary network issues)
         if (refreshFailures.current >= 3) {
-          window.location.href = "/login";
+          hardNavigate("/login");
         }
       } else {
         refreshFailures.current = 0;

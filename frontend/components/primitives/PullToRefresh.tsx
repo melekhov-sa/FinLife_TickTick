@@ -34,12 +34,15 @@ export function PullToRefresh({
   const startYRef = useRef<number | null>(null);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  // Палец тянет — без анимации, контент идёт за пальцем 1:1.
+  const [dragging, setDragging] = useState(false);
 
   function onTouchStart(e: React.TouchEvent) {
     if (refreshing) return;
     const scroller = findScrollParent(rootRef.current);
     const atTop = !scroller || scroller.scrollTop <= 0;
     startYRef.current = atTop ? e.touches[0].clientY : null;
+    setDragging(atTop);
   }
 
   function onTouchMove(e: React.TouchEvent) {
@@ -52,6 +55,7 @@ export function PullToRefresh({
   async function onTouchEnd() {
     if (startYRef.current === null || refreshing) return;
     startYRef.current = null;
+    setDragging(false);
     if (pull >= THRESHOLD) {
       setRefreshing(true);
       setPull(THRESHOLD * 0.75);
@@ -76,7 +80,7 @@ export function PullToRefresh({
       onTouchEnd={onTouchEnd}
       style={{
         transform: pull > 0 ? `translateY(${pull}px)` : undefined,
-        transition: startYRef.current === null ? "transform 220ms cubic-bezier(0.22,1,0.36,1)" : "none",
+        transition: dragging ? "none" : "transform 220ms cubic-bezier(0.22,1,0.36,1)",
       }}
     >
       {/* Индикатор над контентом */}

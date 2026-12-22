@@ -6,6 +6,7 @@ import { useCreateMedia, useUpdateMedia, useLookupMedia, type MediaEntry, type L
 import { api } from "@/lib/api";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
 import { todayISO } from "@/lib/utils";
+import { useSyncOnChange } from "@/hooks/useSyncOnChange";
 
 type MediaType = "movie" | "series";
 type Status = "want" | "in_progress" | "done";
@@ -68,21 +69,24 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
     (entry?.episodes_every as "week" | "day") ?? "week",
   );
   const [releaseDateSource, setReleaseDateSource] = useState<string | null>(entry?.release_date_source ?? null);
-  const [kpLoading, setKpLoading] = useState(false);
+  // Дата премьеры догружается с Кинопоиска при открытии (эффект ниже) —
+  // индикатор загрузки включён с первого кадра.
+  const [kpLoading, setKpLoading] = useState(
+    () => !!isEdit && !!entry?.kp_id && !entry.release_date && ["movie", "series"].includes(type),
+  );
 
   const { data: suggestions, isFetching } = useLookupMedia(type, query);
   const { mutate: create, isPending: isCreating } = useCreateMedia();
   const { mutate: update, isPending: isUpdating } = useUpdateMedia();
   const isPending = isCreating || isUpdating;
 
-  useEffect(() => {
+  useSyncOnChange([type, isEdit], () => {
     if (!isEdit) { setSelected(null); setReleaseDate(""); setReleaseDateSource(null); }
-  }, [type, isEdit]);
+  });
 
   // When editing an existing entry that has kp_id but no release date, fetch on mount
   useEffect(() => {
     if (!isEdit || !entry?.kp_id || entry.release_date || !["movie","series"].includes(type)) return;
-    setKpLoading(true);
     api.get<{ premiere_ru: string | null; premiere_world: string | null }>(
       `/api/v2/media/kp-premiere?kp_id=${entry.kp_id}`
     ).then((d) => {

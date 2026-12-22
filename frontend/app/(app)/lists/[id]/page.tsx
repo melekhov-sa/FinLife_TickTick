@@ -174,17 +174,17 @@ export default function ListDetailPage() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["shared-list", listId] });
 
-  // Set default view once list loads: kanban for roadmaps, saved preference for others
-  useEffect(() => {
-    if (!list || viewInited) return;
+  // Set default view once list loads: kanban for roadmaps, saved preference for others.
+  // Прямо в рендере, один раз — без лишнего прохода через эффект.
+  if (list && !viewInited) {
+    setViewInited(true);
     if (list.list_type === "roadmap") {
       setViewMode("kanban");
     } else {
       const saved = localStorage.getItem("list-view") as ViewMode | null;
       if (saved === "list" || saved === "grid") setViewMode(saved);
     }
-    setViewInited(true);
-  }, [list, viewInited]);
+  }
 
   useEffect(() => {
     if (viewInited && viewMode !== "kanban") localStorage.setItem("list-view", viewMode);

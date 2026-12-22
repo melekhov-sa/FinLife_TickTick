@@ -9,6 +9,7 @@ import {
 } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSyncOnChange } from "@/hooks/useSyncOnChange";
 
 type Size = "sm" | "md" | "lg";
 
@@ -119,17 +120,22 @@ export function Select({
     };
   }, [open]);
 
-  // Focus search on open
-  useEffect(() => {
-    if (open && searchable) {
-      setTimeout(() => searchRef.current?.focus(), 0);
-    }
+  // Открыли — подсвечиваем выбранный пункт; закрыли — сбрасываем поиск
+  // (подстройка в рендере, без лишнего прохода через эффект).
+  useSyncOnChange([open], () => {
     if (open) {
       const idx = flatNavigable.findIndex((o) => o.value === value);
       setActiveIdx(idx >= 0 ? idx : flatNavigable.length > 0 ? 0 : -1);
     } else {
       setQuery("");
       setActiveIdx(-1);
+    }
+  });
+
+  // Focus search on open
+  useEffect(() => {
+    if (open && searchable) {
+      setTimeout(() => searchRef.current?.focus(), 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

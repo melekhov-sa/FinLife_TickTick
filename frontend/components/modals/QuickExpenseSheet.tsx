@@ -17,6 +17,7 @@ import { getCategoryColor } from "@/lib/categoryColor";
 import { getCategoryEmoji } from "@/lib/categoryEmoji";
 import { hapticSuccess, hapticTick } from "@/lib/native";
 import { Select, type SelectOption } from "@/components/ui/Select";
+import { useSyncOnChange } from "@/hooks/useSyncOnChange";
 
 type OpType = "INCOME" | "EXPENSE";
 
@@ -123,9 +124,9 @@ export function QuickExpenseSheet({ onClose }: { onClose: () => void }) {
   }, [wallets, opType, prefs.wallets]);
 
   // Кошелёк по умолчанию — самый используемый
-  useEffect(() => {
+  useSyncOnChange([sortedWallets, walletId], () => {
     if (walletId == null && sortedWallets.length > 0) setWalletId(sortedWallets[0].wallet_id);
-  }, [sortedWallets, walletId]);
+  });
 
   const amount = evalExpr(expr);
   const hasOp = /[+-]/.test(expr.slice(1));

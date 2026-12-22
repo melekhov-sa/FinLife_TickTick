@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Minus, Settings, Trash2, Zap, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
@@ -334,11 +334,13 @@ function CounterDisplay({
 // ── Main widget ───────────────────────────────────────────────────────────────
 
 export function CounterWidget({ instanceId }: WidgetProps) {
-  const [counterId, setCounterId] = useState<number | null>(null);
-
-  useEffect(() => {
+  // Виджеты рисуются только после гидрации (WidgetGrid), localStorage доступен.
+  const [counterId, setCounterId] = useState<number | null>(() => loadCfg(instanceId));
+  const [cfgFor, setCfgFor] = useState(instanceId);
+  if (cfgFor !== instanceId) {
+    setCfgFor(instanceId);
     setCounterId(loadCfg(instanceId));
-  }, [instanceId]);
+  }
 
   const { data: counters, isLoading } = useCounters();
   const counter = counters?.find((c) => c.id === counterId) ?? null;

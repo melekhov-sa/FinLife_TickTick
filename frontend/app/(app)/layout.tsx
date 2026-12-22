@@ -25,6 +25,7 @@ import {
 import { useRouter } from "next/navigation";
 import type { DashboardItem } from "@/types/api";
 import { todayISO } from "@/lib/utils";
+import { useHydrated } from "@/hooks/useHydrated";
 
 // Онбординг показывается один раз в жизни, оверлей уровня — изредка:
 // незачем грузить их код при каждом старте.
@@ -40,6 +41,10 @@ const LevelUpOverlay = dynamic(
 function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
   const router = useRouter();
+
+  // Create modals — triggered from MobileNav FAB and native Quick Actions
+  const [showTaskModal, setShowTaskModal] = useState(false);
+  const [showOpModal, setShowOpModal] = useState(false);
 
   const { data: me } = useQuery<UserMe>({
     queryKey: ["me"],
@@ -211,10 +216,6 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Create modals — triggered from MobileNav FAB
-  const [showTaskModal, setShowTaskModal] = useState(false);
-  const [showOpModal, setShowOpModal] = useState(false);
-
   // Sidebar collapse state (desktop)
   const [collapsed, setCollapsed] = useState(false);
 
@@ -362,13 +363,16 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
  *  тумблере (Настройки) не рендерится вовсе. Блокирует при холодном старте
  *  и при возврате из фона после 3+ минут. */
 function NativeBioLock() {
-  const [locked, setLocked] = useState(false);
+  // Холодный старт: замок закрыт сразу после гидрации (на сервере — открыт,
+  // чтобы разметка совпала). Дальше состояние меняют разблокировка и возврат из фона.
+  const hydrated = useHydrated();
+  const [lockState, setLocked] = useState<boolean | null>(null);
+  const locked = lockState ?? (hydrated && isNative() && bioLockEnabled());
   const [checking, setChecking] = useState(false);
   const hiddenAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isNative() || !bioLockEnabled()) return;
-    setLocked(true);
     const onVis = () => {
       if (document.visibilityState === "hidden") {
         hiddenAtRef.current = Date.now();
@@ -394,7 +398,9 @@ function NativeBioLock() {
 
   // Автозапрос Face ID при появлении замка
   useEffect(() => {
-    if (locked) void unlock();
+    if (!locked) return;
+    const t = setTimeout(() => void unlock(), 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked]);
 
