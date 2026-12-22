@@ -22,6 +22,10 @@ env:
   # проверяем, что сайт вообще отвечает.
   URL: https://centricore.ru/manifest.json
   ISSUE_TITLE: "🔴 centricore.ru не отвечает"
+  # gh issue list/create/close без checkout не знает, с каким репозиторием
+  # работать, и падает. Из-за этого с самого запуска мониторинга ни одна
+  # проверка не дошла до инцидента и уведомления.
+  GH_REPO: ${{ github.repository }}
 
 jobs:
   check:
