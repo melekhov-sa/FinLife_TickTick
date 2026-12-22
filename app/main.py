@@ -41,11 +41,17 @@ def create_app() -> FastAPI:
             "Set both in .env before starting."
         )
 
+    # В проде (DEBUG=False) не отдаём трейсбеки и не публикуем схему API:
+    # /docs и /openapi.json раскрывали весь список эндпоинтов. Локально
+    # с DEBUG=True всё как раньше.
     app = FastAPI(
         title="FinLife",
-        debug=True,
+        debug=settings.DEBUG,
         lifespan=lifespan,
         redirect_slashes=False,
+        docs_url="/docs" if settings.DEBUG else None,
+        redoc_url="/redoc" if settings.DEBUG else None,
+        openapi_url="/openapi.json" if settings.DEBUG else None,
     )
 
     # Error-logging middleware — catches ALL exceptions including sync routes
@@ -82,7 +88,9 @@ def create_app() -> FastAPI:
                 tb_str = traceback.format_exc()
                 logger.error(f"\n{'='*60}\nERROR on {request.method} {request.url.path}\n{tb_str}{'='*60}")
                 _record_error(request.method, request.url.path, exc)
-                return Response(content=f"Internal Server Error: {exc}", status_code=500)
+                # Текст исключения клиенту не отдаём — в нём бывают куски SQL,
+                # пути и данные. Он уже в логе и в таблице ошибок (Настройки).
+                return Response(content="Internal Server Error", status_code=500)
 
     app.add_middleware(ErrorLoggingMiddleware)
 

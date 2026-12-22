@@ -48,7 +48,9 @@ def upload_image(item_id: int, request: Request, file: UploadFile = File(...), d
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(400, f"Unsupported file type: {ext}")
 
-    content = file.file.read()
+    # Читаем не больше лимита + 1 байт: этого хватает, чтобы понять «слишком
+    # большой», и огромный файл не поднимается в память целиком.
+    content = file.file.read(MAX_SIZE + 1)
     if len(content) > MAX_SIZE:
         raise HTTPException(400, "File too large (max 5 MB)")
 

@@ -222,50 +222,21 @@ async def _lookup_kinopoisk(q: str, media_type: str, key: str) -> list[LookupRes
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/media/lookup", response_model=list[LookupResult])
-async def lookup(media_type: str, q: str, db: Session = Depends(get_db)):
+async def lookup(
+    media_type: str, q: str,
+    user_id: int = Depends(get_user_id),
+    db: Session = Depends(get_db),
+):
     """Подсказка по названию: только кино и сериалы.
 
     Книги и игры из медиалога убраны — искать для них нечего.
+    Требует входа: запрос идёт в Кинопоиск с нашим платным ключом, без
+    авторизации им мог бы пользоваться кто угодно.
     """
     if media_type in ("movie", "series"):
         key = get_kinopoisk_key(db)
         return await _lookup_kinopoisk(q, media_type, key or "")
     return []
-
-
-@router.get("/media/kp-raw/{kp_id}")
-async def kp_raw(kp_id: int, db: Session = Depends(get_db)):
-    """Debug: return raw KP API response to inspect available date fields."""
-    key = get_kinopoisk_key(db)
-    if not key:
-        return {"error": "no_key"}
-    try:
-        async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.get(
-                f"https://kinopoiskapiunofficial.tech/api/v2.2/films/{kp_id}",
-                headers={"X-API-KEY": key},
-            )
-            r.raise_for_status()
-            data = r.json()
-    except Exception as e:
-        return {"error": str(e)}
-    keys_of_interest = [
-        "kinopoiskId", "nameRu", "nameEn", "year", "type",
-        "premiereRu", "premiereWorld", "releaseDate",
-        "distributors", "startYear", "endYear",
-    ]
-    result: dict = {"main": {k: data.get(k) for k in keys_of_interest} | {"_all_keys": list(data.keys())}}
-    try:
-        async with httpx.AsyncClient(timeout=8) as client:
-            r2 = await client.get(
-                f"https://kinopoiskapiunofficial.tech/api/v2.2/films/{kp_id}/distributions",
-                headers={"X-API-KEY": key},
-            )
-            r2.raise_for_status()
-            result["distributions"] = r2.json()
-    except Exception as e:
-        result["distributions_error"] = str(e)
-    return result
 
 
 async def _kp_fetch_distributions(kp_id: int, key: str) -> tuple[Optional[date], Optional[date]]:
@@ -312,8 +283,14 @@ async def _kp_fetch_distributions(kp_id: int, key: str) -> tuple[Optional[date],
 
 
 @router.get("/media/kp-premiere", response_model=KpPremiereResult)
-async def kp_premiere(kp_id: int, db: Session = Depends(get_db)):
-    """Fetch Russian and world premiere dates for a Kinopoisk film."""
+async def kp_premiere(
+    kp_id: int,
+    user_id: int = Depends(get_user_id),
+    db: Session = Depends(get_db),
+):
+    """Fetch Russian and world premiere dates for a Kinopoisk film.
+
+    Требует входа — см. lookup."""
     key = get_kinopoisk_key(db)
     if not key:
         return KpPremiereResult()

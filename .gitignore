@@ -238,3 +238,7 @@ xray/config.json
 
 # временный снимок crontab при бэкапе
 crontab.snapshot
+
+# Дампы БД и куки — никогда не в публичный репозиторий
+backups/
+cookies.txt

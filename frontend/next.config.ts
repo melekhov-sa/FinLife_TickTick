@@ -4,24 +4,40 @@ import type { NextConfig } from "next";
 // In production this is set via BACKEND_URL env var (container name DNS).
 const BACKEND = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
+// Заголовки безопасности на все ответы (страницы, статика, прокси к API).
+// HSTS без includeSubDomains: на поддоменах живут сторонние сервисы.
+const SECURITY_HEADERS = [
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+];
+
 const nextConfig: NextConfig = {
   output: "standalone",
   /**
-   * Proxy API calls and session-sensitive routes to the FastAPI backend.
-   * This keeps everything same-origin from the browser's perspective,
-   * so session cookies work without CORS complexity.
+   * Наружу проксируется только JSON API v2 — им пользуется фронт.
+   *
+   * Раньше здесь были ещё /api/v1/*, общий /api/* и /legacy/* → корень
+   * бэкенда. Фронт их не использует, а /legacy открывал из интернета весь
+   * бэкенд: старый вход по паролю без ограничения попыток, /admin, /docs и
+   * SSR-страницы v1. CalDAV ходит к бэкенду напрямую через Caddy.
    */
   async rewrites() {
     return [
-      // v2 JSON API
       { source: "/api/v2/:path*", destination: `${BACKEND}/api/v2/:path*` },
-      // v1 JSON API (wallets, categories, transactions, push, notifications badge)
-      { source: "/api/v1/:path*", destination: `${BACKEND}/api/v1/:path*` },
-      { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },
-      // Legacy SSR pages — open in same tab, user sees old UI until migrated
+    ];
+  },
+  async headers() {
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Шрифты из public/ Next по умолчанию отдаёт с max-age=0 — браузер
+      // перепроверял их при каждом запуске. Файлы меняются раз в годы,
+      // а при замене получают новое имя.
       {
-        source: "/legacy/:path*",
-        destination: `${BACKEND}/:path*`,
+        source: "/fonts/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
     ];
   },

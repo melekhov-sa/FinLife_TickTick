@@ -147,7 +147,8 @@ def upload_attachment(
         )
 
     # Read file content and check size
-    data = file.file.read()
+    # Не больше лимита + 1 байт — огромный файл не читаем в память целиком
+    data = file.file.read(MAX_FILE_SIZE + 1)
     if len(data) > MAX_FILE_SIZE:
         raise HTTPException(
             status_code=413,
