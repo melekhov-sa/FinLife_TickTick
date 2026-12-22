@@ -1,7 +1,11 @@
-# Обновления зависимостей: раз в неделю, мелкие обновления пачкой —
-# чтобы приходило 2–4 PR в неделю, а не десяток. Каждый PR прогоняет CI
-# (тесты, типы, сборка); зелёный можно сливать. Крупные версии (major)
-# идут отдельными PR — их смотрим внимательнее.
+# Обновления зависимостей: раз в неделю, мелкие (minor/patch) — одной
+# пачкой на экосистему, т.е. 1–2 PR в неделю. Каждый PR прогоняет CI
+# (ruff, тесты, типы, сборка); зелёный можно сливать.
+#
+# Крупные версии (major: TypeScript 7, openai 3 и т.п.) сюда НЕ приходят —
+# они ломают совместимость, их обновляем отдельной задачей с проверкой.
+# Обновления безопасности GitHub присылает независимо от этого файла
+# (Settings → Code security → Dependabot security updates).
 version: 2
 updates:
   - package-ecosystem: pip
@@ -12,6 +16,9 @@ updates:
       time: "06:00"
       timezone: Europe/Moscow
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       python-minor:
         update-types: [minor, patch]
@@ -24,6 +31,9 @@ updates:
       time: "06:00"
       timezone: Europe/Moscow
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor:
         update-types: [minor, patch]

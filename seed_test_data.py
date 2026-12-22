@@ -4,7 +4,7 @@ Run:  .venv/Scripts/python.exe seed_test_data.py
 """
 import sys
 from decimal import Decimal
-from datetime import datetime, date
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 MSK = ZoneInfo("Europe/Moscow")
@@ -195,7 +195,7 @@ else:
 existing_variants = db.query(BudgetVariant).filter_by(account_id=ACCOUNT_ID).count()
 
 if existing_variants > 0:
-    print(f"Budget variant already exists. Skipping.")
+    print("Budget variant already exists. Skipping.")
 else:
     print("Creating budget variant and plans...")
 
