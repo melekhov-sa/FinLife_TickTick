@@ -1,0 +1,78 @@
+name: Аудит зависимостей
+
+# Зачем: 22.12.2026 первый же прогон нашёл 61 уязвимость в рабочих
+# зависимостях фронта (3 critical, в том числе сам Next.js) и 72 — в
+# Python-пакетах. Никто не проверял, а Dependabot присылает не всё.
+#
+# Почему отдельно от «Тесты и сборка»: уязвимости публикуют каждый день
+# независимо от наших коммитов. В обязательном CI это значило бы, что
+# однажды утром CI краснеет сам по себе, и deploy_prod.sh (выкладывает
+# только зелёный коммит) отказывается выкатить даже срочную правку.
+# Здесь падение — сигнал (письмо от GitHub о проваленном запуске),
+# а не блокировка.
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"   # понедельник, 08:00 по Москве
+  workflow_dispatch:
+  # Сразу проверить, если поменялись сами списки зависимостей
+  push:
+    branches: [main]
+    paths:
+      - requirements.txt
+      - frontend/package-lock.json
+      - .github/workflows/audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    name: npm (рабочие зависимости фронта)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Только то, что попадает в прод (без devDependencies), и только
+      # high/critical — moderate/low разбираем через Dependabot.
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
+
+  python:
+    name: pip-audit (requirements.txt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Установить pip-audit
+        run: pip install pip-audit==2.10.1
+      # Известные и разобранные — пропускаем, чтобы проверка ловила новое.
+      # Каждый пункт закрывается только мажорным обновлением; задача в плане
+      # (блок 1, «FastAPI + starlette 1.x, cryptography 48+»). Закрыли —
+      # убрать строку отсюда.
+      #   starlette 0.52 → нужен 1.x, а значит FastAPI 0.129 → свежий:
+      #     PYSEC-2026-161, -248, -249, -2280, -2281
+      #   cryptography 46 → 48–50: PKCS7-расшифровка и проверка цепочек
+      #     X.509 (мы их не используем), OpenSSL внутри wheel:
+      #     PYSEC-2026-3552, -3553, -3554, GHSA-537c-gmf6-5ccf
+      - name: pip-audit
+        run: >-
+          pip-audit -r requirements.txt --progress-spinner off
+          --ignore-vuln PYSEC-2026-161
+          --ignore-vuln PYSEC-2026-248
+          --ignore-vuln PYSEC-2026-249
+          --ignore-vuln PYSEC-2026-2280
+          --ignore-vuln PYSEC-2026-2281
+          --ignore-vuln PYSEC-2026-3552
+          --ignore-vuln PYSEC-2026-3553
+          --ignore-vuln PYSEC-2026-3554
+          --ignore-vuln GHSA-537c-gmf6-5ccf
