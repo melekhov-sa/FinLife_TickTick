@@ -32,13 +32,22 @@ export function BottomSheet({ open, onClose, title, footer, children, onSubmit, 
   const [expanded, setExpanded] = useState(false);
   const [dragDy, setDragDy] = useState(0);
   const dragStartY = useRef<number | null>(null);
+  // Пока палец на ручке — без анимации, шит идёт за пальцем 1:1.
+  const [dragging, setDragging] = useState(false);
 
-  useEffect(() => {
+  // Закрыли — сбрасываем детент и протяжку (подстройка состояния под проп
+  // прямо в рендере, без лишнего прохода через эффект).
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (!open) {
       setExpanded(false);
       setDragDy(0);
-      dragStartY.current = null;
+      setDragging(false);
     }
+  }
+  useEffect(() => {
+    if (!open) dragStartY.current = null;
   }, [open]);
   // Шит, прибитый к низу layout viewport, уезжает под iOS-клавиатуру —
   // поднимаем на kbInset (см. useKeyboardInset).
@@ -128,7 +137,7 @@ export function BottomSheet({ open, onClose, title, footer, children, onSubmit, 
               ? "min(62dvh, calc(100dvh - 24px))"
               : "calc(100dvh - 24px)",
           transform: dragDy > 0 ? `translateY(${dragDy}px)` : undefined,
-          transition: dragStartY.current !== null
+          transition: dragging
             ? "none"
             : "max-height 0.3s cubic-bezier(0.32, 0.72, 0, 1), transform 0.25s cubic-bezier(0.32, 0.72, 0, 1)",
         }}
@@ -139,6 +148,7 @@ export function BottomSheet({ open, onClose, title, footer, children, onSubmit, 
           onTouchStart={(e) => {
             if (window.innerWidth >= 768) return;
             dragStartY.current = e.touches[0]?.clientY ?? null;
+            setDragging(dragStartY.current !== null);
           }}
           onTouchMove={(e) => {
             if (dragStartY.current === null) return;
@@ -147,12 +157,14 @@ export function BottomSheet({ open, onClose, title, footer, children, onSubmit, 
             if (dy < -48 && !expanded) {
               setExpanded(true);
               dragStartY.current = null;
+              setDragging(false);
               setDragDy(0);
             }
           }}
           onTouchEnd={() => {
             const dy = dragDy;
             dragStartY.current = null;
+            setDragging(false);
             setDragDy(0);
             if (dy > 72) {
               if (expanded) setExpanded(false);

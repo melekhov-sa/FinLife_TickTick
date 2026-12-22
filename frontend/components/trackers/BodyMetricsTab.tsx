@@ -10,6 +10,12 @@ import { LineChart } from "@/components/primitives/charts/LineChart";
 import { AddMetricModal } from "@/components/modals/AddMetricModal";
 import { dateToISO } from "@/lib/utils";
 
+function daysAgoISO(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return dateToISO(d);
+}
+
 type MetricType = "weight" | "pressure" | "pulse";
 
 interface MetricConfig {
@@ -138,9 +144,7 @@ export function BodyMetricsTab() {
   const config = METRIC_CONFIGS.find((c) => c.type === selectedType)!;
   const allEntries = byType[selectedType];
 
-  const cutoff = period > 0
-    ? dateToISO(new Date(Date.now() - period * 86_400_000))
-    : null;
+  const cutoff = period > 0 ? daysAgoISO(period) : null;
   const filteredEntries = cutoff ? allEntries.filter((e) => e.recorded_at >= cutoff) : allEntries;
 
   const chartData = useMemo(() => {

@@ -119,13 +119,12 @@ export function SearchBar() {
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    const t = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+      setActiveIdx(null); // новый запрос — новая выдача, подсветку сбрасываем
+    }, 250);
     return () => clearTimeout(t);
   }, [query]);
-
-  useEffect(() => {
-    setActiveIdx(null);
-  }, [debouncedQuery]);
 
   const { data, isPending, isError } = useQuery<SearchResponse>({
     queryKey: ["search", debouncedQuery],
@@ -346,16 +345,16 @@ function ResultGroups({
   activeIdx: number | null;
   onPick: (url: string) => void;
 }) {
-  let offset = 0;
+  // Сквозной индекс первого элемента каждой группы — для подсветки по клавишам.
+  const groups = KIND_ORDER.map((kind) => ({ kind, items: data[KIND_TO_KEY[kind]] ?? [] }))
+    .filter((g) => g.items.length > 0)
+    .map((g, gi, all) => ({
+      ...g,
+      start: all.slice(0, gi).reduce((n, prev) => n + prev.items.length, 0),
+    }));
   return (
     <div className="py-1">
-      {KIND_ORDER.map((kind) => {
-        const items = data[KIND_TO_KEY[kind]] ?? [];
-        if (items.length === 0) {
-          return null;
-        }
-        const groupStart = offset;
-        offset += items.length;
+      {groups.map(({ kind, items, start: groupStart }) => {
         const Icon = KIND_ICONS[kind];
         return (
           <div key={kind} className="py-1">

@@ -9,6 +9,7 @@ import { WidgetCard } from "./WidgetCard";
 import { getWidgetDef } from "./registry";
 import type { WidgetInstance } from "./types";
 import { ScaleContext } from "@/components/primitives/ScaleContext";
+import { useHydrated } from "@/hooks/useHydrated";
 import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
 
 // ESM default export has mismatched TS types — cast to any to bypass
@@ -39,13 +40,12 @@ export function WidgetGrid({
   onRename,
   onUpdateLayout,
 }: WidgetGridProps) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHydrated();
   const [containerWidth, setContainerWidth] = useState(0);
   const [liveSize, setLiveSize] = useState<{ i: string; w: number; h: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setMounted(true);
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {

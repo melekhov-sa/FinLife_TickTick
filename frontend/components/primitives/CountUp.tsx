@@ -15,21 +15,16 @@ export function useCountUp(value: number, duration = 600): number {
     const from = prevRef.current;
     const to = value;
     prevRef.current = to;
-    if (from === to) {
-      setDisplay(to);
-      return;
-    }
-    if (
+    // Без анимации — то же значение или prefers-reduced-motion: ставим
+    // сразу, в первом же кадре.
+    const instant =
+      from === to ||
       typeof window === "undefined" ||
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setDisplay(to);
-      return;
-    }
+      !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     const t0 = performance.now();
     const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / duration);
+      const p = instant ? 1 : Math.min(1, (t - t0) / duration);
       const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
       setDisplay(from + (to - from) * eased);
       if (p < 1) raf = requestAnimationFrame(tick);

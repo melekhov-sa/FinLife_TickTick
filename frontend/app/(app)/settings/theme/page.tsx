@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState, useEffect } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { useTheme } from "next-themes";
 import { ArrowLeft, Check, Moon, Sun } from "lucide-react";
@@ -8,6 +8,15 @@ import Link from "next/link";
 import { clsx } from "clsx";
 
 const THEME_KEY = "finlife_color_theme";
+const DEFAULT_THEME = "obsidian";
+
+// Сохранённая тема из localStorage; на сервере — тема по умолчанию.
+function subscribeStorage(cb: () => void) {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+}
+const readSavedTheme = () => localStorage.getItem(THEME_KEY) ?? DEFAULT_THEME;
+const serverTheme = () => DEFAULT_THEME;
 
 interface ThemeDef {
   id: string;
@@ -85,12 +94,9 @@ function applyColorTheme(themeId: string) {
 export default function ThemeSettingsPage() {
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-  const [activeTheme, setActiveTheme] = useState("obsidian");
-
-  useEffect(() => {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved) setActiveTheme(saved);
-  }, []);
+  const savedTheme = useSyncExternalStore(subscribeStorage, readSavedTheme, serverTheme);
+  const [pickedTheme, setActiveTheme] = useState<string | null>(null);
+  const activeTheme = pickedTheme ?? savedTheme;
 
   function selectTheme(theme: ThemeDef) {
     setActiveTheme(theme.id);

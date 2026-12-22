@@ -180,12 +180,10 @@ export default function AISettingsPage() {
     return "rgba(96,165,250,0.1)";
   };
 
-  const StatusIcon = () => {
-    if (!config) return null;
-    if (config.source === "none") return <AlertTriangle size={15} className="text-amber-400 shrink-0 mt-0.5" />;
-    if (config.source === "db") return <CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" />;
-    return <Info size={15} className="text-blue-400 shrink-0 mt-0.5" />;
-  };
+  const statusIcon = !config ? null
+    : config.source === "none" ? <AlertTriangle size={15} className="text-amber-400 shrink-0 mt-0.5" />
+    : config.source === "db" ? <CheckCircle2 size={15} className="text-emerald-400 shrink-0 mt-0.5" />
+    : <Info size={15} className="text-blue-400 shrink-0 mt-0.5" />;
 
   return (
     <>
@@ -233,7 +231,7 @@ export default function AISettingsPage() {
                 className="flex items-start gap-3 px-4 py-3 rounded-lg text-[13px]"
                 style={{ background: statusBg() }}
               >
-                <StatusIcon />
+                {statusIcon}
                 <span style={{ color: statusColor() }}>{statusText()}</span>
               </div>
             ) : null}

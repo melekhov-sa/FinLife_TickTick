@@ -311,8 +311,10 @@ function FaceIdToggle() {
 
   useEffect(() => {
     if (!isNative()) return;
-    setEnabled(bioLockEnabled());
-    void biometryAvailable().then(setAvailable);
+    void biometryAvailable().then((ok) => {
+      setAvailable(ok);
+      setEnabled(bioLockEnabled());
+    });
   }, []);
 
   if (!isNative()) return null;

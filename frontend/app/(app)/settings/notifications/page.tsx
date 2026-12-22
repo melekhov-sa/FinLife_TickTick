@@ -234,8 +234,11 @@ export default function NotificationSettingsPage() {
   const [tgError, setTgError] = useState("");
   const [kindPrefs, setKindPrefs] = useState<Record<string, { enabled: boolean; silent: boolean }>>({});
 
-  useEffect(() => {
-    if (!settings) return;
+  // Пришли (или обновились) настройки с сервера — переносим их в форму.
+  // Прямо в рендере, без эффекта: форма не мигает старыми значениями.
+  const [formSource, setFormSource] = useState<Settings | undefined>(undefined);
+  if (settings && settings !== formSource) {
+    setFormSource(settings);
     setEnabled(settings.enabled);
     setChTelegram(settings.ch_telegram);
     setQuietStart(settings.quiet_start || "");
@@ -245,7 +248,7 @@ export default function NotificationSettingsPage() {
     const prefs: Record<string, { enabled: boolean; silent: boolean }> = {};
     for (const k of settings.kinds ?? []) prefs[k.code] = { enabled: k.enabled, silent: k.silent };
     setKindPrefs(prefs);
-  }, [settings]);
+  }
 
   const saveMut = useMutation({
     mutationFn: () => api.post("/api/v2/notification-settings", {

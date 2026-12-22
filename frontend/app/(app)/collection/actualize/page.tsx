@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Save, RefreshCw } from "lucide-react";
@@ -12,6 +12,8 @@ import type { CollectionCategory, CollectionItem } from "@/types/api";
 
 const fmt = (n: number) => n.toLocaleString("ru-RU");
 
+const NO_ITEMS: CollectionItem[] = [];
+
 export default function ActualizePage() {
   const router = useRouter();
   const qc = useQueryClient();
@@ -21,7 +23,7 @@ export default function ActualizePage() {
     queryFn: () => api.get<CollectionCategory[]>("/api/v2/collection/categories"),
   });
 
-  const { data: items = [], isLoading } = useQuery<CollectionItem[]>({
+  const { data: itemsData, isLoading } = useQuery<CollectionItem[]>({
     queryKey: ["collection-items-all"],
     queryFn: () => api.get<CollectionItem[]>("/api/v2/collection/items"),
   });
@@ -29,12 +31,20 @@ export default function ActualizePage() {
   const [prices, setPrices] = useState<Record<number, string>>({});
   const [changed, setChanged] = useState<Set<number>>(new Set());
 
-  useEffect(() => {
+  const items = itemsData ?? NO_ITEMS;
+
+  // Пришёл список с сервера — заполняем поля текущими ценами.
+  // Раньше это делал эффект на `items`, а `items = []` по умолчанию давал
+  // новый массив на каждый рендер — пока шла загрузка, эффект крутился
+  // по кругу. Теперь сверяемся с тем, из какого ответа заполнена форма.
+  const [pricesFrom, setPricesFrom] = useState<CollectionItem[] | undefined>(undefined);
+  if (itemsData && itemsData !== pricesFrom) {
+    setPricesFrom(itemsData);
     const init: Record<number, string> = {};
-    items.forEach(item => { init[item.id] = String(item.current_value); });
+    itemsData.forEach(item => { init[item.id] = String(item.current_value); });
     setPrices(init);
     setChanged(new Set());
-  }, [items]);
+  }
 
   const actualize = useMutation({
     mutationFn: (payload: { items: { item_id: number; new_value: number }[] }) =>

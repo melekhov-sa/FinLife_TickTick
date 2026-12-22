@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Settings, RefreshCw } from "lucide-react";
 import { clsx } from "clsx";
@@ -78,7 +78,6 @@ function SetupForm({
     (c) => c.category_type === opType && !c.is_archived,
   );
 
-  useEffect(() => { setCatIds([]); }, [opType]);
 
   function toggleCat(id: number) {
     setCatIds((prev) =>
@@ -122,7 +121,11 @@ function SetupForm({
           <button
             key={t}
             type="button"
-            onClick={() => setOpType(t)}
+            onClick={() => {
+              if (t === opType) return;
+              setOpType(t);
+              setCatIds([]); // категории у доходов и расходов разные
+            }}
             className={clsx("flex-1 py-1 rounded-lg font-medium transition-colors text-[11px]",
               opType === t ? chipOn : chipOff)}
             style={{ color: opType === t ? undefined : "var(--t-faint)" }}
@@ -347,11 +350,13 @@ function AggregateDisplay({
 // ── Main widget ───────────────────────────────────────────────────────────────
 
 export function AggregateWidget({ instanceId }: WidgetProps) {
-  const [cfg, setCfg] = useState<AggregateCfg | null>(null);
-
-  useEffect(() => {
+  // Виджеты рисуются только после гидрации (WidgetGrid), localStorage доступен.
+  const [cfg, setCfg] = useState<AggregateCfg | null>(() => loadCfg(instanceId));
+  const [cfgFor, setCfgFor] = useState(instanceId);
+  if (cfgFor !== instanceId) {
+    setCfgFor(instanceId);
     setCfg(loadCfg(instanceId));
-  }, [instanceId]);
+  }
 
   function handleDone(newCfg: AggregateCfg) {
     setCfg(newCfg);

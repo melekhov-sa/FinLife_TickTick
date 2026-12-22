@@ -32,7 +32,9 @@ export function MobileNav({
   const drawerOpenRef = useRef(drawerOpen);
   const drawerTouchRef = useRef<{ x: number; y: number } | null>(null);
   const [dragX, setDragX] = useState<number | null>(null); // интерактивная протяжка drawer
-  drawerOpenRef.current = drawerOpen;
+  useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
+  }, [drawerOpen]);
   useEffect(() => {
     let startX = 0;
     let startY = 0;

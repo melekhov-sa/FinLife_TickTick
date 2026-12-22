@@ -15,6 +15,10 @@ const eslintConfig = defineConfig([
         caughtErrorsIgnorePattern: "^_",
         destructuredArrayIgnorePattern: "^_",
       }],
+      // React Compiler в сборке не включён (next.config без reactCompiler).
+      // Правило лишь сообщает, что компилятор пропустил бы компонент, —
+      // без компилятора это ни на что не влияет, а ручные useMemo нужны.
+      "react-hooks/preserve-manual-memoization": "off",
     },
   },
   // Override default ignores of eslint-config-next.

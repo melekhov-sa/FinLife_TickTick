@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { subscribeToCompletions, type CompletionEvent } from "@/lib/completionFeedback";
 import { hapticSuccess } from "@/lib/native";
 import { todayISO } from "@/lib/utils";
+import { useHydrated } from "@/hooks/useHydrated";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -154,9 +155,7 @@ export function CompletionFeedbackLayer() {
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const [milestone, setMilestone] = useState<MilestoneState | null>(null);
   const [confetti, setConfetti] = useState<ReturnType<typeof makeConfettiParticles> | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => { setMounted(true); }, []);
+  const mounted = useHydrated();
 
   const removeXpFloat = useCallback((id: number) => {
     setXpFloats((prev) => prev.map((f) => f.id === id ? { ...f, removing: true } : f));

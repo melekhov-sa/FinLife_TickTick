@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  cloneElement,
   isValidElement,
   useEffect,
   useRef,
@@ -67,40 +66,22 @@ export function Tooltip({
 
   if (!isValidElement(children)) return <>{children}</>;
 
-  const childProps = children.props as {
-    onMouseEnter?: (e: React.MouseEvent) => void;
-    onMouseLeave?: (e: React.MouseEvent) => void;
-    onFocus?: (e: React.FocusEvent) => void;
-    onBlur?: (e: React.FocusEvent) => void;
-  };
-
-  const trigger = cloneElement(children, {
-    onMouseEnter: (e: React.MouseEvent) => {
-      childProps.onMouseEnter?.(e);
-      show();
-    },
-    onMouseLeave: (e: React.MouseEvent) => {
-      childProps.onMouseLeave?.(e);
-      hide();
-    },
-    onFocus: (e: React.FocusEvent) => {
-      childProps.onFocus?.(e);
-      show();
-    },
-    onBlur: (e: React.FocusEvent) => {
-      childProps.onBlur?.(e);
-      hide();
-    },
-  } as Partial<typeof childProps>);
-
+  // Обработчики висят на обёртке: события ребёнка всплывают к ней сами,
+  // не нужно клонировать элемент и пробрасывать его собственные onMouseEnter/onFocus.
   return (
-    <span className="relative inline-flex">
-      {trigger}
+    <span
+      className="relative inline-flex"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+    >
+      {children}
       {open && (
         <span
           role="tooltip"
           className={cn(
-            "absolute z-[120] animate-in fade-in zoom-in-95 duration-150",
+            "absolute z-[120] pointer-events-none animate-in fade-in zoom-in-95 duration-150",
             wrapperPos[side],
           )}
         >

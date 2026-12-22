@@ -26,14 +26,15 @@ function useCounterAnimation(target: number, duration: number = 1000): number {
   const startRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (prefersReducedMotion() || target === 0) {
-      setValue(target);
-      return;
-    }
-    setValue(0);
+    // Все обновления — из кадра анимации, не синхронно в эффекте.
+    const instant = prefersReducedMotion() || target === 0;
     startRef.current = null;
 
     const step = (now: number) => {
+      if (instant) {
+        setValue(target);
+        return;
+      }
       if (startRef.current === null) startRef.current = now;
       const elapsed = now - startRef.current;
       const progress = Math.min(elapsed / duration, 1);
@@ -58,35 +59,26 @@ function useTypewriter(text: string | null, digestId: number): { displayed: stri
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!text) {
-      setDisplayed("");
-      setDone(true);
-      return;
-    }
-
+    // Все обновления — из таймера, не синхронно в эффекте.
     const storageKey = `digest-tw-${digestId}`;
-    if (typeof window !== "undefined" && sessionStorage.getItem(storageKey) === "1") {
-      setDisplayed(text);
-      setDone(true);
-      return;
-    }
-
-    if (prefersReducedMotion()) {
-      setDisplayed(text);
-      setDone(true);
-      if (typeof window !== "undefined") sessionStorage.setItem(storageKey, "1");
-      return;
-    }
-
-    setDisplayed("");
-    setDone(false);
+    const instant =
+      !text ||
+      sessionStorage.getItem(storageKey) === "1" || // уже печатали в этой сессии
+      prefersReducedMotion();
 
     const msPerChar = 40;
     let i = 0;
 
     const tick = () => {
+      if (instant || !text) {
+        setDisplayed(text ?? "");
+        setDone(true);
+        if (text) sessionStorage.setItem(storageKey, "1");
+        return;
+      }
       i++;
       setDisplayed(text.slice(0, i));
+      setDone(i >= text.length);
       if (i >= text.length) {
         setDone(true);
         if (typeof window !== "undefined") sessionStorage.setItem(storageKey, "1");
@@ -95,7 +87,7 @@ function useTypewriter(text: string | null, digestId: number): { displayed: stri
       }
     };
 
-    timerRef.current = setTimeout(tick, msPerChar);
+    timerRef.current = setTimeout(tick, instant ? 0 : msPerChar);
     return () => {
       if (timerRef.current !== null) clearTimeout(timerRef.current);
     };

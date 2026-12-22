@@ -80,7 +80,6 @@ export function Popover({
 
   const wrapRef = useRef<HTMLSpanElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
-  const triggerElRef = useRef<HTMLElement | null>(null);
 
   // Keep the popover inside the viewport horizontally (mobile edge clamping).
   // marginLeft composes with the CSS transforms used for alignment.
@@ -89,12 +88,17 @@ export function Popover({
   // границу, и нижние пункты становились недостижимы — выглядело так, будто
   // их просто нет.
   const [flipY, setFlipY] = useState(false);
-  useLayoutEffect(() => {
+  // Закрыли — сбрасываем сдвиг, чтобы при следующем открытии мерить с нуля.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (!open) {
       setShiftX(0);
       setFlipY(false);
-      return;
     }
+  }
+  useLayoutEffect(() => {
+    if (!open) return;
     const el = popRef.current;
     if (!el || typeof window === "undefined") return;
     const rect = el.getBoundingClientRect();
@@ -103,6 +107,8 @@ export function Popover({
     if (side === "bottom" || side === "top") {
       const overflowsBelow = rect.bottom > window.innerHeight - pad;
       const roomAbove = rect.top - rect.height > pad;
+      // Замер DOM до отрисовки — штатный случай setState в layout-эффекте.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFlipY(side === "bottom" ? overflowsBelow && roomAbove : false);
     }
 
@@ -126,7 +132,8 @@ export function Popover({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setOpen(false);
-        triggerElRef.current?.focus();
+        // Триггер — первый ребёнок обёртки: возвращаем на него фокус.
+        (wrapRef.current?.firstElementChild as HTMLElement | null)?.focus();
       }
       // Focus trap (Tab cycling) within popover
       if (e.key === "Tab" && popRef.current) {
@@ -166,21 +173,12 @@ export function Popover({
 
   const childProps = trigger.props as {
     onClick?: (e: React.MouseEvent) => void;
-    ref?: React.Ref<HTMLElement>;
   };
 
   const triggerEl = cloneElement(trigger, {
     onClick: (e: React.MouseEvent) => {
       childProps.onClick?.(e);
       setOpen(!open);
-    },
-    ref: (node: HTMLElement | null) => {
-      triggerElRef.current = node;
-      const orig = childProps.ref;
-      if (typeof orig === "function") orig(node);
-      else if (orig && typeof orig === "object") {
-        (orig as React.MutableRefObject<HTMLElement | null>).current = node;
-      }
     },
     "aria-haspopup": "dialog",
     "aria-expanded": open,

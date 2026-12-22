@@ -9,7 +9,9 @@
  * Рендерится после маунта (часы клиента ≠ часы сервера — избегаем гидрации).
  */
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+const subscribe = () => () => {};
 
 function gradientFor(hour: number): string {
   if (hour >= 5 && hour < 11)
@@ -22,10 +24,12 @@ function gradientFor(hour: number): string {
 }
 
 export function DaypartGlow() {
-  const [grad, setGrad] = useState<string | null>(null);
-  useEffect(() => {
-    setGrad(gradientFor(new Date().getHours()));
-  }, []);
+  // На сервере null, на клиенте — по местным часам (без рассинхрона гидрации).
+  const grad = useSyncExternalStore(
+    subscribe,
+    () => gradientFor(new Date().getHours()),
+    () => null,
+  );
   if (!grad) return null;
   return (
     <div

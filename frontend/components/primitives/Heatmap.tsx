@@ -132,15 +132,15 @@ export function Heatmap({
     return { cols, firstDay, lastDay };
   }, [cellMap, endDate, weeks]);
 
-  const monthLabels = useMemo(() => {
-    let prevMonth = -1;
-    return grid.cols.map((col, i) => {
-      const m = col[0].date.getMonth();
-      const show = m !== prevMonth && i > 0;
-      prevMonth = m;
-      return show ? MONTH_LABELS[m] : "";
-    });
-  }, [grid.cols]);
+  const monthLabels = useMemo(
+    () =>
+      grid.cols.map((col, i) => {
+        const m = col[0].date.getMonth();
+        const show = i > 0 && m !== grid.cols[i - 1][0].date.getMonth();
+        return show ? MONTH_LABELS[m] : "";
+      }),
+    [grid.cols],
+  );
 
   const [hover, setHover] = useState<{
     iso: string;
