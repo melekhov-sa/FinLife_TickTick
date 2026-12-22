@@ -54,9 +54,11 @@ tests/                      # pytest
 | Codegen типов | `cd frontend; npm run gen:api` → `frontend/schemas/api.generated.ts` |
 | Деплой (на сервере) | `cd /opt/centricore; ./deploy_prod.sh` |
 
-Деплой: бэкап БД → `git pull` → `docker compose -f docker-compose.prod.yml up -d --build`
+Деплой: **проверка CI** (выкладывается только коммит с зелёным «Тесты и сборка»,
+скрипт ждёт до 12 мин, аварийно — `--skip-ci`) → бэкап БД → переход ровно на
+проверенный коммит → `docker compose -f docker-compose.prod.yml up -d --build`
 → health-check `/ready`. **Миграции применяются автоматически** при старте контейнера
-(`alembic upgrade head && uvicorn …`).
+(`alembic upgrade head && uvicorn …`). Поэтому красный CI на main = прод не обновится.
 
 ## Backend — конвенции
 
