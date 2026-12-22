@@ -6,25 +6,22 @@ from decimal import Decimal
 from app.infrastructure.db.models import (
     SubscriptionModel, SubscriptionMemberModel, SubscriptionCoverageModel,
     SubscriptionNotificationLog,
-    CategoryInfo, TransactionFeed, WalletBalance, ContactModel, EventLog,
+    CategoryInfo, TransactionFeed, WalletBalance, ContactModel,
 )
 from app.application.subscriptions import (
-    CreateSubscriptionUseCase, UpdateSubscriptionUseCase,
-    ArchiveSubscriptionUseCase, UnarchiveSubscriptionUseCase,
-    AddSubscriptionMemberUseCase, ArchiveMemberUseCase, UnarchiveMemberUseCase,
-    UpdateMemberPaymentUseCase,
+    CreateSubscriptionUseCase, ArchiveSubscriptionUseCase, UnarchiveSubscriptionUseCase,
+    AddSubscriptionMemberUseCase, ArchiveMemberUseCase, UpdateMemberPaymentUseCase,
     RenewSubscriptionUseCase,
     CreateSubscriptionCoverageUseCase, CreateInitialCoverageUseCase,
     ExtendSubscriptionUseCase, CompensateSubscriptionUseCase,
     SubscriptionValidationError,
-    validate_coverage_before_transaction, compute_subscription_detail,
+    compute_subscription_detail,
     compute_subscription_analytics,
     _compute_months,
 )
 from app.application.subscription_notifications import (
     check_subscription_notifications, _already_notified,
 )
-from app.application.contacts import CreateContactUseCase
 
 ACCOUNT = 1
 _NOW = datetime(2026, 1, 1, 0, 0, 0)
@@ -79,11 +76,17 @@ def subscription(db_session, expense_cat, income_cat):
     ).first()
 
 
+def _make_contact(db_session, name: str) -> int:
+    """Контакт так же, как его создаёт POST /api/v2/contacts."""
+    c = ContactModel(account_id=ACCOUNT, name=name)
+    db_session.add(c)
+    db_session.commit()
+    return c.id
+
+
 @pytest.fixture
 def contact(db_session):
-    cid = CreateContactUseCase(db_session).execute(
-        account_id=ACCOUNT, name="Иван",
-    )
+    cid = _make_contact(db_session, "Иван")
     return db_session.query(ContactModel).filter(
         ContactModel.id == cid,
     ).first()
@@ -200,9 +203,7 @@ class TestArchiveUnarchiveSubscription:
 class TestMembers:
     def test_add_member(self, db_session, subscription):
         # Create a contact first
-        cid = CreateContactUseCase(db_session).execute(
-            account_id=ACCOUNT, name="Петя",
-        )
+        cid = _make_contact(db_session, "Петя")
         mid = AddSubscriptionMemberUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -237,9 +238,7 @@ class TestMembers:
         assert m.is_archived is True
 
     def test_add_member_with_payment(self, db_session, subscription):
-        cid = CreateContactUseCase(db_session).execute(
-            account_id=ACCOUNT, name="Маша",
-        )
+        cid = _make_contact(db_session, "Маша")
         mid = AddSubscriptionMemberUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -252,9 +251,7 @@ class TestMembers:
         assert m.payment_per_month == Decimal("100")
 
     def test_add_member_without_payment(self, db_session, subscription):
-        cid = CreateContactUseCase(db_session).execute(
-            account_id=ACCOUNT, name="Саша",
-        )
+        cid = _make_contact(db_session, "Саша")
         mid = AddSubscriptionMemberUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -1138,16 +1135,6 @@ class TestSubscriptionNotifications:
         sent = check_subscription_notifications(db_session, today=date(2026, 2, 7))
         # No push subscriptions, so 0 sent, but notification should be logged
         assert _already_notified(db_session, subscription.id, None, date(2026, 2, 10))
-
-    def test_notification_does_not_fire_before_trigger(self, db_session, subscription):
-        """Notification should NOT fire before trigger day."""
-        subscription.paid_until_self = date(2026, 2, 10)
-        subscription.notify_enabled = True
-        subscription.notify_days_before = 3
-        db_session.commit()
-
-        check_subscription_notifications(db_session, today=date(2026, 2, 6))
-        assert not _already_notified(db_session, subscription.id, None, date(2026, 2, 10))
 
     def test_notification_does_not_fire_before_trigger(self, db_session, subscription):
         """До дня напоминания — молчим."""

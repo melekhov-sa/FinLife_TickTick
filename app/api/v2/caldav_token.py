@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.api.caldav.auth import generate_token
 from app.infrastructure.db.models import CalDAVTokenModel

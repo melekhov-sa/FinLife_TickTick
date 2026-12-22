@@ -1,26 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { EventItem } from "@/types/api";
-
-export function useEvents(days = 30) {
-  return useQuery<EventItem[]>({
-    queryKey: ["events", days],
-    queryFn: () => api.get<EventItem[]>(`/api/v2/events?days=${days}`),
-    staleTime: 60 * 1000,
-  });
-}
-
-export function useCreateEventQuick() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: { title: string; start_date: string; category_id?: number }) =>
-      api.post("/api/v2/events", data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["events"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-    },
-  });
-}
 
 export function useUpdateEvent() {
   const qc = useQueryClient();
@@ -92,17 +71,6 @@ export function useUncompleteEvent() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["events"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
-    },
-  });
-}
-
-export function useUpdateEventSettings() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ eventId, data }: { eventId: number; data: { completion_mode?: string } }) =>
-      api.patch(`/api/v2/events/${eventId}`, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["event-templates"] });
     },
   });
 }

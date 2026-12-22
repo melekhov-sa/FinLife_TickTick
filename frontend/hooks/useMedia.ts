@@ -40,15 +40,6 @@ export interface KpPremiereResult {
   premiere_world: string | null;
 }
 
-export function useKpPremiere(kpId: number | null) {
-  return useQuery<KpPremiereResult>({
-    queryKey: ["kp-premiere", kpId],
-    queryFn: () => api.get<KpPremiereResult>(`/api/v2/media/kp-premiere?kp_id=${kpId}`),
-    enabled: kpId !== null,
-    staleTime: 24 * 60 * 60_000,
-  });
-}
-
 export function useMedia(mediaType?: string, status?: string) {
   const params = new URLSearchParams();
   if (mediaType) params.set("media_type", mediaType);

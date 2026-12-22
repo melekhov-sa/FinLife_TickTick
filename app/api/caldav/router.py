@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.infrastructure.db.session import get_db
 from app.api.caldav.auth import authenticate_caldav
 from app.api.caldav import ical
 from app.infrastructure.db.models import TaskModel, TaskReminderModel, User

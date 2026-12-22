@@ -11,19 +11,22 @@ Full-stack приложение «финансы + продуктивность�
   Авторизация — **Supabase** (JWT). Python в `.venv`.
 - **Frontend**: Next.js 16, React 19, Tailwind v4, TypeScript 5,
   `@tanstack/react-query` v5, Supabase JS, Tiptap, dnd-kit,
-  react-hook-form + zod, recharts, lucide-react.
+  zod (валидация форм), recharts, lucide-react.
 
 ## Структура репозитория
 
 ```
-app/                        # backend
-  api/v1/                   # SSR HTML-страницы (Jinja) + legacy
+app/                        # backend (только JSON API; старого v1/SSR больше нет)
   api/v2/                   # JSON API для фронта, префикс /api/v2
     __init__.py             # регистрация роутеров (include_router)
     deps.py                 # get_user_id — зависимость авторизации
+  api/caldav/               # CalDAV для календарей (вход по токену, не Supabase)
+  application/              # бизнес-логика (use cases, сервисы)
+  domain/, readmodels/      # события и проекторы (event sourcing части сущностей)
   infrastructure/db/
     models.py               # SQLAlchemy-модели
-    database.py             # get_db
+    session.py              # get_db, check_db_connection
+  utils/clock.py            # «сейчас» и «сегодня» — только отсюда (см. ниже)
   main.py                   # точка входа FastAPI
 migrations/versions/        # Alembic
 frontend/
@@ -47,7 +50,7 @@ tests/                      # pytest
 | Frontend dev | `cd frontend; npm run dev` |
 | **Проверка типов фронта** | `cd frontend; npx tsc --noEmit` |
 | Lint фронта | `cd frontend; npm run lint` |
-| Тесты backend | `pytest` (часть требует БД; маркеры `integration`/`unit`) |
+| Тесты backend | `py -m pytest -q -p no:cacheprovider` (SQLite в памяти, ~5 мин; CI гоняет на каждый push) |
 | Codegen типов | `cd frontend; npm run gen:api` → `frontend/schemas/api.generated.ts` |
 | Деплой (на сервере) | `cd /opt/centricore; ./deploy_prod.sh` |
 
@@ -77,6 +80,21 @@ tests/                      # pytest
   В `models.py` импорт `from datetime import date as date_type, time as time_type` —
   использовать алиасы `date_type`/`time_type`. Таймстемпы — `TIMESTAMP(timezone=True)`.
 - **Новый роутер** обязательно регистрировать в `app/api/v2/__init__.py` (импорт + `include_router`).
+- **Время и даты — только через `app/utils/clock.py`.** Сервер живёт в UTC, а
+  «сегодня» у пользователя — по Москве (настройка `TIMEZONE`). Поэтому:
+  - «сегодня» → `today_local()`, «сейчас» для показа/логики дня → `now_local()`,
+    момент для записи в БД → `now_utc()`;
+  - день момента из БД → `local_date_of(dt)`; фильтр «за этот день» →
+    `on_local_day(col, day)` или границы `local_day_bounds(day)`;
+    группировка по дням в SQL → `local_date(col)`.
+  - ⛔ Нельзя: `date.today()`, голый `datetime.now()`, `datetime.now(ZoneInfo(...))`,
+    зашитый `+3`, `func.date(col)`. Это ловит тест-страж
+    `tests/test_domain/test_no_server_clock.py` (и `toISOString().slice(0,10)` на фронте —
+    там `todayISO()` / `dateToISO(d)` из `lib/utils.ts`).
+  - В тестах время подменяют через `patch.object(clock, "now_utc", return_value=...)`.
+- **Вход — только Supabase.** Пароли, сессии и регистрация — в Supabase
+  (`supabase.auth.*` на фронте). Регистрация новых пользователей выключена
+  (`ALLOW_SIGNUP=false`): приложение однопользовательское.
 - **Миграции**:
   - revision ID — буквенно-цифровая строка; **всегда** grep'ом проверять уникальность перед созданием.
   - `down_revision` = текущая голова (одна голова в цепочке).

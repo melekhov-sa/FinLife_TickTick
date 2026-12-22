@@ -10,17 +10,6 @@ export function useSubscriptions(includeArchived = false) {
   });
 }
 
-export function useRestoreSubscription() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (subId: number) => api.post(`/api/v2/subscriptions/${subId}/restore`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["subscriptions"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-    },
-  });
-}
-
 export function useUpdateSubscription() {
   const qc = useQueryClient();
   return useMutation({

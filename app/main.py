@@ -5,13 +5,11 @@ import logging
 import traceback
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
-from fastapi.responses import PlainTextResponse, HTMLResponse, FileResponse
-from starlette.middleware.sessions import SessionMiddleware
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
 
 from app.config import get_settings
 from app.infrastructure.db.session import check_db_connection
-from app.api.v1 import auth, wallets, categories, transactions, pages, push, admin
 from app.api.v2 import router as v2_router
 
 logging.basicConfig(level=logging.INFO)
@@ -103,22 +101,12 @@ def create_app() -> FastAPI:
             "http://localhost:3000",
             "http://127.0.0.1:3000",
         ],
-        allow_credentials=True,   # required for session cookie
+        allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
-    # Session middleware (must come after CORS)
-    app.add_middleware(
-        SessionMiddleware,
-        secret_key=settings.SECRET_KEY
-    )
-
-    # Static files (themes.css, etc.)
-    from fastapi.staticfiles import StaticFiles
     import os as _os
-    _static_dir = _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "static")
-    app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 
     # Ensure uploads directory exists (files served via authenticated endpoint, not static mount)
     import pathlib as _pathlib
@@ -142,26 +130,10 @@ def create_app() -> FastAPI:
     async def well_known_caldav():
         return _Response(status_code=301, headers={"Location": "/caldav/"})
 
-    # Routers - v2 JSON API, then v1 API, then SSR pages
+    # JSON API для фронта. Старые SSR-страницы, админка и v1 API удалены
+    # (их снаружи не было видно с закрытия /legacy); service worker,
+    # статика и вход — забота фронта и Supabase.
     app.include_router(v2_router)
-    app.include_router(wallets.router)
-    app.include_router(categories.router)
-    app.include_router(transactions.router)
-    app.include_router(auth.router)
-    app.include_router(push.router)
-    app.include_router(admin.router)
-    app.include_router(pages.router)  # SSR pages (/, /wallets, /transactions)
-
-    # Service Worker — must be served from root for scope="/"
-    _sw_path = _os.path.join(_static_dir, "js", "service-worker.js")
-
-    @app.get("/service-worker.js", include_in_schema=False)
-    def service_worker():
-        return FileResponse(
-            _sw_path,
-            media_type="application/javascript",
-            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
-        )
 
     # Health checks
     @app.get("/health", response_class=PlainTextResponse, tags=["system"])

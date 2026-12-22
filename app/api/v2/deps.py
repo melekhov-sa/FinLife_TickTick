@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.infrastructure.db.models import User
 from app.infrastructure.supabase_client import get_supabase
-from app.api.deps import get_db
+from app.infrastructure.db.session import get_db
 
 _TOKEN_CACHE: dict[str, tuple[str, float]] = {}  # sha256(token) -> (email, expires_at)
 _CACHE_LOCK = threading.Lock()

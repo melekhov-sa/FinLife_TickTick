@@ -33,13 +33,8 @@ BACKEND_RULES = [
 # Файлы, которые не проверяем, — с причиной.
 BACKEND_SKIP = {
     "app/utils/clock.py": "сам модуль часов",
-    # Блок 3 плана удаляет легаси v1 и то, что живо только ради него.
-    "app/readmodels/admin_stats.py": "только старая админка v1, удаляется",
-    "app/application/strategy.py": "только SSR v1, удаляется",
-    "app/application/strategy_targets.py": "только SSR v1, удаляется",
-    "app/application/project_analytics.py": "только SSR v1, удаляется",
 }
-BACKEND_SKIP_DIRS = ("app/api/v1/",)
+BACKEND_SKIP_DIRS: tuple[str, ...] = ()
 
 # Время операций (TransactionFeed.occurred_at) чинится отдельно, вместе с
 # исправлением уже сохранённых данных (шаг 2б): в базе сейчас две разные

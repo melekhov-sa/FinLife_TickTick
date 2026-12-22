@@ -3,6 +3,7 @@ import { useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
+import { supabase } from "@/lib/supabase";
 
 interface Props {
   onClose: () => void;
@@ -24,18 +25,34 @@ export function ChangePasswordModal({ onClose }: Props) {
     if (!oldPw) { setError("Введите текущий пароль"); return; }
     if (newPw.length < 6) { setError("Новый пароль — минимум 6 символов"); return; }
     if (newPw !== confirmPw) { setError("Пароли не совпадают"); return; }
+    if (newPw === oldPw) { setError("Новый пароль совпадает с текущим"); return; }
 
+    // Вход — через Supabase, поэтому и пароль меняется там. Раньше окно
+    // слало запрос на бэкенд без токена (всегда 401), а бэкенд менял
+    // локальный пароль, которым вход вообще не пользуется.
     setSaving(true);
     try {
-      const res = await fetch("/api/v2/profile/change-password", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ old_password: oldPw, new_password: newPw }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.detail ?? "Ошибка при смене пароля");
+      const { data: { user } } = await supabase.auth.getUser();
+      const email = user?.email;
+      if (!email) { setError("Сессия истекла — войдите заново"); return; }
+
+      // Сверить старый пароль Supabase позволяет только повторным входом.
+      // Заодно это «свежий вход», которого требует смена пароля.
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: oldPw });
+      if (signInError) {
+        setError(signInError.status === 429
+          ? "Слишком много попыток — подождите пару минут"
+          : "Неверный текущий пароль");
+        return;
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPw });
+      if (updateError) {
+        setError(
+          updateError.code === "same_password" ? "Новый пароль совпадает с текущим"
+          : updateError.code === "weak_password" ? "Пароль слишком простой — добавьте символов"
+          : `Не удалось сменить пароль: ${updateError.message}`,
+        );
         return;
       }
       setSuccess(true);
