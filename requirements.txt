@@ -55,7 +55,7 @@ storage3==2.28.3
 starlette==0.52.1
 typing-inspection==0.4.2
 typing_extensions==4.15.0
-tzdata==2025.3
+tzdata==2026.6
 urllib3==2.6.3
 uvicorn==0.40.0
 yarl==1.22.0
