@@ -29,6 +29,9 @@ services:
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_MAILTO=${VAPID_MAILTO:-mailto:admin@finlife.app}
       - TELEGRAM_PROXY=${TELEGRAM_PROXY:-}
+      # Версия сборки — задаёт deploy_prod.sh (коммит и время), видна в Настройках
+      - APP_VERSION=${APP_VERSION:-dev}
+      - APP_BUILD_TIME=${APP_BUILD_TIME:-}
     depends_on:
       db:
         condition: service_healthy
@@ -48,6 +51,8 @@ services:
         BACKEND_URL: http://centricore_app:8000
         NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_APP_VERSION: ${APP_VERSION:-dev}
+        NEXT_PUBLIC_APP_BUILD_TIME: ${APP_BUILD_TIME:-}
     container_name: centricore_frontend
     restart: unless-stopped
     depends_on:

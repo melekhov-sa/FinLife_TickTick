@@ -15,6 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.config import get_settings
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import (
     BackupStatusModel,
@@ -26,6 +27,19 @@ from app.infrastructure.db.models import (
 )
 
 router = APIRouter()
+
+
+class VersionOut(BaseModel):
+    version: str
+    build_time: str | None = None
+
+
+@router.get("/system/version", response_model=VersionOut)
+def version():
+    """Какой коммит сейчас работает. Без входа: его сверяет deploy_prod.sh
+    после выкладки, а номер коммита публичного репозитория — не секрет."""
+    s = get_settings()
+    return VersionOut(version=s.APP_VERSION, build_time=s.APP_BUILD_TIME or None)
 
 # Бэкап идёт раз в сутки. Сутки + запас на сдвиг расписания и долгую выгрузку.
 STALE_AFTER_HOURS = 30

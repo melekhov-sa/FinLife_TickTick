@@ -17,6 +17,9 @@ class Settings(BaseSettings):
 
     # Application
     TIMEZONE: str = "Europe/Moscow"
+    # Версия сборки: коммит и время, их передаёт deploy_prod.sh. Локально — "dev".
+    APP_VERSION: str = "dev"
+    APP_BUILD_TIME: str = ""
     DEBUG: bool = False
     DISABLE_NOTIFICATIONS: bool = False  # Set True on test environments to skip all push/telegram/email
 

@@ -4,6 +4,7 @@ set -euo pipefail
 PROJECT_DIR="/opt/centricore"
 COMPOSE_FILE="docker-compose.prod.yml"
 HEALTH_URL="http://127.0.0.1:8000/ready"
+VERSION_URL="http://127.0.0.1:8000/api/v2/system/version"
 CI_WORKFLOW=".github/workflows/tests.yml"   # «Тесты и сборка»
 CI_WAIT_MAX=24                              # × 30 с = до 12 минут ожидания CI
 
@@ -101,16 +102,27 @@ PREV_COMMIT="$(git rev-parse HEAD)"
 git merge --ff-only "$TARGET"
 
 echo "==> 4) Build & restart"
+# Версия сборки: коммит и время. Попадает в бэкенд и в интерфейс (Настройки
+# → «О приложении») и проверяется ниже — что отвечает именно новый контейнер.
+export APP_VERSION="$(git rev-parse --short HEAD)"
+export APP_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "    версия $APP_VERSION, сборка $APP_BUILD_TIME"
 docker compose -f "$COMPOSE_FILE" up -d --build
 
-echo "==> 5) Wait health: $HEALTH_URL"
+echo "==> 5) Wait health: $HEALTH_URL (+ версия $APP_VERSION)"
 for i in {1..30}; do
   code="$(curl -sS -o /dev/null -w "%{http_code}" "$HEALTH_URL" || true)"
   if [[ "$code" == "200" ]]; then
-    echo "==> OK: healthy (200)"
-    exit 0
+    # 200 мог ответить и старый контейнер, пока новый поднимается.
+    running="$(curl -sS "$VERSION_URL" || true)"
+    if [[ "$running" == *"\"version\":\"$APP_VERSION\""* ]]; then
+      echo "==> OK: healthy (200), работает версия $APP_VERSION"
+      exit 0
+    fi
+    echo "==> 200, но отвечает другая версия ($running), retry $i/30..."
+  else
+    echo "==> not ready yet (code=$code), retry $i/30..."
   fi
-  echo "==> not ready yet (code=$code), retry $i/30..."
   sleep 2
 done
 
@@ -130,7 +142,8 @@ cat <<EOF
 
   cd $PROJECT_DIR
   git checkout $PREV_COMMIT
-  docker compose -f $COMPOSE_FILE up -d --build
+  APP_VERSION=\$(git rev-parse --short HEAD) APP_BUILD_TIME=\$(date -u +%Y-%m-%dT%H:%M:%SZ) \\
+    docker compose -f $COMPOSE_FILE up -d --build
 
 Потом вернуться на ветку: git checkout main
 

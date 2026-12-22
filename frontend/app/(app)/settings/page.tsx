@@ -16,6 +16,7 @@ import { isNative, biometryAvailable, bioLockEnabled, setBioLockEnabled, hapticS
 import { Button } from "@/components/primitives/Button";
 import { Card } from "@/components/primitives/Card";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { AppVersionCard } from "@/components/layout/AppVersionCard";
 
 // ── Settings Items ───────────────────────────────────────────────────────────
 
@@ -547,6 +548,8 @@ export default function SettingsPage() {
               </Link>
             )}
           </div>
+
+          <AppVersionCard />
 
         </div>
       </main>
