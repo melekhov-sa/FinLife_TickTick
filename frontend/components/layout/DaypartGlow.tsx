@@ -30,7 +30,7 @@ export function DaypartGlow() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 top-0 h-72 z-0"
+      className="daypart-glow pointer-events-none absolute inset-x-0 top-0 h-72 z-0"
       style={{ background: grad }}
     />
   );

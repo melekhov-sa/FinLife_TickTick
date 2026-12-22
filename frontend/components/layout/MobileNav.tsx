@@ -140,7 +140,7 @@ export function MobileNav({
       {/* Нижняя плашка */}
       <nav
         aria-label="Основная навигация"
-        className="md:hidden shrink-0 flex items-stretch justify-between px-2 transition-transform duration-200 rounded-2xl border"
+        className="mobile-tabbar md:hidden shrink-0 flex items-stretch justify-between px-2 transition-transform duration-200 rounded-2xl border"
         style={{
           // Плавающий островок над home-индикатором (минимум 14px подъёма,
           // если safe-area не сообщается).
@@ -406,7 +406,8 @@ function BottomItem({
           void hapticTick();
         }
       }}
-      className="flex-1 flex flex-col items-center justify-center gap-0.5 select-none"
+      data-active={active}
+      className="tab-item flex-1 flex flex-col items-center justify-center gap-0.5 select-none"
       style={{ color: active ? "var(--app-accent)" : "var(--t-muted)" }}
     >
       {icon}

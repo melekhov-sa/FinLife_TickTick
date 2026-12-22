@@ -137,9 +137,11 @@ export function FinanceBlock({ finState, financialSummary }: Props) {
           )}
 
           {/* Financial result */}
-          <div className="border-t border-slate-100 dark:border-white/[0.06] mt-2.5 md:mt-3 pt-2.5 md:pt-3 flex items-baseline justify-between gap-2">
+          {/* neon-hero-row / neon-hero / neon-num действуют только в теме
+              «Неон»: там итог — главная светящаяся цифра карточки. */}
+          <div className="neon-hero-row border-t border-slate-100 dark:border-white/[0.06] mt-2.5 md:mt-3 pt-2.5 md:pt-3 flex items-baseline justify-between gap-2">
             <span className="text-[12px] md:text-[13px]" style={{ color: "var(--t-muted)" }}>Фин. результат</span>
-            <span className={clsx("text-[13px] md:text-[14px] font-semibold tabular-nums", resultPositive ? "money-income" : "money-expense")}>
+            <span className={clsx("neon-num neon-hero text-[13px] md:text-[14px] font-semibold tabular-nums", resultPositive ? "money-income" : "money-expense")}>
               {resultPositive ? "" : "\u2212"}{fmt(Math.abs(result))} ₽
             </span>
           </div>
@@ -153,15 +155,16 @@ export function FinanceBlock({ finState, financialSummary }: Props) {
                   {finState.debt_load_pct}%
                 </span>
               </div>
-              <div className="h-1 rounded-full overflow-hidden bg-slate-200 dark:bg-white/[0.07]">
+              <div className="neon-track h-1 rounded-full overflow-hidden bg-slate-200 dark:bg-white/[0.07]">
                 <div
-                  className="h-full rounded-full transition-all duration-500"
+                  className="neon-bar h-full rounded-full transition-all duration-500"
                   style={{
                     width: `${Math.min(100, finState.debt_load_pct)}%`,
+                    // Цвета палитры, а не hex — тема может их перекрасить
                     background:
-                      finState.debt_load_pct >= 50 ? "#EF4444" :
-                      finState.debt_load_pct >= 30 ? "#F59E0B" :
-                      "#10B981",
+                      finState.debt_load_pct >= 50 ? "var(--color-red-500, #EF4444)" :
+                      finState.debt_load_pct >= 30 ? "var(--color-amber-500, #F59E0B)" :
+                      "var(--color-emerald-500, #10B981)",
                   }}
                 />
               </div>

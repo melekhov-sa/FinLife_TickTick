@@ -228,7 +228,7 @@ function TodayRing({ done, total }: { done: number; total: number }) {
   const C = 2 * Math.PI * R;
   return (
     <span className="relative inline-flex shrink-0" title={`${done} из ${total}`}>
-      <svg width={26} height={26} viewBox="0 0 26 26" className="-rotate-90">
+      <svg width={26} height={26} viewBox="0 0 26 26" className="neon-ring -rotate-90">
         <circle cx={13} cy={13} r={R} fill="none" stroke="var(--app-border)" strokeWidth={3.2} />
         <circle
           cx={13} cy={13} r={R} fill="none"
@@ -367,7 +367,7 @@ function DayGroupCard({
       } : undefined}
       className={clsx(
         "rounded-xl px-3 py-2.5 transition-all",
-        group.is_today ? "border-2" : "border-[1.5px]",
+        group.is_today ? "border-2 neon-today" : "border-[1.5px]",
         isOver && !group.is_overdue_group && "ring-2 ring-[var(--app-accent)]",
         group.is_overdue_group
           ? "bg-red-50/50 dark:bg-red-500/[0.03] border-red-200 dark:border-red-500/25"
@@ -393,7 +393,7 @@ function DayGroupCard({
         )}
         <h3 className={clsx(
           "font-semibold leading-none",
-          group.is_today ? "text-[16px]" : "text-[14px]",
+          group.is_today ? "text-[16px] neon-glow-text" : "text-[14px]",
           group.is_overdue_group ? "text-red-600 dark:text-red-400/85"
             : group.is_today ? "text-[var(--app-accent)]"
             : "text-slate-800 dark:text-white/90"

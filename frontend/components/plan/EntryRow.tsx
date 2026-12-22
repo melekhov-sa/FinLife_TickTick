@@ -281,9 +281,11 @@ export function EntryRow({
       {/* Цвет типа дела */}
       <span
         aria-hidden
-        className="w-[2.5px] self-stretch rounded-full shrink-0 my-0.5"
+        className="plan-stripe w-[2.5px] self-stretch rounded-full shrink-0 my-0.5"
         style={{
           background: ENTRY_GROUP_STRIPE[entryGroupType(entry.kind)],
+          // color — для неонового ореола (box-shadow: currentColor)
+          color: ENTRY_GROUP_STRIPE[entryGroupType(entry.kind)],
           opacity: entry.is_done ? 0.25 : 0.7,
         }}
       />

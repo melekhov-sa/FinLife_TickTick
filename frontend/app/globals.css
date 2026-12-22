@@ -1523,3 +1523,446 @@ html[data-color-theme="vivid"] body::after {
     transform: translate(-50%, -50%);
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ТЕМА «НЕОН» — тёмная, фиолет → маджента + аквамарин, светящиеся цифры.
+   Всё под html.dark[data-color-theme="neon"]: в других темах и в светлом
+   режиме ни одно правило ниже не срабатывает.
+
+   Светится не всё подряд, а то, на что надо смотреть: главная цифра экрана
+   (.neon-num), прогресс (.neon-bar / .neon-ring), активный пункт меню,
+   кнопка «+», сегодняшний день в Плане и отметка о выполнении.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+html.dark[data-color-theme="neon"] {
+  /* ── Поверхности ───────────────────────────────────────────────────── */
+  --app-bg:            radial-gradient(ellipse 70% 50% at 10% 0%, rgba(124,58,237,0.16) 0%, transparent 60%),
+                       radial-gradient(ellipse 60% 45% at 95% 100%, rgba(217,70,239,0.10) 0%, transparent 60%),
+                       #06040E;
+  --app-canvas:        #06040E;
+  /* Колонка прозрачная — под ней дрейфует сияние (.neon-aurora) */
+  --app-main-bg:       transparent;
+  --app-sidebar-bg:    #0B0818;
+  --app-topbar-bg:     linear-gradient(180deg, rgba(15,11,32,0.94) 0%, rgba(9,7,20,0.80) 100%);
+  --app-topbar-text:   #F4F1FF;
+  --app-border:        rgba(196,181,253,0.11);
+  --app-border-subtle: rgba(196,181,253,0.06);
+  --app-sidebar-border: rgba(196,181,253,0.10);
+
+  --app-card-bg:     #110D21;
+  --app-card-border: rgba(196,181,253,0.10);
+  --app-card-shadow: 0 1px 0 rgba(0,0,0,0.5), 0 16px 36px -24px rgba(124,58,237,0.45);
+  --app-sheet-bg:    #130F25;
+
+  --dash-card-bg:     #110D21;
+  --dash-card-border: rgba(196,181,253,0.12);
+  --dash-card-shadow: 0 20px 44px -28px rgba(124,58,237,0.55);
+
+  /* ── Текст ─────────────────────────────────────────────────────────── */
+  --t-primary:   #F4F1FF;
+  --t-secondary: #DAD4F2;
+  --t-muted:     #A49DC2;
+  --t-faint:     #726B91;
+  --t-label:     #A49DC2;
+
+  /* ── Акцент: орхидея, градиент фиолет → маджента ───────────────────── */
+  --app-accent:          #C77DFF;
+  --app-accent-light:    rgba(199,125,255,0.14);
+  --app-accent-weak:     rgba(199,125,255,0.15);
+  --app-accent-ink:      #EEDFFF;
+  --app-accent-gradient: linear-gradient(135deg, #8B5CF6 0%, #D946EF 100%);
+
+  /* ── Тени и свечения ───────────────────────────────────────────────── */
+  --shadow-card:   0 1px 0 rgba(0,0,0,0.5);
+  --shadow-widget: 0 1px 0 rgba(0,0,0,0.5);
+  --shadow-topbar: 0 1px 0 rgba(196,181,253,0.12), 0 14px 34px -22px rgba(217,70,239,0.6);
+  --shadow-fab:    0 0 18px rgba(217,70,239,0.55), 0 0 40px -8px rgba(139,92,246,0.65), 0 2px 6px rgba(0,0,0,0.5);
+  --shadow-mobile: 0 -4px 24px rgba(0,0,0,0.7);
+
+  /* ── Деньги и статусы: аквамарин / неоновый розовый ────────────────── */
+  --color-income:   #45F3CF;
+  --color-expense:  #FF5C93;
+  --color-transfer: #5CC8FF;
+
+  --c-success-bg:  rgba(25,241,199,0.10);
+  --c-success-fg:  #90FDDF;
+  --c-success-ink: #2EF2C4;
+  --c-danger-bg:   rgba(255,77,141,0.12);
+  --c-danger-fg:   #FFA6BC;
+  --c-danger-ink:  #FF5C93;
+  --c-warning-bg:  rgba(255,181,71,0.12);
+  --c-warning-fg:  #FFD28A;
+  --c-warning-ink: #FFB547;
+  --c-info-bg:     rgba(92,200,255,0.12);
+  --c-info-fg:     #A8E2FF;
+  --c-info-ink:    #5CC8FF;
+  --c-neutral-bg:  rgba(199,125,255,0.12);
+  --c-neutral-fg:  #DCD0F7;
+  --c-neutral-ink: #C77DFF;
+
+  /* ── Таблица бюджета ───────────────────────────────────────────────── */
+  --bgt-cell-border:        rgba(196,181,253,0.10);
+  --bgt-cell-border-strong: rgba(196,181,253,0.20);
+  --bgt-sticky-border:      rgba(196,181,253,0.28);
+  --bgt-row-bg:     #110D21;
+  --bgt-row-group:  #0C0919;
+  --bgt-section-bg: rgba(255,255,255,0.035);
+  --bgt-head-bg:    #110D21;
+  --bgt-subhead-bg: rgba(0,0,0,0.3);
+  --bgt-totals-bg:  rgba(139,92,246,0.16);
+  --bgt-hover-bg:   rgba(139,92,246,0.10);
+  --bgt-dash:       rgba(255,255,255,0.18);
+
+  /* ── shadcn-токены (components/ui) ─────────────────────────────────── */
+  --background: oklch(0.095 0.026 292);
+  --foreground: oklch(0.96 0.012 292);
+  --card: oklch(0.15 0.04 292);
+  --card-foreground: oklch(0.96 0.012 292);
+  --popover: oklch(0.16 0.042 292);
+  --popover-foreground: oklch(0.96 0.012 292);
+  --primary: oklch(0.7 0.19 308);
+  --primary-foreground: oklch(0.1 0.028 292);
+  --secondary: oklch(0.2 0.04 292);
+  --secondary-foreground: oklch(0.93 0.015 292);
+  --muted: oklch(0.2 0.04 292);
+  --muted-foreground: oklch(0.7 0.04 292);
+  --accent: oklch(0.2 0.04 292);
+  --accent-foreground: oklch(0.93 0.015 292);
+  --destructive: oklch(0.67 0.22 4);
+  --border: oklch(0.85 0.06 292 / 11%);
+  --input: oklch(0.85 0.06 292 / 14%);
+  --ring: oklch(0.7 0.19 308);
+  --chart-1: oklch(0.7 0.19 308);
+  --chart-2: oklch(0.855 0.16 174);
+  --chart-3: oklch(0.67 0.22 4);
+  --chart-4: oklch(0.82 0.15 72);
+  --chart-5: oklch(0.76 0.14 232);
+  --sidebar: oklch(0.12 0.035 292);
+  --sidebar-foreground: oklch(0.93 0.015 292);
+  --sidebar-primary: oklch(0.7 0.19 308);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.2 0.04 292);
+  --sidebar-accent-foreground: oklch(0.93 0.015 292);
+  --sidebar-border: oklch(0.85 0.06 292 / 10%);
+  --sidebar-ring: oklch(0.7 0.19 308);
+
+  /* ── Палитра Tailwind ──────────────────────────────────────────────────
+     Утилиты Tailwind v4 читают цвет из переменных (bg-emerald-500/10 →
+     color-mix(… var(--color-emerald-500) …)), поэтому сотни зашитых в
+     разметке классов перекрашиваются здесь, без правки компонентов.
+     slate → фиолетовый графит, emerald/green/teal → аквамарин,
+     red/rose → неоновый розовый. Остальные семейства и так «неоновые». */
+  --color-slate-50:  #F7F6FB;
+  --color-slate-100: #EDEBF5;
+  --color-slate-200: #DBD9E7;
+  --color-slate-300: #C1BED3;
+  --color-slate-400: #9B97B4;
+  --color-slate-500: #75708F;
+  --color-slate-600: #56516E;
+  --color-slate-700: #3C3852;
+  --color-slate-800: #262237;
+  --color-slate-900: #151223;
+  --color-slate-950: #080612;
+
+  --color-emerald-50:  #E0FFF5;
+  --color-emerald-100: #BEFFEB;
+  --color-emerald-200: #90FDDF;
+  --color-emerald-300: #55F8D2;
+  --color-emerald-400: #19F1C7;
+  --color-emerald-500: #03D9B3;
+  --color-emerald-600: #0AB595;
+  --color-emerald-700: #088870;
+  --color-emerald-800: #026452;
+  --color-emerald-900: #014B3D;
+  --color-emerald-950: #052B22;
+  --color-green-300: #55F8D2;
+  --color-green-400: #19F1C7;
+  --color-green-500: #03D9B3;
+  --color-green-600: #0AB595;
+  --color-teal-300: #55F8D2;
+  --color-teal-400: #19F1C7;
+  --color-teal-500: #03D9B3;
+  --color-teal-600: #0AB595;
+
+  --color-red-50:  #FDF2F4;
+  --color-red-100: #FEE3E9;
+  --color-red-200: #FFCAD6;
+  --color-red-300: #FFA6BC;
+  --color-red-400: #FF789F;
+  --color-red-500: #FA4586;
+  --color-red-600: #DF2D71;
+  --color-red-700: #B9205C;
+  --color-red-800: #971C4B;
+  --color-red-900: #791B3D;
+  --color-red-950: #470C21;
+  --color-rose-300: #FFA6BC;
+  --color-rose-400: #FF789F;
+  --color-rose-500: #FA4586;
+  --color-rose-600: #DF2D71;
+}
+
+/* Глобальная «премиальная» подложка тёмного режима (#1E2636 !important в
+   @layer base) в неоне дала бы синие плашки. Перекрываем в том же слое:
+   важные правила из слоя сильнее неслойных, поэтому только так. */
+@layer base {
+  html.dark[data-color-theme="neon"] .bg-white\/\[0\.03\],
+  html.dark[data-color-theme="neon"] .bg-white\/\[0\.04\] {
+    background-color: rgba(139,92,246,0.07) !important;
+    border-color: rgba(196,181,253,0.10) !important;
+  }
+  html.dark[data-color-theme="neon"] .bg-white\/\[0\.02\] {
+    background-color: rgba(139,92,246,0.045) !important;
+  }
+}
+
+/* ── Сияние: три пятна тумана медленно дрейфуют позади контента ──────────── */
+.neon-aurora { display: none; }
+
+html.dark[data-color-theme="neon"] .neon-aurora {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Зерно — убирает «пластиковую» гладкость градиентов */
+html.dark[data-color-theme="neon"] .neon-aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 160px 160px;
+}
+.neon-aurora__blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+}
+.neon-aurora__blob--a {
+  width: 70vmax; height: 70vmax;
+  left: -26vmax; top: -32vmax;
+  background: radial-gradient(closest-side, rgba(139,92,246,0.40), rgba(139,92,246,0.12) 55%, transparent);
+  animation: neon-drift-a 34s ease-in-out infinite alternate;
+}
+.neon-aurora__blob--b {
+  width: 54vmax; height: 54vmax;
+  right: -25vmax; top: 18vh;
+  background: radial-gradient(closest-side, rgba(45,242,196,0.17), rgba(45,242,196,0.05) 55%, transparent);
+  animation: neon-drift-b 41s ease-in-out infinite alternate;
+}
+.neon-aurora__blob--c {
+  width: 62vmax; height: 62vmax;
+  left: 5vw; bottom: -40vmax;
+  background: radial-gradient(closest-side, rgba(217,70,239,0.28), rgba(217,70,239,0.08) 55%, transparent);
+  animation: neon-drift-c 47s ease-in-out infinite alternate;
+}
+@keyframes neon-drift-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(14vw, 10vh, 0) scale(1.12); }
+}
+@keyframes neon-drift-b {
+  from { transform: translate3d(0, 0, 0) scale(1.05); }
+  to   { transform: translate3d(-12vw, 16vh, 0) scale(0.92); }
+}
+@keyframes neon-drift-c {
+  from { transform: translate3d(0, 0, 0) scale(0.95); }
+  to   { transform: translate3d(18vw, -12vh, 0) scale(1.1); }
+}
+
+/* Свечение времени суток в неоне не нужно — атмосферу даёт сияние */
+html.dark[data-color-theme="neon"] .daypart-glow { display: none; }
+
+/* ── Карточки дашборда: тёмное стекло с подсвеченной сверху рамкой ─────── */
+/* Рамка-волосок — градиент на border-box под полупрозрачной заливкой
+   padding-box. Чуть просвечивает внутрь — получается блик сверху. */
+html.dark[data-color-theme="neon"] .dash-card {
+  background:
+    linear-gradient(180deg, rgba(23,17,45,0.86) 0%, rgba(12,9,26,0.86) 100%) padding-box,
+    linear-gradient(165deg, rgba(196,181,253,0.42) 0%, rgba(139,92,246,0.10) 32%, rgba(45,242,196,0.05) 68%, rgba(217,70,239,0.22) 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow:
+    0 22px 46px -30px rgba(124,58,237,0.7),
+    inset 0 1px 0 rgba(255,255,255,0.035);
+}
+
+/* ── Шапка и нижняя панель: стекло со световой кромкой ─────────────────── */
+html.dark[data-color-theme="neon"] .mobile-tabbar {
+  background: linear-gradient(180deg, rgba(26,19,52,0.80) 0%, rgba(12,9,26,0.90) 100%) !important;
+  border-color: rgba(196,181,253,0.16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    0 18px 40px -16px rgba(0,0,0,0.85),
+    0 0 34px -14px rgba(139,92,246,0.55) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+html.dark[data-color-theme="neon"] .tab-item[data-active="true"] svg {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--app-accent) 85%, transparent));
+}
+html.dark[data-color-theme="neon"] .tab-item[data-active="true"] span {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--app-accent) 70%, transparent);
+}
+
+/* ── Активный пункт меню: светящаяся капсула ───────────────────────────── */
+html.dark[data-color-theme="neon"] .nav-active {
+  background: linear-gradient(90deg, rgba(139,92,246,0.24) 0%, rgba(217,70,239,0.10) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(196,181,253,0.22),
+    0 0 22px -6px rgba(217,70,239,0.6);
+  text-shadow: 0 0 12px rgba(199,125,255,0.55);
+}
+html.dark[data-color-theme="neon"] .nav-active svg {
+  filter: drop-shadow(0 0 5px rgba(199,125,255,0.8));
+}
+
+/* ── Кнопка «+»: дыхание ярче и в два цвета ────────────────────────────── */
+@keyframes neon-fab-breathe {
+  0%, 100% { box-shadow: var(--shadow-fab); }
+  50% {
+    box-shadow:
+      0 0 26px rgba(217,70,239,0.8),
+      0 0 60px -6px rgba(139,92,246,0.8),
+      0 2px 6px rgba(0,0,0,0.5);
+  }
+}
+html.dark[data-color-theme="neon"] .fab-breathe { animation-name: neon-fab-breathe; }
+
+/* ── Неоновые цифры ────────────────────────────────────────────────────── */
+/* Unbounded + ореол в цвет самой цифры. Вешается только на главную цифру
+   блока: если светится всё — не светится ничего. */
+html.dark[data-color-theme="neon"] .neon-num {
+  font-family: "Unbounded", var(--font-display), sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 1px color-mix(in srgb, currentColor 60%, transparent),
+    0 0 10px color-mix(in srgb, currentColor 65%, transparent),
+    0 0 26px color-mix(in srgb, currentColor 40%, transparent),
+    0 0 52px color-mix(in srgb, currentColor 20%, transparent);
+}
+/* Белая цифра светится не белым, а акцентом */
+html.dark[data-color-theme="neon"] .neon-num.neon-accent {
+  color: #F3E8FF !important;
+  text-shadow:
+    0 0 1px rgba(243,232,255,0.6),
+    0 0 12px rgba(199,125,255,0.85),
+    0 0 30px rgba(217,70,239,0.5),
+    0 0 56px rgba(139,92,246,0.3);
+}
+/* Главная цифра карточки: крупнее и под подписью, а не рядом с ней —
+   Unbounded шире обычного шрифта и в узкой колонке не поместился бы. */
+html.dark[data-color-theme="neon"] .neon-hero-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+html.dark[data-color-theme="neon"] .neon-hero {
+  font-size: 22px;
+  line-height: 1.15;
+}
+@media (min-width: 768px) {
+  html.dark[data-color-theme="neon"] .neon-hero { font-size: 21px; }
+}
+
+/* Заголовок крупного блока — тем же шрифтом, что и цифры */
+html.dark[data-color-theme="neon"] .neon-title {
+  font-family: "Unbounded", var(--font-display), sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Заголовок страницы в шапке: Unbounded чуть мельче — он шире Rubik,
+   длинные названия иначе раньше уходили бы в многоточие */
+html.dark[data-color-theme="neon"] .neon-topbar-title {
+  font-family: "Unbounded", var(--font-display), sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+/* Карточка «Сегодня» на дашборде: вместо индиго — фиолет → маджента со
+   световой кромкой. Тень не трогаем: её анимирует «день закрыт». */
+html.dark[data-color-theme="neon"] .neon-today-hero {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(139,92,246,0.30) 0%, transparent 60%) padding-box,
+    radial-gradient(90% 80% at 100% 100%, rgba(217,70,239,0.20) 0%, transparent 60%) padding-box,
+    linear-gradient(180deg, rgba(22,16,44,0.92), rgba(13,9,28,0.92)) padding-box,
+    linear-gradient(160deg, rgba(216,180,254,0.55) 0%, rgba(139,92,246,0.15) 40%, rgba(217,70,239,0.40) 100%) border-box !important;
+  border-color: transparent !important;
+}
+
+/* Заголовок дня «Сегодня» в Плане */
+html.dark[data-color-theme="neon"] .neon-glow-text {
+  text-shadow: 0 0 14px color-mix(in srgb, currentColor 65%, transparent);
+}
+
+/* ── Прогресс: неоновые трубки ─────────────────────────────────────────── */
+/* .neon-track — дорожка, .neon-bar — заливка. Дорожку раскрываем, иначе
+   ореол обрежется по высоте; заливку подсвечиваем её же размытой копией. */
+html.dark[data-color-theme="neon"] .neon-track {
+  overflow: visible !important;
+  background: rgba(196,181,253,0.09) !important;
+}
+html.dark[data-color-theme="neon"] .neon-bar {
+  position: relative;
+  isolation: isolate;
+}
+html.dark[data-color-theme="neon"] .neon-bar::after {
+  content: "";
+  position: absolute;
+  inset: -1px 0;
+  border-radius: inherit;
+  background: inherit;
+  filter: blur(6px);
+  opacity: 0.85;
+  z-index: -1;
+  pointer-events: none;
+}
+/* Белая сердцевина трубки */
+html.dark[data-color-theme="neon"] .neon-bar::before {
+  content: "";
+  position: absolute;
+  left: 2px; right: 2px; top: 50%;
+  height: 1px;
+  transform: translateY(-50%);
+  border-radius: inherit;
+  background: rgba(255,255,255,0.55);
+  pointer-events: none;
+}
+html.dark[data-color-theme="neon"] .neon-ring {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--app-accent) 85%, transparent));
+}
+
+/* Полоска цвета типа дела в строке Плана */
+html.dark[data-color-theme="neon"] .plan-stripe {
+  box-shadow: 0 0 6px color-mix(in srgb, currentColor 70%, transparent);
+}
+
+/* Сегодняшний день в Плане — подсвеченная рамка */
+html.dark[data-color-theme="neon"] .neon-today {
+  border-color: rgba(199,125,255,0.7) !important;
+  background: linear-gradient(180deg, rgba(139,92,246,0.16) 0%, rgba(139,92,246,0.05) 100%) !important;
+  box-shadow:
+    0 0 0 1px rgba(217,70,239,0.25),
+    0 0 30px -6px rgba(199,125,255,0.55),
+    inset 0 0 26px -14px rgba(217,70,239,0.6) !important;
+}
+
+/* ── Вспышка при выполнении дела ───────────────────────────────────────── */
+@keyframes neon-check-fill {
+  0%   { background: transparent; border-color: currentColor; transform: scale(1); box-shadow: 0 0 0 0 rgba(46,242,196,0); }
+  40%  { background: #2EF2C4; border-color: #2EF2C4; transform: scale(1.18); box-shadow: 0 0 16px 4px rgba(46,242,196,0.75); }
+  100% { background: #2EF2C4; border-color: #2EF2C4; transform: scale(1); box-shadow: 0 0 8px 1px rgba(46,242,196,0.45); }
+}
+html.dark[data-color-theme="neon"] .task-check-completing {
+  animation-name: neon-check-fill;
+}
+html.dark[data-color-theme="neon"] .task-check-mark { color: #04140F; }
+
+@media (prefers-reduced-motion: reduce) {
+  .neon-aurora__blob { animation: none !important; }
+  html.dark[data-color-theme="neon"] .fab-breathe { animation: none; }
+}

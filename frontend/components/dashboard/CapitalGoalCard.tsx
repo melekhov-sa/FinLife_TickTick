@@ -151,7 +151,10 @@ export function CapitalGoalCard() {
   const progress = data.progress_pct ?? 0;
   const reached = (data.remaining ?? 0) <= 0;
   const onTrack = data.on_track === true;
-  const barColor = reached ? "#10B981" : onTrack ? "var(--app-accent)" : "#F59E0B";
+  // Цвета палитры, а не hex — тема может их перекрасить
+  const barColor = reached
+    ? "var(--color-emerald-500, #10B981)"
+    : onTrack ? "var(--app-accent)" : "var(--color-amber-500, #F59E0B)";
 
   return (
     <div className="dash-card p-3.5 md:p-5">
@@ -173,16 +176,16 @@ export function CapitalGoalCard() {
         </button>
       </div>
 
-      <p className="text-[15px] md:text-[17px] font-bold tabular-nums mb-0.5" style={{ color: "var(--t-primary)" }}>
+      <p className="neon-num neon-accent neon-hero text-[15px] md:text-[17px] font-bold tabular-nums mb-0.5" style={{ color: "var(--t-primary)" }}>
         {fmt(goal.target_amount)} ₽
       </p>
       <p className="text-[11px] md:text-[12px] mb-2.5" style={{ color: "var(--t-faint)" }}>
         к {fmtDate(goal.target_date)}
       </p>
 
-      <div className="h-1.5 rounded-full overflow-hidden bg-slate-200 dark:bg-white/[0.07] mb-2">
+      <div className="neon-track h-1.5 rounded-full overflow-hidden bg-slate-200 dark:bg-white/[0.07] mb-2">
         <div
-          className="h-full rounded-full transition-all duration-500"
+          className="neon-bar h-full rounded-full transition-all duration-500"
           style={{ width: `${Math.min(100, Math.max(0, progress))}%`, background: barColor }}
         />
       </div>
@@ -202,7 +205,7 @@ export function CapitalGoalCard() {
 
       <div className="border-t border-slate-100 dark:border-white/[0.06] mt-2.5 pt-2.5">
         <p className={clsx("text-[11px] md:text-[12px] font-medium flex items-start gap-1.5")}
-           style={{ color: reached || onTrack ? "var(--t-secondary)" : "#F59E0B" }}>
+           style={{ color: reached || onTrack ? "var(--t-secondary)" : "var(--color-amber-500, #F59E0B)" }}>
           {reached || onTrack
             ? <Check size={13} className="mt-0.5 shrink-0" />
             : <TriangleAlert size={13} className="mt-0.5 shrink-0" />}
