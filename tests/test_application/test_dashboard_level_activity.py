@@ -7,7 +7,6 @@ Unit tests for pure helper functions used on the Dashboard:
 
 All functions are pure (no DB), so no fixtures are needed.
 """
-import pytest
 
 from app.application.profile import get_level_title
 from app.application.activity import compute_activity_index, SATURATION_POINTS_7D

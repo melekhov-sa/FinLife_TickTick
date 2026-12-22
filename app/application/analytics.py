@@ -2,9 +2,8 @@
 Analytics service — read-only aggregations over transactions_feed.
 """
 from datetime import date, datetime
-from decimal import Decimal
 
-from sqlalchemy import func, extract, case, literal_column
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import TransactionFeed, CategoryInfo

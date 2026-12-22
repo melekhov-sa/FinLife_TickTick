@@ -3,7 +3,7 @@ Global search service — dialect-aware (PostgreSQL FTS / SQLite Python-filter f
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 from sqlalchemy import text

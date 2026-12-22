@@ -72,10 +72,10 @@ def _principal_props(uid: int) -> str:
 
 def _calendar_props(uid: int) -> str:
     return (
-        f"<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>"
-        f"<D:displayname>Задачи FinLife</D:displayname>"
-        f"<C:supported-calendar-component-set><C:comp name=\"VTODO\"/></C:supported-calendar-component-set>"
-        f"<D:getcontenttype>text/calendar; charset=utf-8</D:getcontenttype>"
+        "<D:resourcetype><D:collection/><C:calendar/></D:resourcetype>"
+        "<D:displayname>Задачи FinLife</D:displayname>"
+        "<C:supported-calendar-component-set><C:comp name=\"VTODO\"/></C:supported-calendar-component-set>"
+        "<D:getcontenttype>text/calendar; charset=utf-8</D:getcontenttype>"
     )
 
 

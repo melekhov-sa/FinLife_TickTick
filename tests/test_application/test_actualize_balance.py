@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from app.application.wallets import CreateWalletUseCase
 from app.application.transactions import CreateTransactionUseCase, TransactionValidationError
-from app.infrastructure.db.models import WalletBalance, TransactionFeed, CategoryInfo, EventLog
+from app.infrastructure.db.models import WalletBalance, TransactionFeed, CategoryInfo
 
 
 @pytest.fixture

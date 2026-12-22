@@ -9,7 +9,6 @@
 display_date, а scheduled_date остаётся ключом уникальности
 (uq_task_occurrence) и якорем для генератора вхождений.
 """
-import pytest
 from datetime import date, datetime, timedelta, timezone
 
 from app.infrastructure.db.models import (

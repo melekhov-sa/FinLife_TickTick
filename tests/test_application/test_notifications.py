@@ -25,7 +25,6 @@ from app.infrastructure.db.models import (
     NotificationModel,
     NotificationDelivery,
     UserNotificationSettings,
-    TelegramSettings,
 )
 from app.application.notification_engine import (
     _TEMPLATES,
@@ -241,7 +240,7 @@ def test_task_overdue_dedup(db_session):
     _seed_rules(db_session)
     _settings(db_session)
     overdue_date = TODAY - timedelta(days=2)
-    t = _task(db_session, due_date=overdue_date, status="ACTIVE")
+    _task(db_session, due_date=overdue_date, status="ACTIVE")
 
     _run_task_overdue(db_session, USER_ID, TODAY, ["inapp"])
     _run_task_overdue(db_session, USER_ID, TODAY, ["inapp"])

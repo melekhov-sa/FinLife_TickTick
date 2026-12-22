@@ -13,14 +13,10 @@ Covers:
   - Empty account defaults
 """
 import pytest
-from datetime import datetime, date, timedelta, timezone
-from decimal import Decimal
+from datetime import datetime, date, timezone
 
 from app.infrastructure.db.models import (
     TaskModel,
-    TaskDueChangeLog,
-    EfficiencySettings,
-    EfficiencySnapshot,
     EfficiencySnapshotItem,
 )
 from app.application.efficiency import (

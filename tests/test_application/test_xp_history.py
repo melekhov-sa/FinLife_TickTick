@@ -1,7 +1,6 @@
 """
 Tests for XP history service: describe_xp_event, list_paginated, and filters.
 """
-import pytest
 from datetime import datetime, timezone, timedelta, date
 
 from app.application.xp_history import describe_xp_event, XpHistoryService

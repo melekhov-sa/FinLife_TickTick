@@ -14,7 +14,6 @@ All thresholds and weights are user-configurable via EfficiencySettings.
 from __future__ import annotations
 
 from datetime import date, timedelta, datetime, timezone
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -242,7 +241,7 @@ class EfficiencyService:
         )
         velocity_7d_count = len(velocity_tasks)
         velocity_7d = round(velocity_7d_count / 7.0, 2)
-        velocity_items = [{"task_id": t.task_id, "detail": f"Завершено"} for t in velocity_tasks]
+        velocity_items = [{"task_id": t.task_id, "detail": "Завершено"} for t in velocity_tasks]
 
         # ── Normalise to sub-scores ────────────────────────────────────────────
         s_ontime = _s_ratio(ontime_rate, float(settings.thr_ontime_green), float(settings.thr_ontime_yellow))

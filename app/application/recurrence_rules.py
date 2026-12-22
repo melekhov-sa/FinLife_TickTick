@@ -1,9 +1,8 @@
 """Recurrence Rule use cases"""
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
 from app.infrastructure.eventlog.repository import EventLogRepository
-from app.infrastructure.db.models import RecurrenceRuleModel, EventLog
+from app.infrastructure.db.models import RecurrenceRuleModel
 from app.domain.recurrence_rule import RecurrenceRule
 from app.domain.recurrence import VALID_FREQ, CHAINABLE_FREQ
 from app.readmodels.projectors.recurrence_rules import RecurrenceRulesProjector

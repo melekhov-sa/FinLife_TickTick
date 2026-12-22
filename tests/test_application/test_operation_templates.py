@@ -2,7 +2,7 @@
 Tests for operation template validation rules
 """
 import pytest
-from datetime import date, datetime
+from datetime import datetime
 
 from app.infrastructure.db.models import WalletBalance, CategoryInfo
 from app.application.operation_templates import (

@@ -1,8 +1,7 @@
 """
 Tests for ActivityReadService and compute_activity_index.
 """
-import pytest
-from datetime import date, datetime, timezone
+from datetime import date, timezone
 
 from app.application.activity import ActivityReadService, compute_activity_index, SATURATION_POINTS_7D
 from app.infrastructure.db.models import UserActivityDaily
@@ -175,7 +174,6 @@ class TestGetActivitySummary:
         assert summary["best_day_date_30d"] == (today - timedelta(days=5)).strftime("%d-%m-%Y")
 
     def test_best_day_null_when_all_zero(self, db_session, sample_account_id):
-        uid = sample_account_id
         summary = ActivityReadService(db_session).get_activity_summary(
             sample_account_id, date(2026, 2, 15)
         )

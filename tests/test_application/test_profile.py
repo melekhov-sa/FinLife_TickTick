@@ -1,7 +1,6 @@
 """
 Tests for profile service helpers: compute_days_in_system and get_level_title.
 """
-import pytest
 from datetime import date
 
 from app.application.profile import compute_days_in_system, get_level_title

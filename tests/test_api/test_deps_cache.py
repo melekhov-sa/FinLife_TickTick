@@ -1,9 +1,8 @@
 """Tests for JWT token TTL cache in deps.py."""
 import hashlib
 import time
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
-import pytest
 
 import app.api.v2.deps as deps_module
 

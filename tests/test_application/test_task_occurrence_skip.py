@@ -5,7 +5,6 @@ import pytest
 from datetime import date, timedelta
 
 from app.application.task_templates import (
-    CreateTaskTemplateUseCase,
     SkipTaskOccurrenceUseCase,
     TaskTemplateValidationError,
 )

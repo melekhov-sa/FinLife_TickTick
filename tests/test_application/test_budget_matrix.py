@@ -6,7 +6,7 @@ from datetime import datetime, date, timedelta
 from decimal import Decimal
 
 from app.infrastructure.db.models import (
-    BudgetMonth, BudgetLine, CategoryInfo, TransactionFeed,
+    CategoryInfo, TransactionFeed,
     OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel,
 )
 from app.application.budget import EnsureBudgetMonthUseCase, SetBudgetLineUseCase

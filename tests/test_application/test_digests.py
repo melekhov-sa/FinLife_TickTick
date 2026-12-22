@@ -1,7 +1,6 @@
 """
 Tests for weekly digest aggregator.
 """
-import pytest
 from datetime import date, datetime, timezone
 
 from app.infrastructure.db.models import TaskModel, DigestModel

@@ -15,7 +15,7 @@ from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import PushSubscription
 from app.config import get_settings
-from app.infrastructure.crypto import encrypt, decrypt
+from app.infrastructure.crypto import encrypt
 
 router = APIRouter(prefix="/push", tags=["push"])
 

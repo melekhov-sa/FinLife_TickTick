@@ -1,7 +1,6 @@
 """
 Tests for WalletBalancesProjector
 """
-import pytest
 from decimal import Decimal
 from datetime import datetime
 from app.readmodels.projectors.wallet_balances import WalletBalancesProjector

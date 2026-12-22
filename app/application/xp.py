@@ -7,7 +7,7 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import UserXpState, XpEvent
-from app.readmodels.projectors.xp import XpProjector, compute_level
+from app.readmodels.projectors.xp import XpProjector
 
 
 class XpService:

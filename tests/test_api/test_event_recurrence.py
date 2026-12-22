@@ -10,7 +10,7 @@
 правилом и не отменённые: прошлое остаётся историей, перенесённые
 вручную переживают смену, отменённые не воскресают.
 """
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 

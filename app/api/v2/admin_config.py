@@ -14,7 +14,7 @@ from app.api.v2.deps import get_current_user
 from app.infrastructure.db.models import User
 from app.application.app_config import (
     get_config, set_openai_key, get_openai_key, OPENAI_KEY,
-    set_kinopoisk_key, get_kinopoisk_key, KINOPOISK_KEY,
+    set_kinopoisk_key, KINOPOISK_KEY,
 )
 from app.infrastructure.crypto import decrypt
 from app.config import get_settings

@@ -2,7 +2,6 @@
 Tests for SearchService — global search across tasks, events, operation templates
 and transactions. Runs on SQLite in-memory (ILIKE fallback).
 """
-import pytest
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 
@@ -19,7 +18,6 @@ from app.infrastructure.db.models import (
     SubscriptionModel,
     TaskModel,
     TransactionFeed,
-    WorkCategory,
 )
 from app.application.search import SearchService
 

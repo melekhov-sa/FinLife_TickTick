@@ -5,7 +5,7 @@
 событиями — они видны в Плане и закрываются только руками, то есть
 пропущенная серия висит, пока её не отметят.
 """
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest

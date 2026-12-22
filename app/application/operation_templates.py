@@ -2,10 +2,9 @@
 from datetime import date, timedelta
 from decimal import Decimal
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
 from app.infrastructure.eventlog.repository import EventLogRepository
-from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, WalletBalance, EventLog, CategoryInfo
+from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, WalletBalance
 from app.domain.operation_template import OperationTemplate
 from app.domain.operation_occurrence import OperationOccurrenceEvent
 from app.readmodels.projectors.operation_templates import OperationTemplatesProjector
@@ -460,10 +459,6 @@ class SkipOperationOccurrenceUseCase:
         ).first()
         if not occ:
             raise OperationTemplateValidationError(f"Occurrence #{occurrence_id} не найден")
-
-        tmpl = self.db.query(OperationTemplateModel).filter(
-            OperationTemplateModel.template_id == occ.template_id,
-        ).first()
 
         payload = OperationOccurrenceEvent.skip(
             occ.template_id, occurrence_id, occ.scheduled_date.isoformat()

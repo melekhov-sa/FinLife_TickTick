@@ -1,9 +1,8 @@
 """
 Tests for digest_service.py — commit-before-send dedup via DigestDispatchLog.
 """
-import pytest
 from datetime import date
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 from app.infrastructure.db.models import User, PushSubscription, DigestDispatchLog
 

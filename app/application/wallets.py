@@ -2,7 +2,6 @@
 Wallet use cases - business logic for wallet operations
 """
 import re
-import uuid
 from decimal import Decimal
 from sqlalchemy.orm import Session
 from sqlalchemy import func

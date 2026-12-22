@@ -4,7 +4,6 @@ Tests for Projects use-cases and read service.
 import json
 import pytest
 from datetime import datetime, date
-from decimal import Decimal
 
 from app.infrastructure.db.models import ProjectModel, TaskModel, ProjectTagModel, TaskProjectTagModel
 from app.application.projects import (
@@ -13,9 +12,8 @@ from app.application.projects import (
     AssignTaskToProjectUseCase, ChangeTaskBoardStatusUseCase,
     CreateTaskInProjectUseCase,
     CreateProjectTagUseCase, UpdateProjectTagUseCase, DeleteProjectTagUseCase,
-    AddTagToTaskUseCase, RemoveTagFromTaskUseCase,
-    ProjectReadService, ProjectValidationError,
-    DEFAULT_BOARD_COLUMNS, get_board_columns, get_board_keys,
+    AddTagToTaskUseCase, ProjectReadService, ProjectValidationError,
+    get_board_columns, get_board_keys,
 )
 from app.application.tasks_usecases import TaskValidationError
 
@@ -252,7 +250,7 @@ class TestProjectReadService:
         assert p["progress"] == 50
 
     def test_empty_project_zero_progress(self, db_session, sample_account_id):
-        pid = CreateProjectUseCase(db_session).execute(
+        CreateProjectUseCase(db_session).execute(
             account_id=sample_account_id, title="Empty",
         )
         svc = ProjectReadService(db_session)

@@ -7,7 +7,6 @@ Usage (cron / systemd timer / manual):
 Or call dispatch_due_reminders(db) from your own scheduler.
 """
 import logging
-import requests
 from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
@@ -17,8 +16,7 @@ from datetime import time as _time
 from app.infrastructure.db.models import (
     TaskModel, TaskReminderModel,
     EventOccurrenceModel, EventReminderModel, EventDefaultReminderModel,
-    CalendarEventModel, PushSubscription, User,
-    HabitModel, HabitOccurrence,
+    CalendarEventModel, HabitModel, HabitOccurrence,
     TelegramSettings, UserNotificationSettings,
 )
 from app.infrastructure.telegram import TG_SENT, send_tg
@@ -95,7 +93,6 @@ def _mark_sent(
 def _dispatch_task_reminders(db: Session, now_msk: datetime) -> int:
     """Send push for task reminders that are due."""
     sent = 0
-    from sqlalchemy import or_
 
     # Find active tasks with a due_date (any kind)
     tasks = (

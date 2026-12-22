@@ -1,0 +1,19 @@
+# Настройки инструментов. Зависимости — в requirements*.txt, pytest — в pytest.ini.
+
+[tool.ruff]
+target-version = "py311"          # как в Dockerfile
+line-length = 120
+extend-exclude = ["migrations", "frontend"]
+
+[tool.ruff.lint]
+# Набор растёт постепенно: каждое правило включаем, когда код по нему чист,
+# и дальше CI не даёт ему испортиться.
+#   F   — pyflakes: неиспользуемые импорты/переменные, опечатки в именах,
+#         дубли определений (так прятался дубль теста в test_subscriptions).
+#   E9  — синтаксические ошибки.
+select = ["F", "E9"]
+
+[tool.ruff.lint.per-file-ignores]
+# Фикстуры pytest импортируются в модуль и приходят параметром с тем же
+# именем — для pyflakes это «переопределение», для pytest — норма.
+"tests/**" = ["F811"]

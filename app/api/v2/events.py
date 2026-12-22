@@ -6,7 +6,7 @@ DELETE /api/v2/events/occurrences/{id}             — cancel occurrence
 POST   /api/v2/events/occurrences/{id}/duplicate   — duplicate occurrence
 POST   /api/v2/events/occurrences/{id}/reschedule  — reschedule a single occurrence
 """
-from datetime import date, datetime, time as t_time, timedelta, timezone
+from datetime import date, time as t_time, timedelta
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from pydantic import BaseModel

@@ -48,7 +48,6 @@ def send_web_push(db: Session, subscription: PushSubscription, payload: dict) ->
     # pywebpush accepts either a PEM string or a raw base64url key.
     # Extract raw key from PEM if present.
     if "BEGIN" in raw_key:
-        import base64
         lines = [l.strip() for l in raw_key.strip().splitlines()
                  if l.strip() and not l.strip().startswith("-----")]
         raw_key = "".join(lines)

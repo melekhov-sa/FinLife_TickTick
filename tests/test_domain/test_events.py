@@ -2,7 +2,7 @@
 Tests for CalendarEvent and EventOccurrenceEvent domain entities
 """
 import pytest
-from datetime import datetime, date, time, timedelta, timezone
+from datetime import date, time
 
 from app.domain.event import CalendarEvent
 from app.domain.event_occurrence import EventOccurrenceEvent

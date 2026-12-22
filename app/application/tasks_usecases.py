@@ -2,10 +2,10 @@
 import logging
 
 from sqlalchemy.orm import Session
-from sqlalchemy import func, text
+from sqlalchemy import text
 
 from app.infrastructure.eventlog.repository import EventLogRepository
-from app.infrastructure.db.models import TaskModel, EventLog
+from app.infrastructure.db.models import TaskModel
 from app.domain.task import Task
 from app.domain.task_due_spec import default_due_to_today
 from app.readmodels.projectors.tasks import TasksProjector

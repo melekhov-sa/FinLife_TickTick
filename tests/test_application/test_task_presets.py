@@ -1,7 +1,5 @@
 """Tests for Task Presets (quick templates) feature"""
-import pytest
 from datetime import datetime, timezone
-from sqlalchemy import func
 from app.infrastructure.db.models import User, TaskPresetModel, WorkCategory
 
 
@@ -141,7 +139,7 @@ class TestTaskPresetCRUD:
 
     def test_reorder_presets(self, db_session):
         user = _create_user(db_session)
-        p1 = _create_preset(db_session, account_id=user.id, name="First", sort_order=0)
+        _create_preset(db_session, account_id=user.id, name="First", sort_order=0)
         p2 = _create_preset(db_session, account_id=user.id, name="Second", sort_order=1)
         p3 = _create_preset(db_session, account_id=user.id, name="Third", sort_order=2)
 

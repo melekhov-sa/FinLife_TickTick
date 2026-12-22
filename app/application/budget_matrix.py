@@ -17,7 +17,7 @@ from app.infrastructure.db.models import (
     GoalInfo, WalletBalance,
 )
 from app.application.occurrence_dates import OP_OCC_DATE
-from app.application.budget import MONTH_NAMES, VALID_GRAINS, DAY_NAMES_SHORT, GRANULARITY_ORDER
+from app.application.budget import MONTH_NAMES, VALID_GRAINS, DAY_NAMES_SHORT
 from app.domain.category import SYSTEM_CREDIT_REPAYMENT_TITLE
 from app.utils.clock import now_local, today_local
 
@@ -1163,7 +1163,6 @@ class BudgetMatrixService:
                 own_fact = parent_row["cells"][i]["fact"]
                 own_pm = parent_row["cells"][i]["plan_manual"]
                 own_pp = parent_row["cells"][i]["plan_planned"]
-                child_plan = sum(ch["cells"][i]["plan"] for ch in children)
                 child_pm = sum(ch["cells"][i]["plan_manual"] for ch in children)
                 child_pp = sum(ch["cells"][i]["plan_planned"] for ch in children)
                 child_fact = sum(ch["cells"][i]["fact"] for ch in children)

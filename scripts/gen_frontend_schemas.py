@@ -13,9 +13,7 @@ and converts the JSON Schema to Zod v4 schema definitions.
 
 from __future__ import annotations
 
-import json
 import sys
-import textwrap
 from datetime import datetime
 from pathlib import Path
 from typing import Any

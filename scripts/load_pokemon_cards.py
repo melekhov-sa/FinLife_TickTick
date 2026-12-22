@@ -58,7 +58,6 @@ def main() -> None:
 
     db = SessionLocal()
     total_inserted = 0
-    total_updated = 0
 
     try:
         for i, file_info in enumerate(json_files, 1):
@@ -88,7 +87,7 @@ def main() -> None:
                 })
 
             if batch:
-                result = db.execute(
+                db.execute(
                     text("""
                         INSERT INTO pokemon_cards
                             (id, name, set_id, set_name, number, rarity, supertype,

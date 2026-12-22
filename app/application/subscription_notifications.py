@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import (
     SubscriptionModel, SubscriptionMemberModel, SubscriptionNotificationLog,
-    ContactModel, User,
+    ContactModel,
 )
 from app.application.notify import VIA_NONE, deliver
 from app.utils.clock import today_local

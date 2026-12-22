@@ -6,7 +6,6 @@ Validates:
   - Template global: clarity_project_id is empty when disabled, set when enabled
   - Consent flow: banner markup and JS API structure
 """
-from unittest.mock import patch
 
 from app.config import Settings
 

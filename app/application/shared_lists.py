@@ -4,7 +4,6 @@ import secrets
 from datetime import datetime, timezone, date as date_type
 from decimal import Decimal
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import SharedList, SharedListGroup, SharedListItem, ListPlanItem, TaskModel, TransactionFeed

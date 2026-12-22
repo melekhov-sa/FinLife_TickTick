@@ -1,5 +1,4 @@
 """Tests for OpenAI key encryption in app_config."""
-import pytest
 from app.application.app_config import set_openai_key, get_openai_key, get_config, set_config, OPENAI_KEY
 
 

@@ -7,7 +7,6 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-import pytest
 
 from app.application.budget import EnsureBudgetMonthUseCase, SetBudgetLineUseCase
 from app.application.budget_matrix import BudgetMatrixService

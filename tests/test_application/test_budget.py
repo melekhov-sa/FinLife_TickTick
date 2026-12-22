@@ -559,7 +559,7 @@ class TestGetActiveVariant:
         v1 = CreateBudgetVariantUseCase(db_session).execute(
             account_id=sample_account_id, name="First",
         )
-        v2 = CreateBudgetVariantUseCase(db_session).execute(
+        CreateBudgetVariantUseCase(db_session).execute(
             account_id=sample_account_id, name="Second",
         )
         db_session.flush()
@@ -568,7 +568,7 @@ class TestGetActiveVariant:
 
     def test_by_id(self, db_session, sample_account_id):
         from app.application.budget import get_active_variant, CreateBudgetVariantUseCase
-        v1 = CreateBudgetVariantUseCase(db_session).execute(
+        CreateBudgetVariantUseCase(db_session).execute(
             account_id=sample_account_id, name="First",
         )
         v2 = CreateBudgetVariantUseCase(db_session).execute(
@@ -623,7 +623,7 @@ class TestArchiveBudgetVariant:
         v1 = CreateBudgetVariantUseCase(db_session).execute(
             account_id=sample_account_id, name="First",
         )
-        v2 = CreateBudgetVariantUseCase(db_session).execute(
+        CreateBudgetVariantUseCase(db_session).execute(
             account_id=sample_account_id, name="Second",
         )
         db_session.flush()

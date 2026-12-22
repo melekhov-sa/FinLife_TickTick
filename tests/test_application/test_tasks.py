@@ -8,7 +8,7 @@ from decimal import Decimal
 from app.application.tasks_usecases import CreateTaskUseCase, CompleteTaskUseCase, DeleteTaskUseCase, TaskValidationError
 from app.application.task_templates import CreateTaskTemplateUseCase, TaskTemplateValidationError
 from app.application.transactions import CreateTransactionUseCase
-from app.infrastructure.db.models import TaskModel, TransactionFeed, User, WalletBalance, CategoryInfo, EventLog, TaskReminderModel
+from app.infrastructure.db.models import TaskModel, TransactionFeed, WalletBalance, CategoryInfo, EventLog, TaskReminderModel
 
 
 class TestOneOffTaskValidation:

@@ -2,7 +2,7 @@
 Projects use-cases and read service.
 """
 import json
-from datetime import datetime, date as date_type
+from datetime import date as date_type
 from typing import List, Dict, Any
 
 from sqlalchemy import case, func

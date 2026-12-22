@@ -306,7 +306,7 @@ class TestMembers:
 
 class TestSelfCoverage:
     def test_create_self_coverage(self, db_session, wallet, subscription):
-        tx = _make_tx(db_session, 100, "EXPENSE", 900, subscription.expense_category_id)
+        _make_tx(db_session, 100, "EXPENSE", 900, subscription.expense_category_id)
         cov_id = CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -324,7 +324,7 @@ class TestSelfCoverage:
         assert cov.payer_type == "SELF"
 
     def test_self_coverage_overlap_fails(self, db_session, wallet, subscription):
-        tx1 = _make_tx(db_session, 101, "EXPENSE", 900, subscription.expense_category_id)
+        _make_tx(db_session, 101, "EXPENSE", 900, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -335,7 +335,7 @@ class TestSelfCoverage:
             end_date=date(2026, 3, 31),
         )
         # Overlapping: Feb 2026 falls in both
-        tx2 = _make_tx(db_session, 102, "EXPENSE", 600, subscription.expense_category_id)
+        _make_tx(db_session, 102, "EXPENSE", 600, subscription.expense_category_id)
         with pytest.raises(SubscriptionValidationError, match="пересекается"):
             CreateSubscriptionCoverageUseCase(db_session).execute(
                 account_id=ACCOUNT,
@@ -348,7 +348,7 @@ class TestSelfCoverage:
             )
 
     def test_self_coverage_adjacent_ok(self, db_session, wallet, subscription):
-        tx1 = _make_tx(db_session, 103, "EXPENSE", 300, subscription.expense_category_id)
+        _make_tx(db_session, 103, "EXPENSE", 300, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -359,7 +359,7 @@ class TestSelfCoverage:
             end_date=date(2026, 3, 31),
         )
         # Adjacent: starts the day after previous ends
-        tx2 = _make_tx(db_session, 104, "EXPENSE", 300, subscription.expense_category_id)
+        _make_tx(db_session, 104, "EXPENSE", 300, subscription.expense_category_id)
         cov_id = CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -372,7 +372,7 @@ class TestSelfCoverage:
         assert cov_id is not None
 
     def test_self_member_id_must_be_null(self, db_session, wallet, subscription, member):
-        tx = _make_tx(db_session, 105, "EXPENSE", 300, subscription.expense_category_id)
+        _make_tx(db_session, 105, "EXPENSE", 300, subscription.expense_category_id)
         with pytest.raises(SubscriptionValidationError, match="member_id"):
             CreateSubscriptionCoverageUseCase(db_session).execute(
                 account_id=ACCOUNT,
@@ -391,7 +391,7 @@ class TestSelfCoverage:
 
 class TestMemberCoverage:
     def test_create_member_coverage(self, db_session, wallet, subscription, member):
-        tx = _make_tx(db_session, 200, "INCOME", 300, subscription.income_category_id)
+        _make_tx(db_session, 200, "INCOME", 300, subscription.income_category_id)
         cov_id = CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -409,7 +409,7 @@ class TestMemberCoverage:
         assert cov.member_id == member.id
 
     def test_member_coverage_overlap_fails(self, db_session, wallet, subscription, member):
-        tx1 = _make_tx(db_session, 201, "INCOME", 300, subscription.income_category_id)
+        _make_tx(db_session, 201, "INCOME", 300, subscription.income_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -419,7 +419,7 @@ class TestMemberCoverage:
             start_date=date(2026, 1, 1),
             end_date=date(2026, 3, 31),
         )
-        tx2 = _make_tx(db_session, 202, "INCOME", 300, subscription.income_category_id)
+        _make_tx(db_session, 202, "INCOME", 300, subscription.income_category_id)
         with pytest.raises(SubscriptionValidationError, match="пересекается"):
             CreateSubscriptionCoverageUseCase(db_session).execute(
                 account_id=ACCOUNT,
@@ -432,7 +432,7 @@ class TestMemberCoverage:
             )
 
     def test_member_requires_member_id(self, db_session, wallet, subscription):
-        tx = _make_tx(db_session, 203, "INCOME", 300, subscription.income_category_id)
+        _make_tx(db_session, 203, "INCOME", 300, subscription.income_category_id)
         with pytest.raises(SubscriptionValidationError, match="member_id"):
             CreateSubscriptionCoverageUseCase(db_session).execute(
                 account_id=ACCOUNT,
@@ -451,7 +451,7 @@ class TestMemberCoverage:
 
 class TestMonthlyDistribution:
     def test_amount_split_evenly(self, db_session, wallet, subscription):
-        tx = _make_tx(db_session, 300, "EXPENSE", 900, subscription.expense_category_id)
+        _make_tx(db_session, 300, "EXPENSE", 900, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -481,7 +481,7 @@ class TestMonthlyDistribution:
 
 class TestPaidUntil:
     def test_paid_until_self(self, db_session, wallet, subscription):
-        tx = _make_tx(db_session, 400, "EXPENSE", 600, subscription.expense_category_id)
+        _make_tx(db_session, 400, "EXPENSE", 600, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -498,7 +498,7 @@ class TestPaidUntil:
         assert detail["paid_until_self"] == date(2026, 3, 31)
 
     def test_paid_until_member(self, db_session, wallet, subscription, member):
-        tx = _make_tx(db_session, 401, "INCOME", 300, subscription.income_category_id)
+        _make_tx(db_session, 401, "INCOME", 300, subscription.income_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -521,7 +521,7 @@ class TestPaidUntil:
 
 class TestDuplicateTransaction:
     def test_same_transaction_id_twice_fails(self, db_session, wallet, subscription):
-        tx = _make_tx(db_session, 500, "EXPENSE", 300, subscription.expense_category_id)
+        _make_tx(db_session, 500, "EXPENSE", 300, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -550,7 +550,7 @@ class TestDuplicateTransaction:
 class TestCategoryValidation:
     def test_self_requires_expense_category(self, db_session, wallet, subscription):
         # Transaction with INCOME category but payer_type=SELF
-        tx = _make_tx(db_session, 600, "EXPENSE", 300, subscription.income_category_id)
+        _make_tx(db_session, 600, "EXPENSE", 300, subscription.income_category_id)
         with pytest.raises(SubscriptionValidationError, match="статьёй расхода"):
             CreateSubscriptionCoverageUseCase(db_session).execute(
                 account_id=ACCOUNT,
@@ -564,7 +564,7 @@ class TestCategoryValidation:
 
     def test_member_requires_income_category(self, db_session, wallet, subscription, member):
         # Transaction with EXPENSE category but payer_type=MEMBER
-        tx = _make_tx(db_session, 601, "INCOME", 300, subscription.expense_category_id)
+        _make_tx(db_session, 601, "INCOME", 300, subscription.expense_category_id)
         with pytest.raises(SubscriptionValidationError, match="статьёй дохода"):
             CreateSubscriptionCoverageUseCase(db_session).execute(
                 account_id=ACCOUNT,
@@ -691,7 +691,7 @@ class TestInitialOperationOverlap:
             end_date=date(2026, 3, 31),
         )
         # Try to create OPERATION SELF that overlaps (Feb 2026)
-        tx = _make_tx(db_session, 700, "EXPENSE", 600, subscription.expense_category_id)
+        _make_tx(db_session, 700, "EXPENSE", 600, subscription.expense_category_id)
         with pytest.raises(SubscriptionValidationError, match="пересекается"):
             CreateSubscriptionCoverageUseCase(db_session).execute(
                 account_id=ACCOUNT,
@@ -705,7 +705,7 @@ class TestInitialOperationOverlap:
 
     def test_operation_then_initial_overlap_fails(self, db_session, wallet, subscription):
         """OPERATION first, then INITIAL that overlaps should fail."""
-        tx = _make_tx(db_session, 701, "EXPENSE", 300, subscription.expense_category_id)
+        _make_tx(db_session, 701, "EXPENSE", 300, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -738,7 +738,7 @@ class TestInitialOperationOverlap:
             end_date=date(2026, 3, 31),
         )
         # OPERATION Apr 1 - Jun 30 2026 (adjacent, no overlap)
-        tx = _make_tx(db_session, 702, "EXPENSE", 900, subscription.expense_category_id)
+        _make_tx(db_session, 702, "EXPENSE", 900, subscription.expense_category_id)
         cov_id = CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -757,7 +757,7 @@ class TestInitialOperationOverlap:
 
 class TestSourceTypeValidation:
     def test_operation_has_source_type_operation(self, db_session, wallet, subscription):
-        tx = _make_tx(db_session, 800, "EXPENSE", 300, subscription.expense_category_id)
+        _make_tx(db_session, 800, "EXPENSE", 300, subscription.expense_category_id)
         cov_id = CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -806,7 +806,7 @@ class TestCombinedDetail:
             end_date=date(2026, 6, 30),
         )
         # OPERATION Jul-Sep 2026
-        tx = _make_tx(db_session, 900, "EXPENSE", 900, subscription.expense_category_id)
+        _make_tx(db_session, 900, "EXPENSE", 900, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -836,7 +836,7 @@ class TestCombinedDetail:
             end_date=date(2026, 3, 31),
         )
         # OPERATION Apr-Jun 2026
-        tx = _make_tx(db_session, 901, "EXPENSE", 600, subscription.expense_category_id)
+        _make_tx(db_session, 901, "EXPENSE", 600, subscription.expense_category_id)
         CreateSubscriptionCoverageUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
@@ -1069,7 +1069,7 @@ class TestCompensateSubscription:
         member.paid_until = start
         db_session.commit()
 
-        result = CompensateSubscriptionUseCase(db_session).execute(
+        CompensateSubscriptionUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
             wallet_id=wallet.wallet_id,
@@ -1132,7 +1132,7 @@ class TestSubscriptionNotifications:
         db_session.commit()
 
         # trigger day = 2026-02-07 (10 - 3)
-        sent = check_subscription_notifications(db_session, today=date(2026, 2, 7))
+        check_subscription_notifications(db_session, today=date(2026, 2, 7))
         # No push subscriptions, so 0 sent, but notification should be logged
         assert _already_notified(db_session, subscription.id, None, date(2026, 2, 10))
 
@@ -1234,7 +1234,7 @@ class TestSubscriptionAnalytics:
 
     def test_expense_only(self, db_session, wallet, subscription):
         """Single SELF extend should show total_expense."""
-        result = ExtendSubscriptionUseCase(db_session).execute(
+        ExtendSubscriptionUseCase(db_session).execute(
             account_id=ACCOUNT,
             subscription_id=subscription.id,
             wallet_id=wallet.wallet_id,

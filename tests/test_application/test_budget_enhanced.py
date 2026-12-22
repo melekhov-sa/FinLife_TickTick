@@ -2,11 +2,11 @@
 Tests for Budget Enhancement: multi-grain view, category filter, planned occurrences, ordering.
 """
 import pytest
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from decimal import Decimal
 
 from app.infrastructure.db.models import (
-    BudgetMonth, BudgetLine, CategoryInfo, TransactionFeed,
+    BudgetLine, CategoryInfo, TransactionFeed,
     OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel,
 )
 from app.application.budget import (

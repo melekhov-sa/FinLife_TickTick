@@ -10,14 +10,13 @@ Covers:
 - period filtering for fact_amount
 - account scoping (another user cannot access)
 """
-import pytest
 from decimal import Decimal
 from datetime import date, datetime, timezone
 
 from app.application.shared_lists import SharedListService
 from app.application.tasks_usecases import CreateTaskUseCase, CompleteTaskUseCase
 from app.infrastructure.db.models import (
-    SharedList, ListPlanItem, TaskModel, TransactionFeed, WalletBalance, CategoryInfo
+    TaskModel, TransactionFeed, WalletBalance
 )
 
 

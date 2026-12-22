@@ -4,7 +4,6 @@ Plan Timeline — aggregator view combining tasks, events, planned operations, h
 Pure read-layer: no domain events, no projectors, no mutations.
 """
 from datetime import date, time, timedelta
-from decimal import Decimal
 from collections import defaultdict
 from typing import Any
 

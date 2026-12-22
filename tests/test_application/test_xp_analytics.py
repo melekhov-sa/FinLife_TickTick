@@ -1,8 +1,7 @@
 """
 Tests for XpAnalyticsService: daily and monthly XP aggregation.
 """
-import pytest
-from datetime import datetime, date, timezone, timedelta
+from datetime import datetime, date, timezone
 
 from app.application.xp_analytics import XpAnalyticsService
 from app.infrastructure.db.models import XpEvent

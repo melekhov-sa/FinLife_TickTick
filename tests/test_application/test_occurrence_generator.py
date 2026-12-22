@@ -1,7 +1,6 @@
 """
 Tests for OccurrenceGenerator race-condition / IntegrityError handling.
 """
-import pytest
 from datetime import date
 from unittest.mock import MagicMock, patch
 from sqlalchemy.exc import IntegrityError

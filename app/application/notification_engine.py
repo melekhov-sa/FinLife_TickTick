@@ -8,10 +8,8 @@ Architecture:
 - dispatch_pending_deliveries(db): sends pending deliveries respecting quiet hours
 """
 import logging
-import requests
 from datetime import date, timedelta
 
-from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 

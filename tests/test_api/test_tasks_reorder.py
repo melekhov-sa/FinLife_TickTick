@@ -3,7 +3,7 @@ Tests for POST /api/v2/tasks/reorder endpoint
 """
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, JSON
+from sqlalchemy import create_engine, JSON
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.dialects.postgresql import JSONB
 from unittest.mock import patch

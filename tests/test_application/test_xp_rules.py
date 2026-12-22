@@ -5,7 +5,6 @@ serialization.
 Part A — preview_task_xp(due_date, completed_date_msk) -> int
 Part B — flash dict round-trip via session (starlette session is a plain dict)
 """
-import pytest
 from datetime import date, timedelta
 
 from app.readmodels.projectors.xp import (
@@ -93,7 +92,6 @@ def _insert_task(db, account_id: int, task_id: int, due_date=None) -> TaskModel:
 
 def _insert_event(db, account_id: int, event_id: int, event_type: str,
                   payload: dict, occurred_at) -> EventLog:
-    from sqlalchemy.dialects.postgresql import JSONB
     ev = EventLog(
         id=event_id,
         account_id=account_id,

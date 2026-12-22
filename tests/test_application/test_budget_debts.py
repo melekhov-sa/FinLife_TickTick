@@ -6,7 +6,6 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-import pytest
 
 from app.application.budget_matrix import BudgetMatrixService
 from app.infrastructure.db.models import DebtModel, DebtPaymentModel

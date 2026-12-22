@@ -1,6 +1,6 @@
 """Tests for Plan (aggregated timeline) view builder."""
 import pytest
-from datetime import date, datetime, timedelta, time
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from app.infrastructure.db.models import (

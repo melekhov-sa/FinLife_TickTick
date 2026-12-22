@@ -6,7 +6,6 @@ Event Log Repository - source of truth для Event Sourcing
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
-from sqlalchemy import select
 
 from app.infrastructure.db.models import EventLog
 

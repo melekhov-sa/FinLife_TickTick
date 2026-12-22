@@ -12,6 +12,26 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Быстрая проверка за ~10 секунд: опечатки в именах, неиспользуемые
+  # импорты и переменные, дубли определений (так однажды один тест
+  # молча перекрывал другой). Набор правил — в pyproject.toml.
+  lint-python:
+    name: Ruff (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Установить ruff
+        run: pip install -r requirements-dev.txt
+
+      - name: ruff check
+        run: ruff check --output-format=github .
+
   backend:
     name: Тесты бэкенда
     runs-on: ubuntu-latest

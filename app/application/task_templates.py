@@ -1,10 +1,9 @@
 """Task Template use cases - recurring tasks"""
 from datetime import date
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
 from app.infrastructure.eventlog.repository import EventLogRepository
-from app.infrastructure.db.models import TaskTemplateModel, TaskOccurrence, EventLog
+from app.infrastructure.db.models import TaskTemplateModel, TaskOccurrence
 from app.domain.task_template import TaskTemplate
 from app.domain.task_occurrence import TaskOccurrenceEvent
 from app.readmodels.projectors.task_templates import TaskTemplatesProjector

@@ -821,7 +821,6 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
         .order_by(HabitModel.current_streak.desc())
         .all()
     )
-    habit_ids = [h.habit_id for h in habits]
 
     # Weekly completion rates for each habit over last 4 weeks
     habits_out = []
@@ -1340,10 +1339,6 @@ def savings_report(
     total_income_all = Decimal("0")
     total_income_12m = Decimal("0")
     monthly_income_total = {lbl: Decimal("0") for lbl in month_labels}
-    window_start = boundaries[0] - timedelta(days=1)  # приблизит. старт окна
-    window_start = datetime(
-        int(month_labels[0][:4]), int(month_labels[0][5:7]), 1, tzinfo=timezone.utc
-    )
 
     for w in wallets:
         wid = w.wallet_id

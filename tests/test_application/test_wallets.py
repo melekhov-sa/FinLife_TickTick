@@ -1,7 +1,6 @@
 """
 Tests for Wallet use cases
 """
-import pytest
 from decimal import Decimal
 from app.application.wallets import CreateWalletUseCase
 from app.infrastructure.db.models import WalletBalance, EventLog
@@ -89,7 +88,7 @@ def test_create_multiple_wallets_with_different_types(db_session, sample_account
     use_case = CreateWalletUseCase(db_session)
 
     # Обычный
-    wallet_1 = use_case.execute(
+    use_case.execute(
         account_id=sample_account_id,
         title="Наличные",
         currency="RUB",
@@ -98,7 +97,7 @@ def test_create_multiple_wallets_with_different_types(db_session, sample_account
     )
 
     # Кредит
-    wallet_2 = use_case.execute(
+    use_case.execute(
         account_id=sample_account_id,
         title="Кредитка",
         currency="RUB",
@@ -107,7 +106,7 @@ def test_create_multiple_wallets_with_different_types(db_session, sample_account
     )
 
     # Накопления
-    wallet_3 = use_case.execute(
+    use_case.execute(
         account_id=sample_account_id,
         title="Накопления",
         currency="RUB",

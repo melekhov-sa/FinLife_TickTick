@@ -5,7 +5,7 @@ The handler parses comma-separated dates and calls CreateTaskUseCase once per da
 import pytest
 from datetime import date
 
-from app.application.tasks_usecases import CreateTaskUseCase, TaskValidationError
+from app.application.tasks_usecases import CreateTaskUseCase
 from app.infrastructure.db.models import TaskModel
 
 

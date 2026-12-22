@@ -3,9 +3,8 @@ Batch 4A tests:
   Fix 1 — event reminders fixed_time mode fires correctly
   Fix 3 — dispatch_pending_deliveries respects .limit(500)
 """
-import pytest
-from datetime import date, datetime, time, timedelta, timezone
-from unittest.mock import patch, MagicMock
+from datetime import date, datetime, time, timezone
+from unittest.mock import patch
 
 from app.infrastructure.db.models import (
     User,
@@ -14,7 +13,6 @@ from app.infrastructure.db.models import (
     EventReminderModel,
     NotificationModel,
     NotificationDelivery,
-    UserNotificationSettings,
 )
 from app.application.reminder_dispatcher import _dispatch_event_reminders, MSK
 from app.application.notification_engine import dispatch_pending_deliveries

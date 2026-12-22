@@ -9,12 +9,10 @@ from app.application.habits import (
     CreateHabitUseCase,
     ToggleHabitOccurrenceUseCase,
     UnarchiveHabitUseCase,
-    ArchiveHabitUseCase,
     HabitValidationError,
     get_today_habits,
     get_habits_analytics,
     get_habits_grid,
-    TOGGLE_WINDOW_DAYS,
 )
 
 

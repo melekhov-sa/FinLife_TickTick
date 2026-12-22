@@ -554,7 +554,7 @@ class CopyBudgetPlanUseCase:
             return 0
 
         # Ensure target month exists
-        target_bm_id = EnsureBudgetMonthUseCase(self.db).execute(
+        EnsureBudgetMonthUseCase(self.db).execute(
             account_id=account_id,
             year=to_year,
             month=to_month,
@@ -909,7 +909,6 @@ class BudgetViewService:
 
         active_income = [c for c in all_categories if c.category_type == "INCOME" and not c.is_archived]
         active_expense = [c for c in all_categories if c.category_type == "EXPENSE" and not c.is_archived]
-        archived_ids = {c.category_id for c in all_categories if c.is_archived}
 
         # Apply category filter
         if category_ids:
@@ -929,7 +928,6 @@ class BudgetViewService:
         # --- Manual plan (month grain only) ---
         plan_map: Dict[tuple, Decimal] = {}
         position_map: Dict[tuple, int] = {}
-        budget_month_id = None
 
         if has_manual_plan:
             budget_month = self.db.query(BudgetMonth).filter(
@@ -939,7 +937,6 @@ class BudgetViewService:
             ).first()
 
             if budget_month:
-                budget_month_id = budget_month.id
                 for line in self.db.query(BudgetLine).filter(
                     BudgetLine.budget_month_id == budget_month.id
                 ).all():

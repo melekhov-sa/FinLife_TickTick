@@ -2,7 +2,7 @@
 Tests for habits stage 2: level, heatmap, milestones
 """
 import pytest
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from app.infrastructure.db.models import HabitModel, HabitOccurrence, RecurrenceRuleModel, EventLog
 from app.application.habits import (
@@ -16,7 +16,6 @@ from app.application.habits import (
     get_habit_milestones,
     get_recent_milestones,
     HEATMAP_DAYS,
-    MILESTONE_THRESHOLDS,
 )
 
 

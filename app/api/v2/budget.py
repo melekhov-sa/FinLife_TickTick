@@ -450,7 +450,6 @@ class ClosureToggleBody(BaseModel):
 
 @router.post("/budget/closures/toggle")
 def toggle_closure(body: ClosureToggleBody, request: Request, db: Session = Depends(get_db)):
-    from fastapi import HTTPException
     from app.infrastructure.db.models import BudgetPeriodClosure
     user_id = get_user_id(request, db)
     if body.entity_type not in ("category", "goal", "withdrawal"):

@@ -1,5 +1,4 @@
 """Tests for DashboardService V2."""
-import pytest
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -8,8 +7,7 @@ from app.infrastructure.db.models import (
     HabitModel, HabitOccurrence,
     OperationTemplateModel, OperationOccurrence,
     CalendarEventModel, EventOccurrenceModel,
-    TransactionFeed, RecurrenceRuleModel, WorkCategory,
-    WalletBalance,
+    TransactionFeed, RecurrenceRuleModel, WalletBalance,
 )
 from app.application.dashboard import DashboardService
 
@@ -770,7 +768,6 @@ class TestEventRemindersInMeta:
 
     def test_event_with_no_reminders(self, db_session):
         """Event without reminders → meta.reminders == []."""
-        from app.infrastructure.db.models import EventDefaultReminderModel
         _add_event(db_session, 1, title="Standup", category_id=1)
         _add_event_occ(db_session, 1, 1, TODAY)
 

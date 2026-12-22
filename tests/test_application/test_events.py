@@ -2,7 +2,7 @@
 Tests for events application layer - queries, idempotency, filters
 """
 import pytest
-from datetime import date, time, timedelta
+from datetime import date, timedelta
 
 from app.infrastructure.db.models import (
     CalendarEventModel, EventOccurrenceModel, WorkCategory,

@@ -1,5 +1,5 @@
 """RecurrenceRulesProjector - builds recurrence_rules read model from events"""
-from datetime import date, datetime
+from datetime import date
 from app.readmodels.projectors.base import BaseProjector
 from app.infrastructure.db.models import RecurrenceRuleModel, EventLog
 

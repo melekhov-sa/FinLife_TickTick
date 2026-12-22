@@ -4,8 +4,7 @@ from app.infrastructure.db.models import (
     CalendarEventModel, WorkCategory, RecurrenceRuleModel,
 )
 from app.application.events import (
-    CreateEventUseCase, UpdateEventUseCase,
-    DeactivateEventUseCase, ReactivateEventUseCase,
+    CreateEventUseCase, DeactivateEventUseCase, ReactivateEventUseCase,
     EventValidationError,
 )
 
@@ -190,8 +189,8 @@ class TestArchiveReactivate:
 class TestFilterCategory:
     def test_filter_by_category(self, db_session):
         """Filter events by category_id."""
-        cat1 = _setup_category(db_session, 1, "Праздники", "🎉")
-        cat2 = _setup_category(db_session, 2, "Работа", "💼")
+        _setup_category(db_session, 1, "Праздники", "🎉")
+        _setup_category(db_session, 2, "Работа", "💼")
 
         CreateEventUseCase(db_session).execute(
             account_id=ACCOUNT, title="ДР", category_id=1, actor_user_id=ACCOUNT,

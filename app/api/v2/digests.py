@@ -15,7 +15,7 @@ from app.api.v2.deps import get_user_id
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import DigestModel
 from app.application.digests import (
-    iso_week_key, parse_week_key, generate_and_save_weekly_digest,
+    iso_week_key, generate_and_save_weekly_digest,
 )
 from app.utils.clock import today_local
 

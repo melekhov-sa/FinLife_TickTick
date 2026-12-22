@@ -9,7 +9,7 @@ PATCH /api/v2/tasks/{id} — дату можно поменять, но не с�
 import pytest
 from datetime import date
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, JSON
+from sqlalchemy import create_engine, JSON
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.dialects.postgresql import JSONB
 from unittest.mock import patch

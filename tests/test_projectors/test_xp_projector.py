@@ -1,7 +1,6 @@
 """
 Tests for XpProjector and compute_level helper.
 """
-import pytest
 from datetime import datetime
 
 from app.readmodels.projectors.xp import XpProjector, compute_level
