@@ -186,3 +186,86 @@ class TestActualizePrices:
         assert values == {1: 150, 2: 100, 3: 100}
         hist = db_session.query(CollectionPriceHistory).all()
         assert [(h.item_id, int(h.value)) for h in hist] == [(1, 150)]
+
+
+# ── Статистика и цель по капиталу ─────────────────────────────────────────
+
+def _fill_stats(db, start_id: int, n: int):
+    """n дней активности: операции, задачи, повторы, события, привычки, долги."""
+    from app.infrastructure.db.models import (
+        CalendarEventModel, CategoryInfo, DebtModel, DebtPaymentModel, EventLog,
+        EventOccurrenceModel, TaskModel, TaskOccurrence, TaskTemplateModel,
+        TransactionFeed, WalletBalance, WorkCategory,
+    )
+    from app.utils.clock import local_midnight, now_utc
+
+    today = today_local()
+    now = now_utc()
+    if not db.query(WalletBalance).filter(WalletBalance.wallet_id == 1).first():
+        db.add(WalletBalance(wallet_id=1, account_id=ACCT, title="W", currency="RUB",
+                             wallet_type="REGULAR", balance=Decimal("1000"),
+                             is_archived=False, created_at=now))
+        db.add(TaskTemplateModel(template_id=1, account_id=ACCT, title="T", rule_id=1,
+                                 active_from=today, is_archived=False))
+    for k in range(start_id, start_id + n):
+        d = today - timedelta(days=k % 25)
+        at = local_midnight(d) + timedelta(hours=12)
+        db.add(CategoryInfo(category_id=k, account_id=ACCT, title=f"C{k}", category_type="EXPENSE",
+                            parent_id=None, is_archived=False, is_system=False, sort_order=0,
+                            created_at=now, updated_at=now))
+        db.add(WorkCategory(category_id=k, account_id=ACCT, title=f"W{k}", is_system=False,
+                            is_archived=False, created_at=now))
+        db.add(TransactionFeed(transaction_id=k, account_id=ACCT, operation_type="EXPENSE",
+                               amount=Decimal("10"), currency="RUB", wallet_id=1, category_id=k,
+                               description="", occurred_at=at))
+        db.add(TaskModel(task_id=k, account_id=ACCT, title=f"T{k}", status="DONE",
+                         due_kind="DATE", due_date=d, completed_at=at, created_at=at,
+                         category_id=k, board_status="backlog", requires_expense=False))
+        db.add(EventLog(account_id=ACCT, event_type="task_created",
+                        payload_json={"task_id": k, "due_date": str(d)}, occurred_at=at))
+        db.add(TaskOccurrence(account_id=ACCT, template_id=1, scheduled_date=d - timedelta(days=100 + k),
+                              status="DONE", completed_at=at))
+        db.add(CalendarEventModel(event_id=k, account_id=ACCT, title=f"E{k}", category_id=k,
+                                  birth_year=1990, is_active=True, created_at=now, updated_at=now))
+        db.add(EventOccurrenceModel(account_id=ACCT, event_id=k, start_date=d,
+                                    created_at=now, updated_at=now))
+        db.add(HabitModel(habit_id=k, account_id=ACCT, title=f"H{k}", rule_id=1, category_id=k,
+                          active_from=today, is_archived=False, level=1,
+                          current_streak=0, best_streak=0, done_count_30d=0))
+        db.add(HabitOccurrence(account_id=ACCT, habit_id=k, scheduled_date=d, status="DONE"))
+        debt = DebtModel(account_id=ACCT, direction="LENT", counterparty=f"P{k}",
+                         amount=Decimal("100"), currency="RUB", opened_date=d - timedelta(days=5))
+        db.add(debt)
+        db.flush()
+        db.add(DebtPaymentModel(debt_id=debt.debt_id, account_id=ACCT,
+                                amount=Decimal("10"), paid_date=d))
+    db.flush()
+
+
+@pytest.mark.parametrize("section", ["money", "tasks", "events", "habits"])
+def test_stats_query_count_does_not_grow(db_session, section):
+    from app.api.v2 import stats
+
+    handler = getattr(stats, f"stats_{section}")
+
+    def call():
+        return handler(period="month", offset=0, account_id=ACCT, db=db_session)
+
+    _fill_stats(db_session, 1000, 3)
+    few, _ = _selects(db_session, call)
+    _fill_stats(db_session, 2000, 20)
+    many, _ = _selects(db_session, call)
+    assert many == few, f"запросов стало {many} вместо {few}"
+
+
+def test_capital_goal_query_count_does_not_grow(db_session):
+    from app.api.v2 import capital_goal
+
+    def call():
+        return capital_goal.get_capital_goal(account_id=ACCT, db=db_session)
+
+    _fill_stats(db_session, 1000, 3)
+    few, _ = _selects(db_session, call)
+    _fill_stats(db_session, 2000, 20)
+    many, _ = _selects(db_session, call)
+    assert many == few, f"запросов стало {many} вместо {few}"
