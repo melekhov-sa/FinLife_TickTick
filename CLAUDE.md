@@ -50,6 +50,7 @@ tests/                      # pytest
 | Frontend dev | `cd frontend; npm run dev` |
 | **Проверка типов фронта** | `cd frontend; npx tsc --noEmit` |
 | Lint фронта | `cd frontend; npm run lint` |
+| Юнит-тесты фронта | `cd frontend; npm test` (Vitest, `lib/__tests__`, пояс Москвы). На Windows запускать из `C:\...` с заглавной буквой диска — из `c:\...` Vitest падает с «reading 'config'» |
 | Тесты backend | `py -m pytest -q -p no:cacheprovider` (SQLite в памяти, ~5 мин; CI гоняет на каждый push) |
 | Codegen типов | `cd frontend; npm run gen:api` → `frontend/schemas/api.generated.ts` |
 | Деплой (на сервере) | `cd /opt/centricore; ./deploy_prod.sh` |
@@ -100,6 +101,11 @@ tests/                      # pytest
     `tests/test_domain/test_no_server_clock.py` (и `toISOString().slice(0,10)` на фронте —
     там `todayISO()` / `dateToISO(d)` из `lib/utils.ts`).
   - В тестах время подменяют через `patch.object(clock, "now_utc", return_value=...)`.
+  - Время из базы вычитать/сравнивать с `now_utc()` только через `as_utc(dt)`:
+    Postgres отдаёт его с поясом, SQLite в тестах — без, и смешение даёт
+    TypeError только на проде. Проверять такой код тестом с фикстурой
+    `pg_like_datetimes` (SQLite отдаёт время с поясом, как Postgres).
+    Ruff (правила DTZ) не пропустит `utcnow()`, `now()` без пояса, `date.today()`.
 - **Вход — только Supabase.** Пароли, сессии и регистрация — в Supabase
   (`supabase.auth.*` на фронте). Регистрация новых пользователей выключена
   (`ALLOW_SIGNUP=false`): приложение однопользовательское.
@@ -141,6 +147,8 @@ tests/                      # pytest
 ## Definition of done
 
 - После изменений фронта — `npx tsc --noEmit` в `frontend/` (должно быть 0 ошибок).
+  Логику без интерфейса (даты, деньги, разбор ошибок) — покрывать в
+  `frontend/lib/__tests__/*.test.ts` и гонять `npm test`.
 - И `npm run lint` в `frontend/`: 0 ошибок; предупреждений не больше потолка
   в CI (`--max-warnings` в `.github/workflows/tests.yml`). Форму из пропсов
   сбрасывать не эффектом с setState, а в рендере по смене id

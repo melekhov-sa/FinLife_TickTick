@@ -1,0 +1,31 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dateToISO, pluralizeYears, todayISO, utcDateToISO } from "@/lib/utils";
+
+afterEach(() => vi.useRealTimers());
+
+describe("todayISO / dateToISO", () => {
+  it("после полуночи по Москве — уже сегодняшняя дата, а не вчерашняя (UTC)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T21:30:00Z")); // 00:30 23.12 по Москве
+    expect(todayISO()).toBe("2026-12-23");
+    expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-22"); // ловушка, от которой ушли
+  });
+
+  it("местная полночь не съезжает на сутки назад", () => {
+    expect(dateToISO(new Date(2026, 0, 1, 0, 0))).toBe("2026-01-01");
+    expect(dateToISO(new Date(2026, 11, 31, 23, 59))).toBe("2026-12-31");
+  });
+
+  it("utcDateToISO читает UTC-поля", () => {
+    expect(utcDateToISO(new Date(Date.UTC(2026, 1, 28)))).toBe("2026-02-28");
+  });
+});
+
+describe("pluralizeYears", () => {
+  it.each([
+    [0, "лет"], [1, "год"], [2, "года"], [4, "года"], [5, "лет"],
+    [11, "лет"], [14, "лет"], [21, "год"], [22, "года"], [111, "лет"], [-1, "год"],
+  ])("%i → %s", (n, word) => {
+    expect(pluralizeYears(n)).toBe(word);
+  });
+});
