@@ -72,50 +72,49 @@ def _cmd_today(db: Session, user_id: int) -> str:
 
 
 def _cmd_budget(db: Session, user_id: int) -> str:
-    from app.application.budget import build_budget_view
+    # Та же сводка, что у страницы «Бюджет», — иначе цифры расходились.
+    from app.application.budget_summary import build_month_summary
 
     today = today_local()
-    view = build_budget_view(db, user_id, today.year, today.month)
-    t = view["totals"]
+    s = build_month_summary(db, user_id, today.year, today.month)
+    inc, exp = s["income_total"], s["expense_total"]
 
     lines = [
-        f"💰 <b>Бюджет: {view['month_name']} {today.year}</b>",
+        f"💰 <b>Бюджет: {s['period_label']}</b>",
         "",
-        f"Доходы: {_fmt_money(t['fact_income'])} / план {_fmt_money(t['plan_income'])}",
-        f"Расходы: {_fmt_money(t['fact_expense'])} / план {_fmt_money(t['plan_expense'])}",
-        f"Итог: {_fmt_money(t['fact_result'])} (план {_fmt_money(t['plan_result'])})",
+        f"Доходы: {_fmt_money(inc['fact'])} / план {_fmt_money(inc['plan'])}",
+        f"Расходы: {_fmt_money(exp['fact'])} / план {_fmt_money(exp['plan'])}",
+        f"Итог: {_fmt_money(inc['fact'] - exp['fact'])} (план {_fmt_money(inc['plan'] - exp['plan'])})",
     ]
 
-    # Топ-7 расходов по факту с отметкой перерасхода
+    # Топ-7 расходов по факту с отметкой перерасхода. Только верхний
+    # уровень: у родительской статьи сумма уже включает подстатьи.
     rows = [
-        r for r in view["expense_lines"]
-        if float(r.get("fact") or 0) > 0 or float(r.get("plan") or 0) > 0
+        r for r in s["expense_rows"]
+        if r["depth"] == 0 and (r["fact"] > 0 or r["plan"] > 0)
     ]
-    rows.sort(key=lambda r: -float(r.get("fact") or 0))
+    rows.sort(key=lambda r: -r["fact"])
     if rows:
         lines.append("")
         lines.append("<b>Топ расходов:</b>")
         for r in rows[:7]:
-            fact = float(r.get("fact") or 0)
-            plan = float(r.get("plan") or 0)
+            fact, plan = r["fact"], r["plan"]
             mark = " 🔴" if plan > 0 and fact > plan else ""
             plan_part = f" / {_fmt_money(plan)}" if plan > 0 else ""
             lines.append(f"• {r['title']}: {_fmt_money(fact)}{plan_part}{mark}")
 
-    # Перерасходы отдельно (кроме уже показанных топ-7)
+    # Перерасходы отдельно (кроме уже показанных топ-7) — здесь и подстатьи:
+    # перерасход в подстатье виден, даже если родитель в целом в плане.
     shown = {r["title"] for r in rows[:7]}
     over = [
-        r for r in view["expense_lines"]
-        if float(r.get("plan") or 0) > 0
-        and float(r.get("fact") or 0) > float(r.get("plan") or 0)
-        and r["title"] not in shown
+        r for r in s["expense_rows"]
+        if r["plan"] > 0 and r["fact"] > r["plan"] and r["title"] not in shown
     ]
     if over:
         lines.append("")
         lines.append("<b>🔴 Ещё перерасход:</b>")
         for r in over[:5]:
-            d = float(r["fact"]) - float(r["plan"])
-            lines.append(f"• {r['title']}: +{_fmt_money(d)}")
+            lines.append(f"• {r['title']}: +{_fmt_money(r['fact'] - r['plan'])}")
 
     return "\n".join(lines)
 

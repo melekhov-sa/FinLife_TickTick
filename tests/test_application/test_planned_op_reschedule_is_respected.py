@@ -223,14 +223,16 @@ class TestBudgetFollowsTheMove:
         # запланировано на 15 марта, перенесено на 5 апреля
         _occurrence(db_session, tmpl, scheduled=date(2027, 3, 15), display=date(2027, 4, 5))
 
-        from app.application.budget import BudgetViewService
+        from app.application.budget_matrix import BudgetMatrixService
 
-        svc = BudgetViewService(db_session)
-        march = svc._aggregate_planned_occurrences(ACCT, date(2027, 3, 1), date(2027, 4, 1))
-        april = svc._aggregate_planned_occurrences(ACCT, date(2027, 4, 1), date(2027, 5, 1))
+        view = BudgetMatrixService(db_session).build(
+            account_id=ACCT, grain="month", range_count=2, anchor_year=2027, anchor_month=3,
+        )
+        row = next(r for r in view["expense_rows"] if r["category_id"] == 10)
+        march, april = row["cells"]
 
-        assert march.get((10, "EXPENSE")) is None
-        assert april.get((10, "EXPENSE")) == Decimal("30000")
+        assert march["plan_planned"] == Decimal("0")
+        assert april["plan_planned"] == Decimal("30000")
 
 
 class TestTheMoveDoesNotCreateADuplicate:

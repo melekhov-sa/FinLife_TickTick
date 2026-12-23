@@ -15,11 +15,6 @@ from app.utils.clock import today_local
 
 router = APIRouter()
 
-MONTH_NAMES_RU = [
-    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
-    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
-]
-
 
 @router.get("/budget")
 def budget_summary(
@@ -28,94 +23,12 @@ def budget_summary(
     month: int | None = Query(None),
     db: Session = Depends(get_db),
 ):
-    from app.application.budget_matrix import BudgetMatrixService
+    # Та же сводка, что у Telegram-бота (/budget) — расчёт один.
+    from app.application.budget_summary import build_month_summary
 
     user_id = get_user_id(request, db)
     today = today_local()
-    year = year or today.year
-    month = month or today.month
-
-    svc = BudgetMatrixService(db)
-    matrix = svc.build(
-        account_id=user_id,
-        grain="month",
-        range_count=1,
-        anchor_year=year,
-        anchor_month=month,
-    )
-
-    def _cell(cells):
-        if not cells:
-            return {"plan": 0.0, "fact": 0.0}
-        c = cells[0]
-        return {"plan": float(c["plan"]), "fact": float(c["fact"])}
-
-    def _row(r):
-        c = _cell(r.get("cells", []))
-        return {
-            "category_id": r["category_id"],
-            "title": r["title"],
-            "depth": r.get("depth", 0),
-            "parent_id": r.get("parent_id"),
-            "plan": c["plan"],
-            "fact": c["fact"],
-        }
-
-    income_rows  = [_row(r) for r in matrix["income_rows"]  if r.get("category_id") is not None]
-    expense_rows = [_row(r) for r in matrix["expense_rows"] if r.get("category_id") is not None]
-
-    # "other" uncategorised rows
-    other_inc = matrix.get("other_income")
-    other_exp = matrix.get("other_expense")
-    if other_inc:
-        c = _cell(other_inc.get("cells", []))
-        if c["plan"] or c["fact"]:
-            income_rows.append({"category_id": None, "title": "Прочие доходы", "depth": 0,
-                                 "parent_id": None, "plan": c["plan"], "fact": c["fact"]})
-    if other_exp:
-        c = _cell(other_exp.get("cells", []))
-        if c["plan"] or c["fact"]:
-            expense_rows.append({"category_id": None, "title": "Прочие расходы", "depth": 0,
-                                  "parent_id": None, "plan": c["plan"], "fact": c["fact"]})
-
-    inc_tot = _cell(matrix["income_totals"].get("cells", []))
-    exp_tot = _cell(matrix["expense_totals"].get("cells", []))
-
-    # Накопления. Матрица их считала всегда, но обычный бюджет брал только
-    # доходы и расходы — и снятие с цели пропадало бесследно: деньги в
-    # месяце появились, а откуда, по этому экрану понять было нельзя.
-    # В «результат» они намеренно не входят: он остаётся операционным
-    # балансом (доходы минус расходы), накопления показываются отдельно.
-    def _goal_row(r):
-        cells = r.get("cells", [])
-        c = _cell(cells)
-        return {
-            "goal_id": r["goal_id"],
-            "title": r["title"],
-            "plan": c["plan"],
-            "fact": c["fact"],
-            # План посчитан накопительным планом, а не вписан руками —
-            # в интерфейсе это показывается отдельно, чтобы было видно,
-            # откуда взялась сумма.
-            "is_computed": bool(cells and cells[0].get("is_computed")),
-        }
-
-    saving_rows = [_goal_row(r) for r in matrix.get("goal_rows", [])]
-    withdrawal_rows = [_goal_row(r) for r in matrix.get("withdrawal_rows", [])]
-
-    return {
-        "year": year,
-        "month": month,
-        "period_label": f"{MONTH_NAMES_RU[month - 1]} {year}",
-        "income_total": inc_tot,
-        "expense_total": exp_tot,
-        "income_rows": income_rows,
-        "expense_rows": expense_rows,
-        "saving_total": _cell(matrix.get("goal_totals", {}).get("cells", [])),
-        "saving_rows": saving_rows,
-        "withdrawal_total": _cell(matrix.get("withdrawal_totals", {}).get("cells", [])),
-        "withdrawal_rows": withdrawal_rows,
-    }
+    return build_month_summary(db, user_id, year or today.year, month or today.month)
 
 
 @router.get("/budget/matrix")
