@@ -4,6 +4,43 @@ import type { NextConfig } from "next";
 // In production this is set via BACKEND_URL env var (container name DNS).
 const BACKEND = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
+// Supabase — вход и обновление сессии из браузера (адрес задан при сборке).
+const SUPABASE_ORIGIN = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin;
+  } catch {
+    return "";
+  }
+})();
+
+/**
+ * Content-Security-Policy — главная защита от XSS: браузер выполняет и
+ * загружает только то, что разрешено списком. Пока в режиме Report-Only:
+ * ничего не блокируется, нарушения уходят в журнал ошибок (Настройки →
+ * «Ошибки», источник «CSP»). Когда отчёты затихнут — переименовать
+ * заголовок в Content-Security-Policy.
+ *
+ * 'unsafe-inline' в script-src — плата за встроенные скрипты Next без
+ * nonce; внешние скрипты с чужих доменов всё равно запрещены.
+ * img-src https: — обложки фильмов и карточек приходят с разных сайтов.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self' ${SUPABASE_ORIGIN} ${SUPABASE_ORIGIN.replace(/^https:/, "wss:")}`.trim(),
+  "media-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "report-uri /api/v2/system/csp-report",
+].join("; ");
+
 // Заголовки безопасности на все ответы (страницы, статика, прокси к API).
 // HSTS без includeSubDomains: на поддоменах живут сторонние сервисы.
 const SECURITY_HEADERS = [
@@ -12,6 +49,7 @@ const SECURITY_HEADERS = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  { key: "Content-Security-Policy-Report-Only", value: CSP },
 ];
 
 const nextConfig: NextConfig = {

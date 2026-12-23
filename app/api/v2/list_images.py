@@ -6,6 +6,7 @@ import uuid
 _PROJECT_ROOT = pathlib.Path(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
+from app.api.v2.rate_limit import limit
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,7 @@ def _get_item_with_auth(item_id: int, user_id: int, db: Session) -> SharedListIt
     return item
 
 
-@router.post("/lists/items/{item_id}/image")
+@router.post("/lists/items/{item_id}/image", dependencies=[Depends(limit("upload", 60, 3600))])
 def upload_image(item_id: int, request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     item = _get_item_with_auth(item_id, user_id, db)

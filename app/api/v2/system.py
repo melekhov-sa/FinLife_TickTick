@@ -12,12 +12,14 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.rate_limit import by_ip, everyone, limit
 from app.config import get_settings
 from app.infrastructure import error_journal
 from app.infrastructure.db.session import get_db
@@ -241,6 +243,60 @@ def client_error(body: ClientErrorIn, user_id: int = Depends(get_user_id)):
         error_journal.record_error(
             "frontend", _CLIENT_KIND[body.kind], (body.url or "?")[:255], text,
         )
+    return Response(status_code=204)
+
+
+# Отчёты CSP шлёт браузер сам, без входа — адрес публичный, поэтому лимит
+# на IP и общий потолок, тело читается вручную и не больше 10 КБ.
+_CSP_MAX_BODY = 10_000
+
+
+@router.post(
+    "/system/csp-report", status_code=204, response_class=Response,
+    dependencies=[
+        Depends(limit("csp", 60, 600, key=by_ip)),
+        Depends(limit("csp_all", 300, 600, key=everyone)),
+    ],
+)
+async def csp_report(request: Request):
+    """Нарушение Content-Security-Policy → журнал ошибок (source=csp).
+
+    Политика пока в режиме Report-Only (frontend/next.config.ts): браузер
+    ничего не блокирует, только сообщает сюда. По этим отчётам видно, что
+    сломается, если политику включить по-настоящему.
+    """
+    import json
+
+    raw = (await request.body())[:_CSP_MAX_BODY]
+    try:
+        data = json.loads(raw or b"{}")
+    except ValueError:
+        return Response(status_code=204)
+    # report-uri: {"csp-report": {...}}; Reporting API: [{"body": {...}}]
+    if isinstance(data, list):
+        data = (data[0] or {}).get("body", {}) if data and isinstance(data[0], dict) else {}
+    rep = data.get("csp-report", data) if isinstance(data, dict) else {}
+    if not isinstance(rep, dict):
+        return Response(status_code=204)
+
+    def g(*keys: str) -> str:
+        for k in keys:
+            v = rep.get(k)
+            if v:
+                return str(v)
+        return ""
+
+    directive = g("effective-directive", "effectiveDirective", "violated-directive")
+    blocked = g("blocked-uri", "blockedURL") or "inline"
+    doc = g("document-uri", "documentURL")
+    where = g("source-file", "sourceFile")
+    line = g("line-number", "lineNumber")
+    from urllib.parse import urlsplit
+    path = urlsplit(doc).path or "?"
+    msg = f"{directive or '?'} ← {blocked}"
+    if where:
+        msg += f" ({where}{':' + line if line else ''})"
+    await run_in_threadpool(error_journal.record_error, "csp", "CSP", path[:255], msg)
     return Response(status_code=204)
 
 

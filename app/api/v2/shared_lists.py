@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Request, HTTPException
+from app.api.v2.rate_limit import by_ip, everyone, limit
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -313,7 +314,12 @@ def get_list_summary(list_id: int, request: Request, db: Session = Depends(get_d
 
 # ── Public share endpoints (no auth) ─────────────────────────────────────────
 
-@router.get("/share/{slug}")
+# Публичные адреса: лимит на IP и общий потолок — от перебора ссылок
+# с разных адресов (см. rate_limit.py).
+@router.get("/share/{slug}", dependencies=[
+    Depends(limit("share", 120, 600, key=by_ip)),
+    Depends(limit("share_all", 1000, 600, key=everyone)),
+])
 def get_shared_list(slug: str, db: Session = Depends(get_db)):
     svc = SharedListService(db)
     result = svc.get_list_by_slug(slug)
@@ -324,7 +330,10 @@ def get_shared_list(slug: str, db: Session = Depends(get_db)):
     return result
 
 
-@router.post("/share/{slug}/items/{item_id}/reserve")
+@router.post("/share/{slug}/items/{item_id}/reserve", dependencies=[
+    Depends(limit("share_reserve", 20, 600, key=by_ip)),
+    Depends(limit("share_reserve_all", 200, 600, key=everyone)),
+])
 def reserve_item(slug: str, item_id: int, body: ReserveRequest, db: Session = Depends(get_db)):
     if not body.reserved_by.strip():
         raise HTTPException(400, "Name is required")

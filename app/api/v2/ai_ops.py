@@ -11,6 +11,7 @@ POST /api/v2/transactions после подтверждения пользова
 import json
 
 from fastapi import APIRouter, Depends, HTTPException
+from app.api.v2.rate_limit import limit
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -88,7 +89,7 @@ class BankRefOut(BaseModel):
 
 # ── Parse ─────────────────────────────────────────────────────────────────────
 
-@router.post("/ai-ops/parse", response_model=ParseResponse)
+@router.post("/ai-ops/parse", response_model=ParseResponse, dependencies=[Depends(limit("ai", 30, 3600))])
 def parse_text(
     body: ParseRequest,
     account_id: int = Depends(get_user_id),

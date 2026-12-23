@@ -12,6 +12,7 @@ import uuid
 _PROJECT_ROOT = pathlib.Path(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
+from app.api.v2.rate_limit import limit
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -108,7 +109,7 @@ def list_attachments(task_id: int, request: Request, db: Session = Depends(get_d
     return [_to_item(r) for r in rows]
 
 
-@router.post("/tasks/{task_id}/attachments", response_model=AttachmentItem, status_code=201)
+@router.post("/tasks/{task_id}/attachments", response_model=AttachmentItem, status_code=201, dependencies=[Depends(limit("upload", 60, 3600))])
 def upload_attachment(
     task_id: int,
     request: Request,

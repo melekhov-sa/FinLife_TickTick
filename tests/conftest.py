@@ -47,3 +47,17 @@ def db_session(db_engine) -> Session:
 def sample_account_id():
     """Sample account ID for tests"""
     return 1
+
+
+@pytest.fixture(autouse=True)
+def _reset_in_memory_counters():
+    """Лимиты частоты и защита журнала от дублей живут в памяти процесса —
+    между тестами их сбрасываем, иначе вызовы из разных тестов копились бы
+    и упирались в лимит (429) или прятали ошибку как «дубль»."""
+    from app.api.v2 import rate_limit, system
+    from app.infrastructure import error_journal
+
+    rate_limit._reset_for_tests()
+    error_journal._reset_for_tests()
+    system._client_hits.clear()
+    yield

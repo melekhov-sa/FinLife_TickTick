@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.api.v2.rate_limit import limit
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -152,7 +153,7 @@ def mark_viewed(
     return {"ok": True}
 
 
-@router.post("/digests/backfill")
+@router.post("/digests/backfill", dependencies=[Depends(limit("ai", 30, 3600))])
 def backfill_digests(
     body: BackfillRequest,
     user_id: int = Depends(get_user_id),

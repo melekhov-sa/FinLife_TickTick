@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.api.v2.rate_limit import by_ip, everyone, limit
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -222,7 +223,11 @@ _BUILDERS = {
 }
 
 
-@router.get("/widget/{kind}", response_model=WidgetOut)
+@router.get("/widget/{kind}", response_model=WidgetOut, dependencies=[
+    # виджеты iPhone обновляются раз в 5–15 минут — 120 в час с запасом
+    Depends(limit("widget", 120, 3600, key=by_ip)),
+    Depends(limit("widget_all", 600, 3600, key=everyone)),
+])
 def get_widget(
     kind: str,
     token: str = Query(..., min_length=10),

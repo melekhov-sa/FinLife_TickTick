@@ -6,6 +6,7 @@ Currently supports: OpenAI API key (stored in app_config table).
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from app.api.v2.rate_limit import limit
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -109,7 +110,7 @@ def update_openai_config(
     )
 
 
-@router.post("/openai-config/test", response_model=TestConnectionResponse)
+@router.post("/openai-config/test", response_model=TestConnectionResponse, dependencies=[Depends(limit("ai", 30, 3600))])
 def test_openai_connection(request: Request, db: Session = Depends(get_db)):
     _require_admin(request, db)
     key = get_openai_key(db)

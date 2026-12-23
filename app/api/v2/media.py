@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
+from app.api.v2.rate_limit import limit
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -222,7 +223,7 @@ async def _lookup_kinopoisk(q: str, media_type: str, key: str) -> list[LookupRes
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
-@router.get("/media/lookup", response_model=list[LookupResult])
+@router.get("/media/lookup", response_model=list[LookupResult], dependencies=[Depends(limit("kinopoisk", 120, 3600))])
 async def lookup(
     media_type: str, q: str,
     user_id: int = Depends(get_user_id),
@@ -283,7 +284,7 @@ async def _kp_fetch_distributions(kp_id: int, key: str) -> tuple[Optional[date],
     return ru_date, world_date
 
 
-@router.get("/media/kp-premiere", response_model=KpPremiereResult)
+@router.get("/media/kp-premiere", response_model=KpPremiereResult, dependencies=[Depends(limit("kinopoisk", 120, 3600))])
 async def kp_premiere(
     kp_id: int,
     user_id: int = Depends(get_user_id),
@@ -498,7 +499,7 @@ def update_media(entry_id: int, body: MediaUpdate, request: Request, db: Session
     return _serialize(db, entry)
 
 
-@router.post("/media/{entry_id}/kp-refresh", response_model=MediaEntryOut)
+@router.post("/media/{entry_id}/kp-refresh", response_model=MediaEntryOut, dependencies=[Depends(limit("kinopoisk", 120, 3600))])
 def kp_refresh(entry_id: int, request: Request, db: Session = Depends(get_db)):
     """Re-fetch premiere/episode data from Kinopoisk and update the entry."""
     from app.infrastructure.db.models import MediaEntryModel

@@ -29,6 +29,7 @@ PUBLIC = {
     ("POST", "/api/v2/share/{slug}/items/{item_id}/reserve"): "гость бронирует пункт по публичной ссылке",
     ("GET", "/api/v2/widget/{kind}"): "виджет iPhone, вход по токену виджета",
     ("GET", "/api/v2/system/version"): "версия сборки, её сверяет deploy_prod.sh",
+    ("POST", "/api/v2/system/csp-report"): "отчёты CSP шлёт браузер без входа; лимит частоты",
 }
 
 

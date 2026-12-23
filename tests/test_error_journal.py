@@ -229,3 +229,41 @@ def test_route_template(url, rel, expected):
         path = rel
     scope = {"path": url, "route": R() if rel is not None else None}
     assert error_journal.route_template(scope) == expected
+
+
+# ── отчёты CSP ────────────────────────────────────────────────────────────
+
+def test_csp_report_is_journaled_without_login(factory):
+    from app.api.v2 import rate_limit
+    rate_limit._reset_for_tests()
+    saved = dict(app.dependency_overrides)
+    app.dependency_overrides.clear()
+    try:
+        with patch.object(error_journal, "_default_session_factory", return_value=factory):
+            r = TestClient(app).post(
+                "/api/v2/system/csp-report",
+                content=b'{"csp-report": {"document-uri": "https://centricore.ru/plan?x=1",'
+                        b' "effective-directive": "script-src-elem",'
+                        b' "blocked-uri": "https://evil.example/x.js",'
+                        b' "source-file": "https://centricore.ru/plan", "line-number": 3}}',
+                headers={"Content-Type": "application/csp-report"},
+            )
+    finally:
+        app.dependency_overrides.update(saved)
+    assert r.status_code == 204
+    [row] = _errors(factory)
+    assert (row.source, row.method, row.path) == ("csp", "CSP", "/plan")
+    assert row.message == "script-src-elem ← https://evil.example/x.js (https://centricore.ru/plan:3)"
+
+
+def test_garbage_csp_report_is_ignored(factory):
+    saved = dict(app.dependency_overrides)
+    app.dependency_overrides.clear()
+    try:
+        with patch.object(error_journal, "_default_session_factory", return_value=factory):
+            r = TestClient(app).post("/api/v2/system/csp-report", content=b"not json",
+                                     headers={"Content-Type": "application/csp-report"})
+    finally:
+        app.dependency_overrides.update(saved)
+    assert r.status_code == 204
+    assert _errors(factory) == []
