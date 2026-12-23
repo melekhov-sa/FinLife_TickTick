@@ -114,8 +114,9 @@ def test_create_multiple_wallets_with_different_types(db_session, sample_account
         initial_balance="50000"
     )
 
-    # Проверить что все созданы
-    wallets = db_session.query(WalletBalance).all()
+    # Проверить что все созданы. Порядок — явно: без ORDER BY Postgres
+    # отдаёт строки как придётся (после UPDATE баланса — тем более).
+    wallets = db_session.query(WalletBalance).order_by(WalletBalance.wallet_id).all()
     assert len(wallets) == 3
 
     assert wallets[0].wallet_type == "REGULAR"
