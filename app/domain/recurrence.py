@@ -221,6 +221,11 @@ def generate_occurrence_dates(
     Deterministic, sorted ascending."""
     _validate_rule(rule, window_start, window_end)
 
+    if rule.count is not None and window_start > rule.start_date:
+        # «N раз» считается от начала правила, а не от начала окна: иначе
+        # каждое новое окно (сегодня, этот месяц) давало бы ещё N дат.
+        return [d for d in generate_occurrence_dates(rule, rule.start_date, window_end) if d >= window_start]
+
     if rule.freq == "ONETIME":
         # One-time occurrence: return only start_date if it's in window
         if window_start <= rule.start_date <= window_end:
