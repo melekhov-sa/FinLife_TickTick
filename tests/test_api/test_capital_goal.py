@@ -151,7 +151,7 @@ class TestSetGoal:
 # ── Темп и прогноз ────────────────────────────────────────────────────────────
 
 class TestPace:
-    def test_pace_is_income_minus_expense_over_closed_months(self, client, db):
+    def test_pace_is_capital_growth_over_closed_months(self, client, db):
         _wallet(db, 1, 300_000)
         _goal(db, 600_000, TODAY + timedelta(days=365), start=300_000)
         for i, m in enumerate((1, 2, 3), start=1):
@@ -171,7 +171,9 @@ class TestPace:
         assert body["pace_per_month"] == 0
 
     def test_transfers_do_not_change_the_pace(self, client, db):
-        _wallet(db, 1, 300_000)
+        # Перевод между своими рублёвыми кошельками капитал не меняет.
+        _wallet(db, 1, 100_000)
+        _wallet(db, 2, 200_000, wtype="SAVINGS")
         _goal(db, 600_000, TODAY + timedelta(days=365), start=300_000)
         db.add(TransactionFeed(
             transaction_id=1, account_id=ACCT, operation_type="TRANSFER",
@@ -251,3 +253,109 @@ class TestDeleteGoal:
     def test_dropping_a_missing_goal_is_not_an_error(self, client, db):
         _wallet(db, 1, 100_000)
         assert client.delete("/api/v2/capital-goal").status_code == 204
+
+
+# ── Прогресс как доля пути, в том числе из минуса ─────────────────────────────
+
+class TestProgressFromMinus:
+    """Пример из постановки: сегодня −1000, цель 500.
+
+    Завтра −1050 — прогресс отрицательный; потом −900 — положительный.
+    """
+
+    def test_falling_below_the_start_gives_negative_progress(self, client, db):
+        _wallet(db, 1, -1050, wtype="CREDIT")
+        _goal(db, 500, TODAY + timedelta(days=365), start=-1000)
+        body = client.get("/api/v2/capital-goal").json()
+        assert body["progress"] == pytest.approx(-3.3)
+        # Старым клиентам — по-прежнему в рамках 0..100.
+        assert body["progress_pct"] == 0
+
+    def test_rising_above_the_start_gives_positive_progress(self, client, db):
+        _wallet(db, 1, -900, wtype="CREDIT")
+        _goal(db, 500, TODAY + timedelta(days=365), start=-1000)
+        body = client.get("/api/v2/capital-goal").json()
+        assert body["progress"] == pytest.approx(6.7)
+        assert body["remaining"] == 1400
+
+    def test_overshooting_the_goal_goes_past_100(self, client, db):
+        _wallet(db, 1, 800)
+        _goal(db, 500, TODAY + timedelta(days=365), start=-1000)
+        body = client.get("/api/v2/capital-goal").json()
+        assert body["progress"] == pytest.approx(120.0)
+        assert body["progress_pct"] == 100
+
+    def test_a_goal_below_zero_can_be_set_from_a_deeper_minus(self, client, db):
+        # «Выйти из минуса хотя бы до −100 000».
+        _wallet(db, 1, -300_000, wtype="CREDIT")
+        r = client.put("/api/v2/capital-goal", json={
+            "target_amount": -100_000, "target_date": str(TODAY + timedelta(days=200)),
+        })
+        assert r.status_code == 200
+        assert r.json()["goal"]["start_amount"] == -300_000
+
+    def test_a_goal_not_above_the_current_capital_is_rejected(self, client, db):
+        _wallet(db, 1, 100_000)
+        r = client.put("/api/v2/capital-goal", json={
+            "target_amount": 50_000, "target_date": str(TODAY + timedelta(days=200)),
+        })
+        assert r.status_code == 400
+        assert "больше текущего капитала" in r.json()["detail"]
+
+    def test_restart_moves_the_start_to_today(self, client, db):
+        _wallet(db, 1, 700_000)
+        _goal(db, 1_000_000, TODAY + timedelta(days=365), start=500_000,
+              start_date=TODAY - timedelta(days=100))
+        r = client.put("/api/v2/capital-goal", json={
+            "target_amount": 1_000_000, "target_date": str(TODAY + timedelta(days=365)),
+            "restart": True,
+        })
+        assert r.status_code == 200
+        body = r.json()
+        assert body["goal"]["start_amount"] == 700_000
+        assert body["goal"]["start_date"] == str(TODAY)
+        assert body["progress"] == 0
+
+
+# ── Динамика: день, неделя, месяц ─────────────────────────────────────────────
+
+def _op_on(db, tid, op_type, amount, days_ago, wallet_id=1):
+    """Операция в полдень по Москве days_ago дней назад."""
+    from app.utils.clock import local_midnight
+    at = local_midnight(TODAY - timedelta(days=days_ago)) + timedelta(hours=12)
+    db.add(TransactionFeed(
+        transaction_id=tid, account_id=ACCT, operation_type=op_type,
+        amount=Decimal(str(amount)), currency="RUB", wallet_id=wallet_id,
+        description="", occurred_at=at,
+    ))
+    db.flush()
+
+
+class TestDynamics:
+    def test_changes_for_day_week_and_month(self, client, db):
+        _wallet(db, 1, 100_000)
+        _op_on(db, 1, "INCOME", 1_000, days_ago=0)    # сегодня
+        _op_on(db, 2, "INCOME", 2_000, days_ago=3)    # на этой неделе
+        _op_on(db, 3, "EXPENSE", 500, days_ago=20)    # в этом месяце
+        _op_on(db, 4, "INCOME", 9_000, days_ago=40)   # раньше
+        body = client.get("/api/v2/capital-goal").json()
+        assert body["delta_day"] == 1_000
+        assert body["delta_week"] == 3_000
+        assert body["delta_month"] == 2_500
+
+    def test_changes_in_points_of_progress(self, client, db):
+        # Путь 1500 ₽: +15 ₽ за день — это +1 п.п.
+        _wallet(db, 1, -985, wtype="CREDIT")
+        _op_on(db, 1, "INCOME", 15, days_ago=0)
+        _goal(db, 500, TODAY + timedelta(days=365), start=-1000)
+        body = client.get("/api/v2/capital-goal").json()
+        assert body["delta_day_pp"] == pytest.approx(1.0)
+
+    def test_history_ends_with_todays_capital(self, client, db):
+        _wallet(db, 1, 100_000)
+        _op_on(db, 1, "INCOME", 10_000, days_ago=5)
+        body = client.get("/api/v2/capital-goal").json()
+        hist = body["history"]
+        assert len(hist) == 91
+        assert hist[-1] == {"date": str(TODAY), "value": 100_000}
+        assert hist[0]["value"] == 90_000

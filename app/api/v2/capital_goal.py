@@ -1,23 +1,29 @@
 """
-GET    /api/v2/capital-goal  — цель по капиталу + расчёт темпа и прогноза
+GET    /api/v2/capital-goal  — чистый капитал, его динамика и цель (прогресс, темп, прогноз)
 PUT    /api/v2/capital-goal  — поставить или изменить цель
 DELETE /api/v2/capital-goal  — снять цель
 
 Капитал берётся ровно тот же, что в финансовом блоке дашборда
 (`financial_result`), чтобы цифра в цели и цифра на карточке не расходились.
+История по дням — app/application/capital_history.py.
+
+Прогресс — доля пути от точки старта к цели:
+    (сейчас − старт) / (цель − старт).
+Он может быть отрицательным (капитал ушёл ниже старта) и больше 100 %.
+Цель может быть и в минусе («выйти из долгов до −100 000»), лишь бы
+она была выше старта.
 """
-from datetime import date, datetime, timezone, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
-from app.application.dashboard import DashboardService
-from app.infrastructure.db.models import CapitalGoalModel, TransactionFeed, WalletBalance
+from app.application.capital_history import capital_on_days, current_capital
+from app.infrastructure.db.models import CapitalGoalModel
 from app.infrastructure.db.session import get_db
 from app.utils.clock import today_local
 
@@ -26,13 +32,19 @@ router = APIRouter()
 # Сколько полных месяцев берём в расчёт темпа. Три — компромисс: один месяц
 # слишком скачет от крупной покупки, полгода слишком инертны к новой привычке.
 PACE_MONTHS = 3
+# Сколько дней истории отдаём для графика на карточке.
+HISTORY_DAYS = 90
+# Предел суммы: столбец Numeric(14, 2).
+_MAX_AMOUNT = Decimal("999999999999")
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
 class CapitalGoalIn(BaseModel):
-    target_amount: Decimal = Field(gt=0)
+    target_amount: Decimal = Field(ge=-_MAX_AMOUNT, le=_MAX_AMOUNT)
     target_date: date
+    # Начать отсчёт заново: старт = сегодняшний капитал.
+    restart: bool = False
 
 
 class CapitalGoalOut(BaseModel):
@@ -42,28 +54,37 @@ class CapitalGoalOut(BaseModel):
     start_date: date
 
 
+class CapitalPoint(BaseModel):
+    date: date
+    value: float
+
+
 class CapitalGoalState(BaseModel):
     goal: Optional[CapitalGoalOut]
     current_capital: float
+    # Изменение капитала: к концу вчерашнего дня, неделю и 30 дней назад.
+    delta_day: Optional[float] = None
+    delta_week: Optional[float] = None
+    delta_month: Optional[float] = None
+    history: list[CapitalPoint] = []
+    # Темп — средний прирост капитала за последние закрытые месяцы.
+    pace_per_month: Optional[float] = None
+    pace_months_used: Optional[int] = None
     # Ниже — только когда цель стоит.
     remaining: Optional[float] = None
-    progress_pct: Optional[int] = None
+    progress: Optional[float] = None         # % пути, без обрезки, 1 знак
+    progress_pct: Optional[int] = None       # то же, обрезано в 0..100 (для старых клиентов)
+    delta_day_pp: Optional[float] = None     # изменение прогресса, п.п.
+    delta_week_pp: Optional[float] = None
+    delta_month_pp: Optional[float] = None
     days_left: Optional[int] = None
     months_left: Optional[float] = None
     need_per_month: Optional[float] = None
-    pace_per_month: Optional[float] = None
-    pace_months_used: Optional[int] = None
     forecast_date: Optional[date] = None
     on_track: Optional[bool] = None
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-
-def _current_capital(db: Session, account_id: int) -> float:
-    """Тот же «финансовый результат», что показывает дашборд."""
-    state = DashboardService(db).get_fin_state_summary(account_id, today_local())
-    return float(state["financial_result"])
-
 
 def _month_start(d: date, months_back: int) -> date:
     """Первое число месяца, отстоящего на months_back месяцев назад."""
@@ -73,72 +94,59 @@ def _month_start(d: date, months_back: int) -> date:
     return date(y, m, 1)
 
 
-def _pace_per_month(db: Session, account_id: int, today: date) -> tuple[float, int]:
-    """Средний чистый денежный поток за последние полные месяцы.
-
-    Прирост капитала = доходы минус расходы: переводы между кошельками
-    капитал не меняют, поэтому в расчёт не идут. Текущий месяц не берём —
-    он ещё неполный и занижал бы темп.
-    """
-    period_start = _month_start(today, PACE_MONTHS)
-    period_end = date(today.year, today.month, 1)
-    if period_start >= period_end:
-        return 0.0, 0
-
-    start_dt = datetime(period_start.year, period_start.month, period_start.day, tzinfo=timezone.utc)
-    end_dt = datetime(period_end.year, period_end.month, period_end.day, tzinfo=timezone.utc)
-
-    wallet_ids = [
-        w.wallet_id for w in db.query(WalletBalance).filter(
-            WalletBalance.account_id == account_id,
-            WalletBalance.currency == "RUB",
-        ).all()
-    ]
-    if not wallet_ids:
-        return 0.0, 0
-
-    rows = (
-        db.query(TransactionFeed.operation_type, func.coalesce(func.sum(TransactionFeed.amount), 0))
-        .filter(
-            TransactionFeed.account_id == account_id,
-            TransactionFeed.currency == "RUB",
-            TransactionFeed.wallet_id.in_(wallet_ids),
-            TransactionFeed.operation_type.in_(("INCOME", "EXPENSE")),
-            TransactionFeed.occurred_at >= start_dt,
-            TransactionFeed.occurred_at < end_dt,
-        )
-        .group_by(TransactionFeed.operation_type)
-        .all()
-    )
-    net = Decimal("0")
-    for op_type, total in rows:
-        net += Decimal(str(total)) if op_type == "INCOME" else -Decimal(str(total))
-    return float(net) / PACE_MONTHS, PACE_MONTHS
-
-
 def _build_state(db: Session, account_id: int, goal: CapitalGoalModel | None) -> CapitalGoalState:
-    capital = _current_capital(db, account_id)
-    if goal is None:
-        return CapitalGoalState(goal=None, current_capital=capital)
-
     today = today_local()
+
+    # Все нужные дни — одним проходом по истории.
+    pace_end = _month_start(today, 0) - timedelta(days=1)            # конец прошлого месяца
+    pace_start = _month_start(today, PACE_MONTHS) - timedelta(days=1)  # конец месяца до окна
+    history_days = [today - timedelta(days=k) for k in range(HISTORY_DAYS, -1, -1)]
+    marks = {
+        "day": today - timedelta(days=1),
+        "week": today - timedelta(days=7),
+        "month": today - timedelta(days=30),
+    }
+    values = capital_on_days(
+        db, account_id, [*history_days, *marks.values(), pace_start, pace_end], today,
+    )
+    capital = values[today]
+
+    def delta(key: str) -> float:
+        return float(capital - values[marks[key]])
+
+    pace = float(values[pace_end] - values[pace_start]) / PACE_MONTHS
+
+    state = CapitalGoalState(
+        goal=None,
+        current_capital=float(capital),
+        delta_day=delta("day"),
+        delta_week=delta("week"),
+        delta_month=delta("month"),
+        history=[CapitalPoint(date=d, value=float(values[d])) for d in history_days],
+        pace_per_month=pace,
+        pace_months_used=PACE_MONTHS,
+    )
+    if goal is None:
+        return state
+
     target = float(goal.target_amount)
     start = float(goal.start_amount)
-    remaining = target - capital
+    cap = float(capital)
+    remaining = target - cap
 
-    # Прогресс считаем от точки старта: пройденный путь / весь путь.
+    # Прогресс от точки старта: пройденный путь / весь путь.
     span = target - start
     if span > 0:
-        progress = int(max(0.0, min(100.0, (capital - start) / span * 100)))
+        progress = (cap - start) / span * 100
+        pp = {k: delta(k) / span * 100 for k in marks}
     else:
-        # Цель уже была достигнута в момент постановки (или ниже старта).
-        progress = 100 if capital >= target else 0
+        # Цель была достигнута уже в момент постановки — пути нет.
+        progress = 100.0 if cap >= target else 0.0
+        pp = {k: 0.0 for k in marks}
 
     days_left = (goal.target_date - today).days
     months_left = days_left / 30.44 if days_left > 0 else 0.0
     need_per_month = remaining / months_left if months_left > 0 and remaining > 0 else 0.0
-
-    pace, pace_months = _pace_per_month(db, account_id, today)
 
     forecast: date | None = None
     if remaining <= 0:
@@ -155,24 +163,28 @@ def _build_state(db: Session, account_id: int, goal: CapitalGoalModel | None) ->
     else:
         on_track = pace >= need_per_month
 
-    return CapitalGoalState(
-        goal=CapitalGoalOut(
-            target_amount=target,
-            target_date=goal.target_date,
-            start_amount=start,
-            start_date=goal.start_date,
-        ),
-        current_capital=capital,
-        remaining=remaining,
-        progress_pct=progress,
-        days_left=days_left,
-        months_left=round(months_left, 1),
-        need_per_month=need_per_month,
-        pace_per_month=pace,
-        pace_months_used=pace_months,
-        forecast_date=forecast,
-        on_track=on_track,
+    state.goal = CapitalGoalOut(
+        target_amount=target,
+        target_date=goal.target_date,
+        start_amount=start,
+        start_date=goal.start_date,
     )
+    state.remaining = remaining
+    state.progress = round(progress, 1)
+    state.progress_pct = int(max(0.0, min(100.0, progress)))
+    state.delta_day_pp = round(pp["day"], 2)
+    state.delta_week_pp = round(pp["week"], 2)
+    state.delta_month_pp = round(pp["month"], 2)
+    state.days_left = days_left
+    state.months_left = round(months_left, 1)
+    state.need_per_month = need_per_month
+    state.forecast_date = forecast
+    state.on_track = on_track
+    return state
+
+
+def _rub(x: Decimal) -> str:
+    return f"{int(x):,}".replace(",", " ") + " ₽"
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -192,24 +204,42 @@ def set_capital_goal(
     account_id: int = Depends(get_user_id),
     db: Session = Depends(get_db),
 ):
-    if payload.target_date <= today_local():
+    today = today_local()
+    if payload.target_date <= today:
         raise HTTPException(status_code=400, detail="Дата цели должна быть в будущем")
 
     goal = db.query(CapitalGoalModel).filter(CapitalGoalModel.account_id == account_id).first()
+    new_start = goal is None or payload.restart
+    if new_start:
+        # Точку старта фиксируем при постановке цели (или по просьбе — заново).
+        start = current_capital(db, account_id, today)
+        if payload.target_amount <= start:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Цель должна быть больше текущего капитала — сейчас {_rub(start)}",
+            )
+    elif payload.target_amount <= goal.start_amount:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Цель должна быть больше суммы на старте — {_rub(goal.start_amount)}",
+        )
+
     if goal is None:
-        # Точку старта фиксируем один раз — при постановке цели.
         goal = CapitalGoalModel(
             account_id=account_id,
             target_amount=payload.target_amount,
             target_date=payload.target_date,
-            start_amount=Decimal(str(_current_capital(db, account_id))),
-            start_date=today_local(),
+            start_amount=start,
+            start_date=today,
         )
         db.add(goal)
     else:
-        # Правка суммы или срока не сбрасывает прогресс: старт прежний.
+        # Правка суммы или срока не сбрасывает прогресс, если не просили.
         goal.target_amount = payload.target_amount
         goal.target_date = payload.target_date
+        if payload.restart:
+            goal.start_amount = start
+            goal.start_date = today
     db.commit()
     db.refresh(goal)
     return _build_state(db, account_id, goal)

@@ -1,0 +1,205 @@
+"""История чистого капитала по дням (app/application/capital_history.py).
+
+Капитал на сегодня — ровно «Фин. результат» дашборда, прошлое
+восстанавливается назад: всё, что изменило капитал после конца дня,
+вычитается. Проверяем, что в историю честно попадают операции, долги и
+коллекция, а граница дня — московская полночь.
+"""
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import JSON, create_engine
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.application.capital_history import capital_on_days, capital_series, current_capital
+from app.infrastructure.db.models import (
+    CollectionCategory,
+    CollectionItem,
+    DebtModel,
+    DebtPaymentModel,
+    TransactionFeed,
+    WalletBalance,
+)
+from app.infrastructure.db.session import Base
+from app.utils.clock import local_midnight, today_local
+
+ACCT = 1
+TODAY = today_local()
+
+
+def _day(days_ago: int) -> date:
+    return TODAY - timedelta(days=days_ago)
+
+
+def _wallet(db, wid, balance, wtype="REGULAR", archived=False, currency="RUB"):
+    db.add(WalletBalance(
+        wallet_id=wid, account_id=ACCT, title=f"W{wid}", currency=currency,
+        wallet_type=wtype, balance=Decimal(str(balance)), is_archived=archived,
+        created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    ))
+    db.flush()
+
+
+_tid = iter(range(1, 10_000))
+
+
+def _op(db, op_type, amount, at, wallet_id=1, from_wallet_id=None, to_wallet_id=None):
+    db.add(TransactionFeed(
+        transaction_id=next(_tid), account_id=ACCT, operation_type=op_type,
+        amount=Decimal(str(amount)), currency="RUB", wallet_id=wallet_id,
+        from_wallet_id=from_wallet_id, to_wallet_id=to_wallet_id,
+        description="", occurred_at=at,
+    ))
+    db.flush()
+
+
+def _noon(days_ago: int) -> datetime:
+    return local_midnight(_day(days_ago)) + timedelta(hours=12)
+
+
+class TestToday:
+    def test_today_is_exactly_the_dashboard_figure(self, db_session):
+        _wallet(db_session, 1, 120_000)
+        _wallet(db_session, 2, -20_000, wtype="CREDIT")
+        values = capital_on_days(db_session, ACCT, [TODAY])
+        assert values[TODAY] == current_capital(db_session, ACCT) == 100_000
+
+    def test_future_days_are_skipped(self, db_session):
+        _wallet(db_session, 1, 1_000)
+        assert capital_on_days(db_session, ACCT, [TODAY + timedelta(days=3)]) == {}
+
+
+class TestOperations:
+    def test_income_appears_on_its_day(self, db_session):
+        _wallet(db_session, 1, 10_000)
+        _op(db_session, "INCOME", 3_000, _noon(5))
+        values = capital_on_days(db_session, ACCT, [_day(6), _day(5), _day(4)])
+        assert values[_day(6)] == 7_000
+        assert values[_day(5)] == 10_000
+        assert values[_day(4)] == 10_000
+
+    def test_expense_from_a_credit_card_lowers_capital(self, db_session):
+        _wallet(db_session, 1, -5_000, wtype="CREDIT")
+        _op(db_session, "EXPENSE", 5_000, _noon(2))
+        values = capital_on_days(db_session, ACCT, [_day(3), TODAY])
+        assert values[_day(3)] == 0
+        assert values[TODAY] == -5_000
+
+    def test_transfer_between_own_wallets_changes_nothing(self, db_session):
+        _wallet(db_session, 1, 1_000)
+        _wallet(db_session, 2, 9_000, wtype="SAVINGS")
+        _op(db_session, "TRANSFER", 4_000, _noon(3), wallet_id=None,
+            from_wallet_id=1, to_wallet_id=2)
+        values = capital_on_days(db_session, ACCT, [_day(4), TODAY])
+        assert values[_day(4)] == values[TODAY] == 10_000
+
+    def test_day_ends_at_moscow_midnight(self, db_session):
+        _wallet(db_session, 1, 10_000)
+        day = _day(5)
+        # 23:30 по Москве — ещё этот день; 00:30 следующего — уже нет.
+        _op(db_session, "INCOME", 100, local_midnight(day) + timedelta(hours=23, minutes=30))
+        _op(db_session, "INCOME", 1_000, local_midnight(day) + timedelta(hours=24, minutes=30))
+        values = capital_on_days(db_session, ACCT, [day])
+        assert values[day] == 10_000 - 1_000
+
+    def test_operations_of_other_accounts_are_ignored(self, db_session):
+        _wallet(db_session, 1, 10_000)
+        db_session.add(TransactionFeed(
+            transaction_id=999, account_id=2, operation_type="INCOME",
+            amount=Decimal("5000"), currency="RUB", wallet_id=1,
+            description="", occurred_at=_noon(1),
+        ))
+        db_session.flush()
+        values = capital_on_days(db_session, ACCT, [_day(2)])
+        assert values[_day(2)] == 10_000
+
+
+class TestDebtsAndCollection:
+    def test_lending_money_keeps_capital_flat(self, db_session):
+        # Дал в долг 10 000: кошелёк −10 000, «мне должны» +10 000.
+        _wallet(db_session, 1, 40_000)
+        _op(db_session, "EXPENSE", 10_000, _noon(10))
+        db_session.add(DebtModel(
+            account_id=ACCT, direction="LENT", counterparty="Друг",
+            amount=Decimal("10000"), currency="RUB", opened_date=_day(10),
+        ))
+        db_session.flush()
+        values = capital_on_days(db_session, ACCT, [_day(11), _day(10), TODAY])
+        assert values[_day(11)] == values[_day(10)] == values[TODAY] == 50_000
+
+    def test_debt_payment_moves_capital_on_its_date(self, db_session):
+        # Я должен 30 000, 5 дней назад отдал 10 000 из «бесплатных» денег
+        # (без операции) — долг уменьшился, капитал вырос.
+        _wallet(db_session, 1, 100_000)
+        debt = DebtModel(
+            account_id=ACCT, direction="BORROWED", counterparty="Банк мамы",
+            amount=Decimal("30000"), currency="RUB", opened_date=_day(60),
+        )
+        db_session.add(debt)
+        db_session.flush()
+        db_session.add(DebtPaymentModel(
+            debt_id=debt.debt_id, account_id=ACCT, amount=Decimal("10000"), paid_date=_day(5),
+        ))
+        db_session.flush()
+        values = capital_on_days(db_session, ACCT, [_day(6), _day(5), TODAY])
+        assert values[TODAY] == 80_000
+        assert values[_day(5)] == 80_000
+        assert values[_day(6)] == 70_000
+
+    def test_collection_item_counts_from_its_purchase_date(self, db_session):
+        _wallet(db_session, 1, 50_000)
+        cat = CollectionCategory(account_id=ACCT, name="Монеты")
+        db_session.add(cat)
+        db_session.flush()
+        # Купили за 8 000 с кошелька, сейчас стоит 12 000.
+        _op(db_session, "EXPENSE", 8_000, _noon(7))
+        db_session.add(CollectionItem(
+            account_id=ACCT, category_id=cat.id, name="Рубль 1924",
+            acquisition_date=_day(7), acquisition_price=Decimal("8000"),
+            current_value=Decimal("12000"),
+        ))
+        db_session.flush()
+        values = capital_on_days(db_session, ACCT, [_day(8), TODAY])
+        assert values[TODAY] == 62_000
+        assert values[_day(8)] == 58_000
+
+
+def test_series_covers_every_day(db_session):
+    _wallet(db_session, 1, 1_000)
+    series = capital_series(db_session, ACCT, _day(9))
+    assert [d for d, _ in series] == [_day(k) for k in range(9, -1, -1)]
+
+
+# ── Время с поясом, как отдаёт Postgres ──────────────────────────────────────
+
+@pytest.fixture()
+def pg_db(pg_like_datetimes):
+    eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False},
+                        poolclass=StaticPool)
+    for table in Base.metadata.tables.values():
+        for col in table.columns:
+            if isinstance(col.type, JSONB):
+                col.type = JSON()
+    Base.metadata.create_all(eng)
+    session = sessionmaker(bind=eng)()
+    yield session
+    session.close()
+    eng.dispose()
+
+
+def test_aware_timestamps_from_postgres(pg_db):
+    _wallet(pg_db, 1, 10_000)
+    _op(pg_db, "INCOME", 2_000, _noon(3))
+    pg_db.add(DebtModel(
+        account_id=ACCT, direction="LENT", counterparty="Коля",
+        amount=Decimal("500"), currency="RUB", opened_date=_day(20),
+        status="CLOSED", closed_at=_noon(4),
+    ))
+    pg_db.commit()
+    values = capital_on_days(pg_db, ACCT, [_day(5), _day(4), TODAY])
+    assert values[TODAY] == 10_000
+    assert values[_day(4)] == 8_000
+    assert values[_day(5)] == 8_500
