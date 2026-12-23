@@ -7,7 +7,7 @@
 Код переезжал из event_task_templates_service при удалении «задач к
 событию», поэтому поведение закреплено тестами.
 """
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import JSON, create_engine
@@ -18,9 +18,10 @@ from sqlalchemy.pool import StaticPool
 from app.application.event_autocomplete import auto_complete_occurrences
 from app.infrastructure.db.models import CalendarEventModel, EventOccurrenceModel
 from app.infrastructure.db.session import Base
+from app.utils.clock import today_local
 
 ACCT = 1
-TODAY = date.today()
+TODAY = today_local()
 YESTERDAY = TODAY - timedelta(days=1)
 _NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 

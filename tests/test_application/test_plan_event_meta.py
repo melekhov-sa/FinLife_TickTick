@@ -5,7 +5,7 @@
 откроется пустой, и пришлось бы либо ходить за событием вторым запросом,
 либо держать ради этого отдельный раздел.
 """
-from datetime import date, datetime, time, timezone
+from datetime import datetime, time, timezone
 
 import pytest
 from sqlalchemy import JSON, create_engine
@@ -18,9 +18,10 @@ from app.infrastructure.db.models import (
     CalendarEventModel, EventOccurrenceModel, WorkCategory,
 )
 from app.infrastructure.db.session import Base
+from app.utils.clock import today_local
 
 ACCT = 1
-TODAY = date.today()
+TODAY = today_local()
 _NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 

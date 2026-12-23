@@ -17,9 +17,10 @@ from sqlalchemy.pool import StaticPool
 from app.infrastructure.db.models import CapitalGoalModel, TransactionFeed, WalletBalance
 from app.infrastructure.db.session import Base, get_db
 from app.main import app
+from app.utils.clock import today_local
 
 ACCT = 1
-TODAY = date.today()
+TODAY = today_local()
 
 
 @pytest.fixture()

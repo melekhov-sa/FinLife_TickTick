@@ -7,11 +7,12 @@
 источник, что и в основной таблице. Возврат из накоплений среднее не
 уменьшает: это отдельное событие, у него свой раздел.
 """
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 
 from app.application.budget_matrix import BudgetMatrixService
 from app.infrastructure.db.models import GoalInfo, TransactionFeed, WalletBalance
+from app.utils.clock import today_local
 
 ACCOUNT = 1
 _NOW = datetime(2026, 1, 1)
@@ -57,13 +58,13 @@ def _transfer(db, goal_id, amount, when, from_wallet=REGULAR_WALLET):
 
 def _months_back(n: int) -> datetime:
     """Середина месяца, который был n месяцев назад (n=1 — прошлый)."""
-    today = date.today()
+    today = today_local()
     total = today.year * 12 + (today.month - 1) - n
     return datetime(total // 12, total % 12 + 1, 15, 12, 0)
 
 
 def _view(db, avg_months=3, year=None, month=None):
-    today = date.today()
+    today = today_local()
     return BudgetMatrixService(db).build(
         account_id=ACCOUNT, grain="month", range_count=1,
         anchor_year=year or today.year, anchor_month=month or today.month,
@@ -137,7 +138,7 @@ class TestGoalAvgFact:
         _goal(db_session, 1, "Отпуск")
         _transfer(db_session, 1, 12000, _months_back(1))
 
-        today = date.today()
+        today = today_local()
         row = _rows(db_session, year=today.year + 1, month=today.month)["Отпуск"]
         assert row["avg_fact"] == Decimal("4000")    # 12000 / 3
 

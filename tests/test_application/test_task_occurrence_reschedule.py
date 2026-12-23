@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 from app.infrastructure.db.models import (
     TaskOccurrence, TaskTemplateModel, RecurrenceRuleModel,
 )
+from app.utils.clock import today_local
 
 ACCT = 1
 _NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -26,7 +27,7 @@ def _first_of_month(shift: int) -> date:
     работает в окне [сегодня-30, сегодня+90], и зашитые даты
     проваливались бы мимо окна по мере старения тестов.
     """
-    t = date.today()
+    t = today_local()
     month = t.month - 1 + shift
     return date(t.year + month // 12, month % 12 + 1, 1)
 
@@ -122,7 +123,7 @@ class TestTheMoveIsVisibleEverywhere:
         """
         from app.application.occurrence_dates import TASK_OCC_DATE
 
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today, display=today + timedelta(days=7))
 
@@ -136,7 +137,7 @@ class TestTheMoveIsVisibleEverywhere:
     def test_task_list_picks_it_up_once_moved_into_the_past(self, db_session):
         from app.application.occurrence_dates import TASK_OCC_DATE
 
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=7), display=today)
 
@@ -148,7 +149,7 @@ class TestTheMoveIsVisibleEverywhere:
         assert len(rows) == 1
 
     def test_dashboard_counts_it_on_the_new_day(self, db_session):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=5), display=today)
 
@@ -159,7 +160,7 @@ class TestTheMoveIsVisibleEverywhere:
         assert "Убрать комнату" in titles
 
     def test_dashboard_drops_it_from_the_old_day(self, db_session):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today, display=today + timedelta(days=5))
 
@@ -170,7 +171,7 @@ class TestTheMoveIsVisibleEverywhere:
         assert "Убрать комнату" not in titles
 
     def test_moving_a_late_instance_forward_clears_the_overdue_mark(self, db_session):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today - timedelta(days=3),
                     display=today + timedelta(days=3))
@@ -185,7 +186,7 @@ class TestTheMoveIsVisibleEverywhere:
         from sqlalchemy import func
         from app.application.occurrence_dates import TASK_OCC_DATE
 
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=1),
                     display=today + timedelta(days=10))

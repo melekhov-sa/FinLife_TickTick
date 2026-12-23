@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.models import (
     CalendarEventModel, EventOccurrenceModel, WorkCategory, EventLog,
 )
+from app.utils.clock import today_local
 
 ACCT = 1
 
@@ -41,7 +42,7 @@ def _occurrence(db: Session, event_id: int, **kw) -> EventOccurrenceModel:
     defaults = dict(
         account_id=ACCT,
         event_id=event_id,
-        start_date=date.today(),
+        start_date=today_local(),
         is_cancelled=False,
         source="manual",
     )
@@ -112,7 +113,7 @@ class TestEventOccurrenceModel:
         ev = _event(db_session, category_id=cat.category_id)
         occ = _occurrence(
             db_session, ev.event_id,
-            start_date=date.today(),
+            start_date=today_local(),
             is_cancelled=True,
         )
         db_session.commit()
@@ -131,7 +132,7 @@ class TestEventListing:
     """Test the same query logic used by GET /api/v2/events."""
 
     def _query_events(self, db: Session, days: int = 30):
-        today = date.today()
+        today = today_local()
         until = today + timedelta(days=days)
         return (
             db.query(EventOccurrenceModel)
@@ -148,7 +149,7 @@ class TestEventListing:
     def test_future_event_without_end_date_visible(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        future = date.today() + timedelta(days=18)
+        future = today_local() + timedelta(days=18)
         occ = _occurrence(
             db_session, ev.event_id,
             start_date=future,
@@ -164,44 +165,44 @@ class TestEventListing:
     def test_today_event_visible(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today(), start_time=time(10, 0))
+        _occurrence(db_session, ev.event_id, start_date=today_local(), start_time=time(10, 0))
         db_session.commit()
         assert len(self._query_events(db_session)) == 1
 
     def test_past_event_within_7days_visible(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today() - timedelta(days=5))
+        _occurrence(db_session, ev.event_id, start_date=today_local() - timedelta(days=5))
         db_session.commit()
         assert len(self._query_events(db_session)) == 1
 
     def test_past_event_beyond_7days_hidden(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today() - timedelta(days=10))
+        _occurrence(db_session, ev.event_id, start_date=today_local() - timedelta(days=10))
         db_session.commit()
         assert len(self._query_events(db_session)) == 0
 
     def test_cancelled_event_hidden(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today() + timedelta(days=5), is_cancelled=True)
+        _occurrence(db_session, ev.event_id, start_date=today_local() + timedelta(days=5), is_cancelled=True)
         db_session.commit()
         assert len(self._query_events(db_session)) == 0
 
     def test_event_beyond_range_hidden(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today() + timedelta(days=35))
+        _occurrence(db_session, ev.event_id, start_date=today_local() + timedelta(days=35))
         db_session.commit()
         assert len(self._query_events(db_session, days=30)) == 0
 
     def test_multiple_events_sorted(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        d1 = date.today() + timedelta(days=10)
-        d2 = date.today() + timedelta(days=2)
-        d3 = date.today() + timedelta(days=20)
+        d1 = today_local() + timedelta(days=10)
+        d2 = today_local() + timedelta(days=2)
+        d3 = today_local() + timedelta(days=20)
         _occurrence(db_session, ev.event_id, start_date=d1)
         _occurrence(db_session, ev.event_id, start_date=d2)
         _occurrence(db_session, ev.event_id, start_date=d3)
@@ -259,7 +260,7 @@ class TestDashboardTodayEvents:
 
     def _query_today_events(self, db: Session):
         from sqlalchemy import or_, and_
-        today = date.today()
+        today = today_local()
         return (
             db.query(EventOccurrenceModel)
             .filter(
@@ -280,28 +281,28 @@ class TestDashboardTodayEvents:
     def test_today_event_no_end_date_visible(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today(), start_time=time(15, 15), end_date=None)
+        _occurrence(db_session, ev.event_id, start_date=today_local(), start_time=time(15, 15), end_date=None)
         db_session.commit()
         assert len(self._query_today_events(db_session)) == 1
 
     def test_multi_day_event_spanning_today_visible(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today() - timedelta(days=1), end_date=date.today() + timedelta(days=1))
+        _occurrence(db_session, ev.event_id, start_date=today_local() - timedelta(days=1), end_date=today_local() + timedelta(days=1))
         db_session.commit()
         assert len(self._query_today_events(db_session)) == 1
 
     def test_yesterday_event_no_end_date_NOT_visible(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today() - timedelta(days=1), end_date=None)
+        _occurrence(db_session, ev.event_id, start_date=today_local() - timedelta(days=1), end_date=None)
         db_session.commit()
         assert len(self._query_today_events(db_session)) == 0
 
     def test_future_event_NOT_in_today(self, db_session: Session):
         cat = _category(db_session)
         ev = _event(db_session, category_id=cat.category_id)
-        _occurrence(db_session, ev.event_id, start_date=date.today() + timedelta(days=5), end_date=None)
+        _occurrence(db_session, ev.event_id, start_date=today_local() + timedelta(days=5), end_date=None)
         db_session.commit()
         assert len(self._query_today_events(db_session)) == 0
 
@@ -348,12 +349,12 @@ class TestCreateEventE2E:
             account_id=ACCT,
             title="Тестовое событие",
             category_id=cat.category_id,
-            occ_start_date=(date.today() - timedelta(days=1)).isoformat(),
+            occ_start_date=(today_local() - timedelta(days=1)).isoformat(),
             occ_start_time="10:00",
             actor_user_id=ACCT,
         )
 
-        today = date.today()
+        today = today_local()
         results = (
             db_session.query(EventOccurrenceModel)
             .filter(

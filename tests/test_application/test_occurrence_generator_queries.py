@@ -3,7 +3,7 @@ OccurrenceGenerator зовётся на каждой загрузке дашбо
 созданные даты он грузит пачкой на тип, поэтому число SQL-запросов не
 должно зависеть от числа привычек/шаблонов/событий.
 """
-from datetime import date, time, timedelta
+from datetime import time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import event
@@ -19,9 +19,10 @@ from app.infrastructure.db.models import (
     RecurrenceRuleModel,
     TaskTemplateModel,
 )
+from app.utils.clock import today_local
 
 ACCT = 11
-TODAY = date.today()
+TODAY = today_local()
 WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
 

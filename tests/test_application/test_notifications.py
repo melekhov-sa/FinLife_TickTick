@@ -12,7 +12,7 @@ Covers:
   - UserNotificationSettings defaults for new user
 """
 import pytest
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from unittest.mock import patch
 from sqlalchemy.exc import IntegrityError
 
@@ -36,10 +36,11 @@ from app.application.notification_engine import (
     _run_task_overdue,
     _run_payment_due_tomorrow,
 )
+from app.utils.clock import today_local
 
 
 _tz = timezone.utc
-TODAY = date.today()
+TODAY = today_local()
 USER_ID = 1
 
 

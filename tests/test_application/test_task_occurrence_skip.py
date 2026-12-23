@@ -2,17 +2,18 @@
 Tests for SkipTaskOccurrenceUseCase and the v2 skip endpoint logic.
 """
 import pytest
-from datetime import date, timedelta
+from datetime import timedelta
 
 from app.application.task_templates import (
     SkipTaskOccurrenceUseCase,
     TaskTemplateValidationError,
 )
 from app.infrastructure.db.models import TaskOccurrence, RecurrenceRuleModel, TaskTemplateModel
+from app.utils.clock import today_local
 
 ACCT = 1
 OTHER_ACCT = 2
-TODAY = date.today()
+TODAY = today_local()
 
 
 def _make_template(db, account_id=ACCT):

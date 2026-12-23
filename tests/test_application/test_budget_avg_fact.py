@@ -16,6 +16,7 @@ import pytest
 
 from app.application.budget_matrix import BudgetMatrixService
 from app.infrastructure.db.models import CategoryInfo, TransactionFeed
+from app.utils.clock import today_local
 
 ACCOUNT = 1
 _NOW = datetime(2026, 1, 1)
@@ -44,13 +45,13 @@ def _fact(db, cid, amount, when, kind="EXPENSE"):
 
 def _months_back(n: int) -> datetime:
     """Середина месяца, который был n месяцев назад (n=1 — прошлый)."""
-    today = date.today()
+    today = today_local()
     total = today.year * 12 + (today.month - 1) - n
     return datetime(total // 12, total % 12 + 1, 15, 12, 0)
 
 
 def _rows(db, avg_months=3, year=None, month=None):
-    today = date.today()
+    today = today_local()
     v = BudgetMatrixService(db).build(
         account_id=ACCOUNT, grain="month", range_count=1,
         anchor_year=year or today.year, anchor_month=month or today.month,
@@ -96,7 +97,7 @@ class TestAvgFact:
         _cat(db_session, 1, "Продукты")
         _fact(db_session, 1, 12000, _months_back(1))
 
-        today = date.today()
+        today = today_local()
         row = _rows(db_session, year=today.year + 1, month=today.month)["Продукты"]
         assert row["avg_fact"] == Decimal("4000")    # 12000 / 3
 

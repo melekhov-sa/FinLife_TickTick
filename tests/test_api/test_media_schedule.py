@@ -21,6 +21,7 @@ from app.infrastructure.db.models import (
 )
 from app.infrastructure.db.session import Base, get_db
 from app.main import app
+from app.utils.clock import today_local
 
 ACCT = 1
 
@@ -63,7 +64,7 @@ def client(db):
 
 def _soon(days: int) -> str:
     """Дата в будущем: генератор вхождений работает в окне вокруг сегодня."""
-    return (date.today() + timedelta(days=days)).isoformat()
+    return (today_local() + timedelta(days=days)).isoformat()
 
 
 def _add(client, **kw):
@@ -89,7 +90,7 @@ class TestMovie:
         assert out["event_id"] is not None
         ev = db.query(CalendarEventModel).filter_by(event_id=out["event_id"]).one()
         assert ev.title == "Премьера «Дюна 3»"
-        assert _occ_dates(db, ev.event_id) == [date.today() + timedelta(days=10)]
+        assert _occ_dates(db, ev.event_id) == [today_local() + timedelta(days=10)]
 
     def test_the_event_waits_for_a_tick(self, client, db):
         """Главное условие: премьера не исчезает сама в конце дня."""
@@ -125,7 +126,7 @@ class TestSeries:
             release_date=_soon(7), episodes_total=4, episodes_every="week",
         )
 
-        start = date.today() + timedelta(days=7)
+        start = today_local() + timedelta(days=7)
         assert _occ_dates(db, out["event_id"]) == [
             start + timedelta(days=7 * i) for i in range(4)
         ]
@@ -138,7 +139,7 @@ class TestSeries:
             release_date=_soon(2), episodes_total=3, episodes_every="day",
         )
 
-        start = date.today() + timedelta(days=2)
+        start = today_local() + timedelta(days=2)
         assert _occ_dates(db, out["event_id"]) == [
             start + timedelta(days=i) for i in range(3)
         ]
@@ -223,7 +224,7 @@ class TestEditing:
         r = client.patch(
             f"/api/v2/media/{out['id']}", json={"release_date": _soon(14)},
         )
-        new_start = date.today() + timedelta(days=14)
+        new_start = today_local() + timedelta(days=14)
         assert _occ_dates(db, r.json()["event_id"]) == [
             new_start, new_start + timedelta(days=7),
         ]

@@ -17,6 +17,7 @@ from app.infrastructure.db.models import (
     OperationOccurrence, OperationTemplateModel, CategoryInfo, WalletBalance,
     RecurrenceRuleModel,
 )
+from app.utils.clock import today_local
 
 _NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
@@ -89,7 +90,7 @@ class TestDashboardFollowsTheMove:
     """Жалоба пользователя: перенёс в календаре — на дашборде прежняя дата."""
 
     def test_moved_into_today_shows_up_today(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=5), display=today)
 
@@ -100,7 +101,7 @@ class TestDashboardFollowsTheMove:
         assert "Ипотека" in titles
 
     def test_moved_out_of_today_disappears_from_today(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today, display=today + timedelta(days=5))
 
@@ -111,7 +112,7 @@ class TestDashboardFollowsTheMove:
         assert "Ипотека" not in titles
 
     def test_moved_into_the_past_becomes_overdue(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=3),
                     display=today - timedelta(days=2))
@@ -124,7 +125,7 @@ class TestDashboardFollowsTheMove:
 
     def test_moved_out_of_the_past_is_no_longer_overdue(self, db_session, wallet):
         """Просрочил, перенёс вперёд — красного долга быть не должно."""
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today - timedelta(days=4),
                     display=today + timedelta(days=4))
@@ -136,7 +137,7 @@ class TestDashboardFollowsTheMove:
         assert "Ипотека" not in titles
 
     def test_item_carries_the_new_date(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         moved_to = today + timedelta(days=2)
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today, display=moved_to)
@@ -151,7 +152,7 @@ class TestDashboardFollowsTheMove:
 
 class TestUpcomingPaymentsFollowTheMove:
     def test_moved_beyond_the_window_drops_out(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=3),
                     display=today + timedelta(days=200))
@@ -162,7 +163,7 @@ class TestUpcomingPaymentsFollowTheMove:
         assert [p for p in payments if p["title"] == "Ипотека"] == []
 
     def test_moved_into_the_window_appears(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=200),
                     display=today + timedelta(days=3))
@@ -188,7 +189,7 @@ class TestNotificationsFollowTheMove:
         ).all()
 
     def test_no_reminder_for_the_date_it_was_moved_from(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         tomorrow = today + timedelta(days=1)
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=tomorrow, display=tomorrow + timedelta(days=7))
@@ -196,7 +197,7 @@ class TestNotificationsFollowTheMove:
         assert self._run(db_session, today) == []
 
     def test_reminder_fires_for_the_date_it_was_moved_to(self, db_session, wallet):
-        today = date.today()
+        today = today_local()
         tomorrow = today + timedelta(days=1)
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=30), display=tomorrow)
@@ -206,7 +207,7 @@ class TestNotificationsFollowTheMove:
 
     def test_untouched_occurrence_still_gets_its_reminder(self, db_session, wallet):
         """Защита от перегиба: обычная операция напоминание не теряет."""
-        today = date.today()
+        today = today_local()
         tmpl = _template(db_session)
         _occurrence(db_session, tmpl, scheduled=today + timedelta(days=1), display=None)
 

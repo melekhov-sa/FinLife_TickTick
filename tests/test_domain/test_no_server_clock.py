@@ -91,3 +91,22 @@ def test_frontend_does_not_take_date_from_utc():
     ]
     found = _violations(files, FRONTEND_RULES)
     assert not found, "Дата по UTC во фронте:\n" + "\n".join(found)
+
+
+# Тесты, сравнивающие «сегодня» приложения с date.today() машины, падают
+# всякий раз, когда часы машины и Москва живут в разных сутках: каждый
+# вечер в CI (UTC, с 21:00) и днём на машине с поясом западнее Москвы.
+# Так 23.12.2026 разом упали 9 тестов. В тестах «сегодня» — тоже today_local().
+TESTS_RULES = [
+    (r"\b\w*date\w*\.today\(\)", "date.today() в тесте → today_local() (как в приложении)"),
+]
+TESTS_SKIP = {"tests/test_domain/test_clock.py", "tests/test_domain/test_no_server_clock.py"}
+
+
+def test_tests_take_today_from_clock_too():
+    files = [
+        p for p in (ROOT / "tests").rglob("*.py")
+        if p.relative_to(ROOT).as_posix() not in TESTS_SKIP
+    ]
+    found = _violations(files, TESTS_RULES)
+    assert not found, "«Сегодня» по часам машины в тестах:\n" + "\n".join(found)

@@ -17,6 +17,7 @@ from app.application.events import CreateEventUseCase, EventValidationError
 from app.infrastructure.db.models import (
     TaskModel, CalendarEventModel, EventOccurrenceModel, WorkCategory,
 )
+from app.utils.clock import today_local
 
 
 def _task(db, task_id: int) -> TaskModel:
@@ -31,7 +32,7 @@ class TestTaskAlwaysGetsADate:
         )
         t = _task(db_session, task_id)
         assert t.due_kind == "DATE"
-        assert t.due_date == date.today()
+        assert t.due_date == today_local()
 
     def test_explicit_none_lands_on_today(self, db_session, sample_account_id):
         task_id = CreateTaskUseCase(db_session).execute(
@@ -39,7 +40,7 @@ class TestTaskAlwaysGetsADate:
         )
         t = _task(db_session, task_id)
         assert t.due_kind == "DATE"
-        assert t.due_date == date.today()
+        assert t.due_date == today_local()
 
     def test_given_date_is_not_overwritten(self, db_session, sample_account_id):
         task_id = CreateTaskUseCase(db_session).execute(
@@ -57,7 +58,7 @@ class TestTaskAlwaysGetsADate:
         )
         t = _task(db_session, task_id)
         assert t.due_kind == "DATETIME"
-        assert t.due_date == date.today()
+        assert t.due_date == today_local()
         assert t.due_time is not None
         assert t.due_time.strftime("%H:%M") == "14:00"
 
@@ -77,7 +78,7 @@ class TestTaskAlwaysGetsADate:
             board_status="backlog",
         )
         t = _task(db_session, task_id)
-        assert t.due_date == date.today()
+        assert t.due_date == today_local()
 
 
 class TestOldUndatedTasksAreLeftAlone:

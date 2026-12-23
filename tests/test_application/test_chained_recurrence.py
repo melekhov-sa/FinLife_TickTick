@@ -19,6 +19,7 @@ from app.infrastructure.db.models import (
     TaskOccurrence,
     TaskTemplateModel,
 )
+from app.utils.clock import today_local
 
 ACCT = 1
 
@@ -156,7 +157,7 @@ def test_calendar_mode_is_untouched(db_session):
 def test_generator_does_not_pregenerate_chained_templates(db_session):
     """Ради этого всё и затевалось: вперёд ничего не копится."""
     _make_template(db_session, freq="DAILY", interval=1,
-                   start=date.today() - timedelta(days=10))
+                   start=today_local() - timedelta(days=10))
     db_session.commit()
 
     created = OccurrenceGenerator(db_session).generate_task_occurrences(ACCT)
@@ -168,7 +169,7 @@ def test_generator_does_not_pregenerate_chained_templates(db_session):
 @pytest.mark.unit
 def test_generator_still_fills_calendar_templates(db_session):
     _make_template(db_session, anchor="SCHEDULE", freq="DAILY", interval=1,
-                   start=date.today() - timedelta(days=3))
+                   start=today_local() - timedelta(days=3))
     db_session.commit()
 
     created = OccurrenceGenerator(db_session).generate_task_occurrences(ACCT)

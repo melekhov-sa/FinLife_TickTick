@@ -22,6 +22,7 @@ from app.application.subscriptions import (
 from app.application.subscription_notifications import (
     check_subscription_notifications, _already_notified,
 )
+from app.utils.clock import today_local
 
 ACCOUNT = 1
 _NOW = datetime(2026, 1, 1, 0, 0, 0)
@@ -987,7 +988,7 @@ class TestExtendSubscription:
 class TestCompensateSubscription:
     # Относительно сегодня, а не фиксированная дата: бизнес-правило требует
     # будущую дату, и зашитая однажды протухает (так и случилось в ноябре 2026).
-    _FUTURE = date.today() + timedelta(days=365)
+    _FUTURE = today_local() + timedelta(days=365)
 
     def test_compensate_creates_income_and_updates_paid_until(self, db_session, wallet, subscription, member):
         result = CompensateSubscriptionUseCase(db_session).execute(
@@ -1064,8 +1065,8 @@ class TestCompensateSubscription:
         assert "Иван" in tx.description  # contact name from fixture
 
     def test_compensate_date_advances_paid_until(self, db_session, wallet, subscription, member):
-        start = date.today() + timedelta(days=30)
-        advanced = date.today() + timedelta(days=60)
+        start = today_local() + timedelta(days=30)
+        advanced = today_local() + timedelta(days=60)
         member.paid_until = start
         db_session.commit()
 
@@ -1090,7 +1091,7 @@ class TestCompensateSubscription:
         assert cov.start_date == start + timedelta(days=1)  # day after old paid_until
 
     def test_compensate_date_must_be_later_than_current(self, db_session, wallet, subscription, member):
-        member.paid_until = date.today() + timedelta(days=30)
+        member.paid_until = today_local() + timedelta(days=30)
         db_session.commit()
 
         with pytest.raises(SubscriptionValidationError, match="позже текущей"):
@@ -1100,7 +1101,7 @@ class TestCompensateSubscription:
                 wallet_id=wallet.wallet_id,
                 amount=Decimal("300"),
                 member_id=member.id,
-                new_paid_until=date.today() + timedelta(days=30),
+                new_paid_until=today_local() + timedelta(days=30),
                 actor_user_id=ACCOUNT,
             )
 
