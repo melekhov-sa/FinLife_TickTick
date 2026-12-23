@@ -16,6 +16,7 @@ from app.application.projects import (
     get_board_columns, get_board_keys,
 )
 from app.application.tasks_usecases import TaskValidationError
+from app.utils.clock import as_utc
 
 
 _NOW = datetime(2025, 10, 15, 12, 0, 0)
@@ -187,7 +188,8 @@ class TestChangeTaskBoardStatus:
 
         ChangeTaskBoardStatusUseCase(db_session).execute(t.task_id, sample_account_id, "done")
         db_session.refresh(t)
-        assert t.completed_at == _NOW
+        # Postgres отдаёт время с поясом, SQLite — без: сравниваем как UTC
+        assert as_utc(t.completed_at) == as_utc(_NOW)
 
     def test_undone_clears_completed_at(self, db_session, sample_account_id):
         t = _add_task(db_session, sample_account_id, "Task")

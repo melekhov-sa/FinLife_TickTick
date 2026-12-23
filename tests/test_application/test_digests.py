@@ -3,12 +3,26 @@ Tests for weekly digest aggregator.
 """
 from datetime import date, datetime, timezone
 
-from app.infrastructure.db.models import TaskModel, DigestModel
+import pytest
+
+from app.infrastructure.db.models import TaskModel, DigestModel, User
 from app.application.digests import (
     iso_week_key, parse_week_key, build_weekly_payload, save_digest,
 )
 
 ACCT = 1
+
+
+@pytest.fixture(autouse=True)
+def _owner(request):
+    """digests.account_id ссылается на users.id: на Postgres внешний ключ
+    проверяется (на SQLite — нет), пользователь должен существовать."""
+    if "db_session" not in request.fixturenames:
+        return
+    db = request.getfixturevalue("db_session")
+    if db.get(User, ACCT) is None:
+        db.add(User(id=ACCT, email="digest-owner@test.local"))
+        db.flush()
 
 
 def _task(db, *, due_date=None, status='ACTIVE', completed_at=None, account_id=ACCT):

@@ -10,6 +10,7 @@ Covers:
 - period filtering for fact_amount
 - account scoping (another user cannot access)
 """
+import itertools
 from decimal import Decimal
 from datetime import date, datetime, timezone
 
@@ -41,12 +42,17 @@ def _make_wallet(db, account_id=ACCT):
     return wallet
 
 
+# Свой счётчик id: раньше брали id(amount) — адрес объекта в памяти, он не
+# влезает в integer Postgres (на SQLite проходил).
+_TXN_IDS = itertools.count(1000)
+
+
 def _make_txn(db, account_id, list_id, amount, occurred_at=None):
     """Insert a TransactionFeed row directly (bypasses event sourcing)."""
     if occurred_at is None:
         occurred_at = datetime.now(timezone.utc)
     tx = TransactionFeed(
-        transaction_id=db.query(TransactionFeed).count() + 1000 + id(amount),
+        transaction_id=next(_TXN_IDS),
         account_id=account_id,
         operation_type="EXPENSE",
         amount=Decimal(str(amount)),
