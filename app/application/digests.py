@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.models import (
     DigestModel, TaskModel, HabitModel, HabitOccurrence,
     TransactionFeed, CategoryInfo, XpEvent, UserXpState, TaskDueChangeLog,
+    WorkCategory,
 )
 from app.utils.clock import local_date, local_day_bounds
 
@@ -89,11 +90,19 @@ def _aggregate_tasks(db: Session, account_id: int, week_start: date, week_end: d
         .scalar() or 0
     )
 
+    cat_ids = {t.category_id for t in completed_tasks if t.category_id}
+    cat_names = {
+        c.category_id: f"{c.emoji} {c.title}" if c.emoji else c.title
+        for c in db.query(WorkCategory).filter(
+            WorkCategory.account_id == account_id,
+            WorkCategory.category_id.in_(cat_ids),
+        ).all()
+    } if cat_ids else {}
     by_category: dict[str, int] = {}
     for task in completed_tasks:
-        k = "Без категории"
+        k = cat_names.get(task.category_id, "Без категории")
         by_category[k] = by_category.get(k, 0) + 1
-    top_categories = sorted(by_category.items(), key=lambda x: -x[1])[:3]
+    top_categories = sorted(by_category.items(), key=lambda x: (-x[1], x[0]))[:3]
 
     return {
         "completed": len(completed_tasks),

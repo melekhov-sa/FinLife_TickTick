@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from app.infrastructure.db.models import TaskModel, DigestModel, User
+from app.infrastructure.db.models import TaskModel, DigestModel, User, WorkCategory
 from app.application.digests import (
     iso_week_key, parse_week_key, build_weekly_payload, save_digest,
 )
@@ -25,12 +25,13 @@ def _owner(request):
         db.flush()
 
 
-def _task(db, *, due_date=None, status='ACTIVE', completed_at=None, account_id=ACCT):
+def _task(db, *, due_date=None, status='ACTIVE', completed_at=None, account_id=ACCT, category_id=None):
     tid = db.query(TaskModel).count() + 1
     t = TaskModel(
         task_id=tid, account_id=account_id,
         title='task-{}'.format(tid), status=status,
         board_status='backlog', due_date=due_date, completed_at=completed_at,
+        category_id=category_id,
     )
     db.add(t); db.flush()
     return t
@@ -62,6 +63,24 @@ def test_build_weekly_payload_completed_tasks_counted(db_session):
     _task(db_session, status='ACTIVE')
     payload = build_weekly_payload(db_session, ACCT, date(2026, 4, 13))
     assert payload['tasks']['completed'] == 2
+
+
+def test_top_categories_use_real_task_categories(db_session):
+    """Раньше все задачи шли в «Без категории» — категорию не читали."""
+    home = WorkCategory(category_id=1, account_id=ACCT, title='Дом', emoji='🏠')
+    work = WorkCategory(category_id=2, account_id=ACCT, title='Работа')
+    db_session.add_all([home, work]); db_session.flush()
+    ts = datetime(2026, 4, 15, 10, 0, tzinfo=timezone.utc)
+    for _ in range(3):
+        _task(db_session, status='DONE', completed_at=ts, category_id=1)
+    for _ in range(2):
+        _task(db_session, status='DONE', completed_at=ts, category_id=2)
+    _task(db_session, status='DONE', completed_at=ts)
+    _task(db_session, status='DONE', completed_at=ts, category_id=1, account_id=2)  # чужая
+
+    top = build_weekly_payload(db_session, ACCT, date(2026, 4, 13))['tasks']['by_category_top']
+
+    assert top == [['🏠 Дом', 3], ['Работа', 2], ['Без категории', 1]]
 
 
 def test_build_weekly_payload_overdue_counted(db_session):
