@@ -10,6 +10,7 @@ import { UndoFabProvider } from "@/components/primitives/UndoFab";
 import { ChunkReloadGuard } from "@/components/ChunkReloadGuard";
 import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
+import { PERSIST_MAX_AGE_MS, QUERY_CACHE_BUSTER, shouldPersistQuery } from "@/lib/queryPersist";
 
 // SSR-безопасная заглушка хранилища (на сервере окна нет)
 const noopStorage = {
@@ -38,7 +39,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
 
   // Персист кэша запросов: холодный старт мгновенно рисует последние данные,
-  // свежее подтягивается фоном. buster бампать при смене схем данных.
+  // свежее подтягивается фоном. Сменился формат ответа API — сменить
+  // QUERY_CACHE_BUSTER (lib/queryPersist.ts).
   const [persister] = useState(() =>
     createSyncStoragePersister({
       storage: typeof window !== "undefined" ? window.localStorage : noopStorage,
@@ -53,8 +55,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
         client={queryClient}
         persistOptions={{
           persister,
-          maxAge: 24 * 60 * 60 * 1000,
-          buster: "v1",
+          maxAge: PERSIST_MAX_AGE_MS,
+          buster: QUERY_CACHE_BUSTER,
+          dehydrateOptions: { shouldDehydrateQuery: (q) => shouldPersistQuery(q) },
         }}
       >
         <ChunkReloadGuard />
