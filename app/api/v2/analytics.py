@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Request, Query
 
 logger = logging.getLogger(__name__)
-from sqlalchemy import func, case, and_, or_, extract, cast, TIMESTAMP
+from sqlalchemy import func, case, and_, or_, extract
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
@@ -29,8 +29,9 @@ from app.infrastructure.db.models import (
     BudgetLine, BudgetMonth, MandatoryCategory,
     OperationOccurrence, OperationTemplateModel,
 )
+from app.application.budget_day import BUDGET_DAY
 from app.application.occurrence_dates import OP_OCC_DATE
-from app.utils.clock import local_date, local_date_of, local_day_bounds, today_local
+from app.utils.clock import local_date, local_date_of, local_day_bounds, local_midnight, today_local
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -291,20 +292,25 @@ def wallet_balances_analytics(request: Request, currency: str = Query(default="R
 
     today = today_local()
     m12 = today.replace(day=1) - timedelta(days=365)
+    # Месяц — по дню операции в Москве (date_trunc брал месяц по UTC)
+    _day = local_date(TransactionFeed.occurred_at)
+    _yr, _mo = extract("year", _day), extract("month", _day)
     monthly_flow = (
         db.query(
-            func.date_trunc("month", TransactionFeed.occurred_at).label("month"),
+            _yr.label("yr"), _mo.label("mo"),
             func.sum(case((TransactionFeed.operation_type == "INCOME", TransactionFeed.amount), else_=0)).label("inc"),
             func.sum(case((TransactionFeed.operation_type == "EXPENSE", TransactionFeed.amount), else_=0)).label("exp"),
         )
-        .filter(TransactionFeed.account_id == user_id, TransactionFeed.occurred_at >= m12)
-        .group_by("month").order_by("month").all()
+        .filter(TransactionFeed.account_id == user_id,
+                TransactionFeed.occurred_at >= local_midnight(m12))
+        .group_by(_yr, _mo).order_by(_yr, _mo).all()
     )
-    flows = [(r.month, float(r.inc or 0), float(r.exp or 0)) for r in monthly_flow]
+    flows = [(f"{int(r.yr):04d}-{int(r.mo):02d}", float(r.inc or 0), float(r.exp or 0))
+             for r in monthly_flow]
     points = []
     running = total
     for m, inc, exp in reversed(flows):
-        points.append({"month": m.strftime("%Y-%m") if m else "", "balance": round(running, 2)})
+        points.append({"month": m, "balance": round(running, 2)})
         running = running - inc + exp
     points.reverse()
     return {"wallets": wallet_list, "total": round(total, 2), "balance_trend": points}
@@ -316,15 +322,18 @@ def wallet_balances_analytics(request: Request, currency: str = Query(default="R
 def spending_by_weekday(request: Request, currency: str = Query(default="RUB"), db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     d90 = today_local() - timedelta(days=90)
+    # День недели — по Москве: трата в 00:30 понедельника не воскресная
+    _dow = extract("dow", local_date(TransactionFeed.occurred_at))
     rows = (
         db.query(
-            extract("dow", TransactionFeed.occurred_at).label("dow"),
+            _dow.label("dow"),
             func.avg(TransactionFeed.amount).label("avg_amount"),
             func.sum(TransactionFeed.amount).label("total"),
             func.count().label("cnt"),
         )
-        .filter(TransactionFeed.account_id == user_id, TransactionFeed.operation_type == "EXPENSE", TransactionFeed.occurred_at >= d90)
-        .group_by("dow").all()
+        .filter(TransactionFeed.account_id == user_id, TransactionFeed.operation_type == "EXPENSE",
+                TransactionFeed.occurred_at >= local_midnight(d90))
+        .group_by(_dow).all()
     )
     WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
     dow_map = {int(r.dow): r for r in rows}
@@ -813,17 +822,14 @@ def budget_stats(
 
     # Date range covers the larger of window / 12M for the chart
     all_months = months_12 if len(months_12) >= len(months_window) else months_window
-    d_start = datetime(all_months[0][0], all_months[0][1], 1)
+    d_start = date(all_months[0][0], all_months[0][1], 1)
     next_m = cur_month[1] % 12 + 1
     next_y = cur_month[0] + (1 if cur_month[1] == 12 else 0)
-    d_end = datetime(next_y, next_m, 1)
+    d_end = date(next_y, next_m, 1)
 
     # ── Fact per month per category ───────────────────────────────────────────
-    # Эффективная дата для бюджета: budget_month-переопределение или occurred_at
-    _bdt = func.coalesce(
-        cast(TransactionFeed.budget_month, TIMESTAMP(timezone=True)),
-        TransactionFeed.occurred_at,
-    )
+    # Бюджетный день: выбранный месяц бюджета или день операции по Москве
+    _bdt = BUDGET_DAY
     _yr = extract("year", _bdt)
     _mo = extract("month", _bdt)
     fact_rows = (
@@ -900,7 +906,7 @@ def budget_stats(
             OperationOccurrence.account_id == user_id,
             OperationOccurrence.status != "SKIPPED",
             OP_OCC_DATE >= w_start,
-            OP_OCC_DATE < d_end.date(),
+            OP_OCC_DATE < d_end,
             OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
             OperationTemplateModel.category_id != None,  # noqa: E711
             OperationTemplateModel.amount != None,  # noqa: E711
@@ -1061,7 +1067,7 @@ def budget_stats(
     cat_results.sort(key=lambda x: -x["avg_period"])
 
     # ── Extra metrics ─────────────────────────────────────────────────────────
-    win_start = datetime(months_window[0][0], months_window[0][1], 1)
+    win_start = date(months_window[0][0], months_window[0][1], 1)
     n_win = len(months_window)
 
     # Financial cushion: liquid SAVINGS (RUB) ÷ average monthly expense
@@ -1082,8 +1088,8 @@ def budget_stats(
         .filter(
             TransactionFeed.account_id == user_id,
             TransactionFeed.operation_type == "EXPENSE",
-            TransactionFeed.occurred_at >= win_start,
-            TransactionFeed.occurred_at < d_end,
+            TransactionFeed.occurred_at >= local_midnight(win_start),
+            TransactionFeed.occurred_at < local_midnight(d_end),
         ).scalar() or 0
     )
     avg_check = round(total_exp_w / exp_tx_count) if exp_tx_count else None

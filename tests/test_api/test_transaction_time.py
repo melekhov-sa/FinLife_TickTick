@@ -5,7 +5,8 @@
 3 часа позже (19:28 → 22:28), а введённая 31.12 в 23:30 уезжала в январь.
 На проде так записаны 28 операций (проверено 23.12).
 """
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -15,6 +16,7 @@ from fastapi.testclient import TestClient
 from app.infrastructure.db.models import CategoryInfo, EventLog, TransactionFeed, WalletBalance
 from app.infrastructure.db.session import get_db
 from app.main import app
+from app.utils import clock
 from app.utils.clock import as_utc
 
 ACCT = 1
@@ -88,3 +90,62 @@ class TestManualTime:
     def test_time_with_zone_is_taken_as_is(self, client, refs, db_session):
         tid = _create(client, "2026-12-23T16:28:00+00:00")
         assert _moment(db_session, tid) == datetime(2026, 12, 23, 16, 28, tzinfo=timezone.utc)
+
+
+# ── Период в списке и в итогах: сутки и месяц по Москве ─────────────────────
+#
+# Граница «2027-01-01» без пояса для базы — полночь UTC, то есть 03:00 по
+# Москве: операция в 00:30 1 января попадала в декабрь.
+
+DEC_31_2330 = datetime(2026, 12, 31, 20, 30, tzinfo=timezone.utc)  # 23:30 31.12 по Москве
+JAN_01_0030 = datetime(2026, 12, 31, 21, 30, tzinfo=timezone.utc)  # 00:30 01.01 по Москве
+
+
+def _feed(db, tid, moment, amount="1", budget_month=None):
+    db.add(TransactionFeed(
+        transaction_id=tid, account_id=ACCT, operation_type="EXPENSE",
+        amount=Decimal(amount), currency="RUB", wallet_id=1, category_id=1,
+        description="", occurred_at=moment, budget_month=budget_month,
+    ))
+    db.flush()
+
+
+def _ids(client, query: str) -> list[int]:
+    r = client.get(f"/api/v2/transactions?{query}")
+    assert r.status_code == 200, r.text
+    return sorted(i["transaction_id"] for i in r.json()["items"])
+
+
+class TestListPeriod:
+    def test_day_starts_at_moscow_midnight(self, client, refs, db_session):
+        _feed(db_session, 1, DEC_31_2330)
+        _feed(db_session, 2, JAN_01_0030)
+        assert _ids(client, "date_from=2027-01-01") == [2]
+        assert _ids(client, "date_to=2027-01-01") == [1]  # конец — не включая
+
+    def test_budget_window_is_moscow_month(self, client, refs, db_session):
+        """Так матрица бюджета открывает операции месяца — должны совпасть с её цифрой."""
+        _feed(db_session, 1, JAN_01_0030)
+        _feed(db_session, 2, DEC_31_2330)
+        _feed(db_session, 3, datetime(2026, 12, 15, 9, 0, tzinfo=timezone.utc),
+              budget_month=date(2027, 1, 1))  # зачтена в январь вручную
+        q = "date_from=2027-01-01&date_to=2027-02-01&budget_dates=true"
+        assert _ids(client, q) == [1, 3]
+
+    def test_bad_date_is_400(self, client, refs):
+        r = client.get("/api/v2/transactions?date_from=2027-13-01")
+        assert r.status_code == 400
+        assert "дат" in r.json()["detail"].lower()
+
+
+class TestAggregatePeriod:
+    def test_month_starts_at_moscow_midnight(self, client, refs, db_session):
+        _feed(db_session, 1, JAN_01_0030, amount="700")
+        _feed(db_session, 2, DEC_31_2330, amount="300")
+        jan_10 = datetime(2027, 1, 10, 9, 0, tzinfo=timezone.utc)
+        with patch.object(clock, "now_utc", return_value=jan_10):
+            r = client.post("/api/v2/transactions/aggregate",
+                            json={"operation_type": "EXPENSE", "period": "month"})
+        assert r.status_code == 200, r.text
+        assert Decimal(r.json()["total"]) == Decimal("700")
+        assert Decimal(r.json()["prev_total"]) == Decimal("300")

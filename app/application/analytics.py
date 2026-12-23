@@ -1,13 +1,13 @@
 """
 Analytics service — read-only aggregations over transactions_feed.
 """
-from datetime import date, datetime
+from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import extract, func
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import TransactionFeed, CategoryInfo
-from app.utils.clock import today_local
+from app.utils.clock import local_date, local_midnight, today_local
 
 
 class AnalyticsService:
@@ -29,11 +29,14 @@ class AnalyticsService:
             m -= 1
             if m == 0:
                 m, y = 12, y - 1
-        start = datetime(y, m, 1)
+        start = local_midnight(date(y, m, 1))
 
+        # Месяц — по дню операции в Москве (to_char брал месяц по UTC)
+        day = local_date(TransactionFeed.occurred_at)
+        yr, mo = extract("year", day), extract("month", day)
         rows = (
             self.db.query(
-                func.to_char(TransactionFeed.occurred_at, "YYYY-MM").label("month"),
+                yr.label("yr"), mo.label("mo"),
                 TransactionFeed.operation_type,
                 func.sum(TransactionFeed.amount).label("total"),
             )
@@ -43,7 +46,7 @@ class AnalyticsService:
                 TransactionFeed.operation_type.in_(["INCOME", "EXPENSE"]),
                 TransactionFeed.occurred_at >= start,
             )
-            .group_by("month", TransactionFeed.operation_type)
+            .group_by(yr, mo, TransactionFeed.operation_type)
             .all()
         )
 
@@ -58,7 +61,7 @@ class AnalyticsService:
 
         data_map: dict[str, dict] = {mk: {"income": 0, "expense": 0} for mk in month_keys}
         for row in rows:
-            mk = row.month
+            mk = f"{int(row.yr):04d}-{int(row.mo):02d}"
             if mk in data_map:
                 if row.operation_type == "INCOME":
                     data_map[mk]["income"] = float(row.total or 0)
@@ -85,11 +88,11 @@ class AnalyticsService:
         period = 'YYYY-MM'
         """
         year, month = int(period[:4]), int(period[5:7])
-        start = datetime(year, month, 1)
+        start = local_midnight(date(year, month, 1))
         if month == 12:
-            end = datetime(year + 1, 1, 1)
+            end = local_midnight(date(year + 1, 1, 1))
         else:
-            end = datetime(year, month + 1, 1)
+            end = local_midnight(date(year, month + 1, 1))
 
         rows = (
             self.db.query(
@@ -148,12 +151,4 @@ class AnalyticsService:
             })
 
         return items
-
-    # ── Daily spending for a month ───────────────────────────────────────────
-
-
-    # ── Summary stats for a period ───────────────────────────────────────────
-
-
-    # ── Category trend (top categories over months) ──────────────────────────
 

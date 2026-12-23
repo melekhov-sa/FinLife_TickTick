@@ -36,14 +36,6 @@ BACKEND_SKIP = {
 }
 BACKEND_SKIP_DIRS: tuple[str, ...] = ()
 
-# Время операций (TransactionFeed.occurred_at) чинится отдельно, вместе с
-# исправлением уже сохранённых данных (шаг 2б): в базе сейчас две разные
-# записи времени, и перевод отчётов на московские сутки без правки данных
-# сдвинул бы часть операций. Здесь — точные строки, которые ждут 2б.
-PENDING_2B = {
-    ("app/application/analytics.py", "func.date(TransactionFeed.occurred_at)"),
-}
-
 FRONTEND_RULES = [
     (r"toISOString\(\)\s*\.\s*(slice\(\s*0\s*,\s*10\s*\)|split\(\s*['\"]T['\"]\s*\)|substring\(\s*0\s*,\s*10\s*\))",
      "toISOString().slice(0, 10) — дата по UTC → todayISO() / toISODate()"),
@@ -77,10 +69,7 @@ def test_backend_takes_time_only_from_clock():
         and not p.relative_to(ROOT).as_posix().startswith(BACKEND_SKIP_DIRS)
     ]
 
-    def pending(rel, code):
-        return any(rel == f and frag in code for f, frag in PENDING_2B)
-
-    found = _violations(files, BACKEND_RULES, pending)
+    found = _violations(files, BACKEND_RULES)
     assert not found, "Время в обход app/utils/clock.py:\n" + "\n".join(found)
 
 

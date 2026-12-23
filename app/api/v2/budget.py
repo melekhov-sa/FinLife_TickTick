@@ -459,8 +459,9 @@ def plan_suggestion(
     похожести: каждый месяц весит числом близких (±15%) месяцев — та сумма,
     что повторяется чаще, и получается.
     """
-    from datetime import datetime as _dt
-    from sqlalchemy import func as _f, cast as _cast, TIMESTAMP as _TS, extract as _ex
+    from datetime import date as _date
+    from sqlalchemy import func as _f, extract as _ex
+    from app.application.budget_day import BUDGET_DAY
     from app.infrastructure.db.models import TransactionFeed
 
     user_id = get_user_id(request, db)
@@ -475,10 +476,10 @@ def plan_suggestion(
             m += 12
             y -= 1
         months.append((y, m))
-    d_start = _dt(months[0][0], months[0][1], 1)
-    d_end = _dt(cur[0], cur[1], 1)
+    d_start = _date(months[0][0], months[0][1], 1)
+    d_end = _date(cur[0], cur[1], 1)
 
-    _bdt = _f.coalesce(_cast(TransactionFeed.budget_month, _TS(timezone=True)), TransactionFeed.occurred_at)
+    _bdt = BUDGET_DAY  # выбранный месяц бюджета или день операции по Москве
     rows = (
         db.query(
             _ex("year", _bdt).label("yr"), _ex("month", _bdt).label("mo"),

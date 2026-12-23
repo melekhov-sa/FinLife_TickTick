@@ -1,5 +1,5 @@
 """Tests for DashboardService V2."""
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
 from app.infrastructure.db.models import (
@@ -485,6 +485,13 @@ class TestFinancialSummary:
         assert result["income"] == Decimal("150000")
         assert result["expense"] == Decimal("30000")
         assert result["difference"] == Decimal("120000")
+
+    def test_month_is_moscow_month(self, db_session):
+        """00:30 1 февраля по Москве (21:30 UTC 31.01) — февраль, 00:30 1 марта — уже нет."""
+        _add_tx(db_session, 1, "EXPENSE", 700, datetime(2026, 1, 31, 21, 30, tzinfo=timezone.utc))
+        _add_tx(db_session, 2, "EXPENSE", 50, datetime(2026, 2, 28, 21, 30, tzinfo=timezone.utc))
+        result = DashboardService(db_session).get_financial_summary(ACCOUNT, TODAY)["RUB"]
+        assert result["expense"] == Decimal("700")
 
     def test_transfers_not_counted(self, db_session):
         """Transfers don't affect income or expense."""

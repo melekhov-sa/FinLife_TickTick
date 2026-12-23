@@ -88,12 +88,18 @@ def local_date_of(moment: datetime | None) -> date | None:
     return moment.astimezone(app_tz()).date()
 
 
+def local_midnight(day: date) -> datetime:
+    """Полночь пользователя в день day, aware UTC — граница периода в запросе.
+
+    Не datetime(y, m, d): время без пояса база читает как UTC, и «1 января»
+    начиналось в 03:00 по Москве — первые три часа месяца уходили в прошлый.
+    """
+    return datetime.combine(day, time.min, tzinfo=app_tz()).astimezone(timezone.utc)
+
+
 def local_day_bounds(day: date) -> tuple[datetime, datetime]:
     """Границы суток пользователя в UTC: [полночь day, полночь day+1)."""
-    tz = app_tz()
-    start = datetime.combine(day, time.min, tzinfo=tz)
-    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=tz)
-    return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+    return local_midnight(day), local_midnight(day + timedelta(days=1))
 
 
 class local_date(FunctionElement):

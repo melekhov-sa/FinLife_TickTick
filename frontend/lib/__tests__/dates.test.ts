@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dateToISO, localDayOf, pluralizeYears, todayISO, utcDateToISO } from "@/lib/utils";
+import { addDaysISO, dateToISO, localDayOf, pluralizeYears, todayISO, utcDateToISO } from "@/lib/utils";
 
 afterEach(() => vi.useRealTimers());
 
@@ -30,6 +30,14 @@ describe("localDayOf", () => {
   it("время с московским поясом и одна дата — как есть", () => {
     expect(localDayOf("2026-12-23T10:00:00+03:00")).toBe("2026-12-23");
     expect(localDayOf("2026-12-23")).toBe("2026-12-23");
+  });
+});
+
+describe("addDaysISO", () => {
+  it("следующий день — через месяц и год", () => {
+    expect(addDaysISO("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysISO("2026-02-28", 1)).toBe("2026-03-01");
+    expect(addDaysISO("2027-01-01", -1)).toBe("2026-12-31");
   });
 });
 

@@ -41,6 +41,12 @@ export function utcDateToISO(d: Date): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
+/** YYYY-MM-DD, сдвинутая на n дней (по календарю, без часов и поясов). */
+export function addDaysISO(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return dateToISO(new Date(y, m - 1, d + n));
+}
+
 /**
  * День момента из базы по часам устройства → YYYY-MM-DD.
  *

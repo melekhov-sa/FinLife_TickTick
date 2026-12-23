@@ -10,15 +10,16 @@
 Модуль общий: и KPI в статистике бюджета, и страница «Точность плана»
 считают по одним и тем же картам и одной классификации.
 """
-from datetime import date, datetime
+from datetime import date
 
-from sqlalchemy import func, and_, or_, extract, cast, TIMESTAMP
+from sqlalchemy import func, and_, or_, extract
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import (
     TransactionFeed, BudgetMonth, BudgetLine,
     OperationOccurrence, OperationTemplateModel, PlanAccuracyVerdict,
 )
+from app.application.budget_day import BUDGET_DAY
 from app.application.occurrence_dates import OP_OCC_DATE
 
 CORRIDOR = 0.15
@@ -76,7 +77,7 @@ def load_closures(db: Session, user_id: int) -> set:
 def build_fact_plan_maps(
     db: Session, user_id: int,
     months_window: list[tuple[int, int]],
-    d_start: datetime, d_end: datetime,
+    d_start: date, d_end: date,
 ) -> tuple[dict, dict, dict, dict]:
     """Возвращает (fact_map, plan_map, plan_ops_map, monthly_totals).
 
@@ -86,10 +87,7 @@ def build_fact_plan_maps(
     Логика 1-в-1 с budget_stats, чтобы точность считалась по тем же цифрам.
     """
     # ── Факт ──────────────────────────────────────────────────────────────────
-    _bdt = func.coalesce(
-        cast(TransactionFeed.budget_month, TIMESTAMP(timezone=True)),
-        TransactionFeed.occurred_at,
-    )
+    _bdt = BUDGET_DAY  # выбранный месяц бюджета или день операции по Москве
     _yr = extract("year", _bdt)
     _mo = extract("month", _bdt)
     fact_rows = (
@@ -151,7 +149,7 @@ def build_fact_plan_maps(
             OperationOccurrence.account_id == user_id,
             OperationOccurrence.status != "SKIPPED",
             OP_OCC_DATE >= w_start,
-            OP_OCC_DATE < d_end.date(),
+            OP_OCC_DATE < d_end,
             OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
             OperationTemplateModel.category_id != None,  # noqa: E711
             OperationTemplateModel.amount != None,  # noqa: E711

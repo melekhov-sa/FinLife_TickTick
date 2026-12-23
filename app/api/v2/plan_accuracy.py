@@ -5,7 +5,7 @@ GET  /api/v2/plan-accuracy?months=N — по закрытым месяцам: в
      плана статьи расходов + их вердикты + итоговая точность.
 POST /api/v2/plan-accuracy/verdict — поставить/снять вердикт по (месяц, статья).
 """
-from datetime import date, datetime
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -54,8 +54,8 @@ def get_plan_accuracy(
         return {"corridor_pct": round(CORRIDOR * 100), "accuracy": None,
                 "counts": {"accurate": 0, "miss": 0, "pending": 0}, "months": []}
 
-    d_start = datetime(window[0][0], window[0][1], 1)
-    d_end = datetime(cur[0], cur[1], 1)  # до 1-го числа текущего месяца
+    d_start = date(window[0][0], window[0][1], 1)
+    d_end = date(cur[0], cur[1], 1)  # до 1-го числа текущего месяца
 
     fact_map, plan_map, _, _ = build_fact_plan_maps(db, user_id, window, d_start, d_end)
     verdicts = load_verdicts(db, user_id)
@@ -134,8 +134,8 @@ def get_chronic(
     if not closed:
         return {"items": []}
 
-    d_start = datetime(window[0][0], window[0][1], 1)
-    d_end = datetime(cur[0], cur[1], 1)
+    d_start = date(window[0][0], window[0][1], 1)
+    d_end = date(cur[0], cur[1], 1)
     fact_map, plan_map, _, _ = build_fact_plan_maps(db, user_id, window, d_start, d_end)
     verdicts = load_verdicts(db, user_id)
     closures = load_closures(db, user_id)

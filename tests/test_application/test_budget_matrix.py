@@ -2,7 +2,7 @@
 Tests for BudgetMatrixService: multi-period matrix budget view.
 """
 import pytest
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, timezone
 from decimal import Decimal
 
 from app.infrastructure.db.models import (
@@ -198,6 +198,43 @@ class TestFactBucketing:
             for cell in row["cells"]:
                 assert cell["fact"] == Decimal("0")
                 assert cell["plan"] == Decimal("0")
+
+
+class TestMoscowBoundaries:
+    """Сутки и месяц бюджета — по Москве, а не по UTC.
+
+    Сервер и база живут в UTC: граница «1 января» без пояса означала
+    03:00 по Москве, и всё, что потрачено в первые три часа месяца,
+    уходило в прошлый месяц.
+    """
+
+    def test_first_hours_of_month_count_in_that_month(self, db_session, setup_categories):
+        _add_tx(db_session, 1, "EXPENSE", 300, 3,
+                datetime(2026, 12, 31, 20, 30, tzinfo=timezone.utc))  # 23:30 31.12 по Москве
+        _add_tx(db_session, 2, "EXPENSE", 700, 3,
+                datetime(2026, 12, 31, 21, 30, tzinfo=timezone.utc))  # 00:30 01.01 по Москве
+
+        view = BudgetMatrixService(db_session).build(
+            account_id=ACCOUNT, grain="month", range_count=2,
+            anchor_year=2026, anchor_month=12,
+        )
+
+        food = next(r for r in view["expense_rows"] if r["category_id"] == 3)
+        assert food["cells"][0]["fact"] == Decimal("300")  # декабрь
+        assert food["cells"][1]["fact"] == Decimal("700")  # январь
+
+    def test_day_column_is_moscow_day(self, db_session, setup_categories):
+        _add_tx(db_session, 1, "EXPENSE", 500, 3,
+                datetime(2026, 12, 22, 21, 22, tzinfo=timezone.utc))  # 00:22 23.12 по Москве
+
+        view = BudgetMatrixService(db_session).build(
+            account_id=ACCOUNT, grain="day", range_count=2,
+            anchor_date=date(2026, 12, 22),
+        )
+
+        food = next(r for r in view["expense_rows"] if r["category_id"] == 3)
+        assert food["cells"][0]["fact"] == Decimal("0")    # 22.12
+        assert food["cells"][1]["fact"] == Decimal("500")  # 23.12
 
 
 # ======================================================================
@@ -616,14 +653,6 @@ class TestGoalSavingPlans:
         assert row["cells"][0]["plan"] == Decimal("20000")
         assert row["cells"][0]["is_computed"] is False
 
-    @pytest.mark.skipif(
-        True,
-        reason="Зависит от диалекта: BUDGET_DT приводит budget_month к TIMESTAMP. "
-               "На Postgres это настоящая дата, на SQLite — строка «2027-03-01», "
-               "и сравнение с «2027-03-01 00:00:00.000000» даёт False, так что "
-               "операция не попадает в свой период. Снять, когда тесты поедут на "
-               "Postgres. Признак «внесено заранее» проверяется отдельно ниже.",
-    )
     def test_prepaid_transfer_counts_in_the_chosen_month(self, db_session):
         """Перевод в ноябре с бюджетным месяцем «март» — факт марта, не ноября."""
         from app.infrastructure.db.models import TransactionFeed, WalletBalance
@@ -675,11 +704,6 @@ class TestGoalSavingPlans:
         assert mar["fact"] == Decimal("3000")
         assert mar["fact_prepaid"] == Decimal("0")
 
-    @pytest.mark.skipif(
-        True,
-        reason="Та же диалектная причина, что и у теста выше: на SQLite операция "
-               "с budget_month не попадает в свой период.",
-    )
     def test_backdated_transfer_is_not_prepaid(self, db_session):
         """Зарплатный сдвиг назад — это не «внесено заранее»."""
         from app.infrastructure.db.models import TransactionFeed, WalletBalance

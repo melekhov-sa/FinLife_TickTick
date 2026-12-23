@@ -6,7 +6,7 @@
 пуш + телеграм со ссылкой на «Точность плана».
 """
 import logging
-from datetime import date, datetime
+from datetime import date
 
 from sqlalchemy.orm import Session
 
@@ -27,8 +27,8 @@ _MONTHS_RU = [
 
 
 def _pending_count(db: Session, user_id: int, y: int, m: int) -> int:
-    d_start = datetime(y, m, 1)
-    d_end = datetime(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
+    d_start = date(y, m, 1)
+    d_end = date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
     fact_map, plan_map, _, _ = build_fact_plan_maps(db, user_id, [(y, m)], d_start, d_end)
     verdicts = load_verdicts(db, user_id)
     closures = load_closures(db, user_id)

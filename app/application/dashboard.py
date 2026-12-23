@@ -31,7 +31,7 @@ from app.application.occurrence_dates import (
 from app.application.prefetch import prefetch_into
 from app.utils.money import format_money
 from app.application.event_status import MANUAL_COMPLETION, is_event_overdue
-from app.utils.clock import app_tz, on_local_day
+from app.utils.clock import app_tz, local_midnight, on_local_day
 
 OP_KIND_LABEL = {"INCOME": "Доход", "EXPENSE": "Расход", "TRANSFER": "Перевод"}
 _JUBILEE_AGES = {30, 40, 50, 60, 70, 75, 80, 90, 100}
@@ -671,13 +671,12 @@ class DashboardService:
         Returns:
             {currency: {"income": Decimal, "expense": Decimal, "difference": Decimal}}
         """
-        from datetime import datetime as dt
-
-        month_start = dt(today.year, today.month, 1)
+        # Месяц по Москве: граница без пояса — это 03:00 по Москве
+        month_start = local_midnight(today.replace(day=1))
         if today.month == 12:
-            month_end = dt(today.year + 1, 1, 1)
+            month_end = local_midnight(date(today.year + 1, 1, 1))
         else:
-            month_end = dt(today.year, today.month + 1, 1)
+            month_end = local_midnight(date(today.year, today.month + 1, 1))
 
         base_filter = [
             TransactionFeed.account_id == account_id,

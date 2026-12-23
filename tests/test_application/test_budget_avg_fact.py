@@ -12,7 +12,6 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-import pytest
 
 from app.application.budget_matrix import BudgetMatrixService
 from app.infrastructure.db.models import CategoryInfo, TransactionFeed
@@ -118,13 +117,6 @@ class TestAvgFact:
 
         assert _rows(db_session, avg_months=0)["Продукты"]["avg_fact"] == _ZERO
 
-    @pytest.mark.skip(
-        reason="Зависит от диалекта: BUDGET_DT приводит budget_month к TIMESTAMP. "
-               "На Postgres это настоящая дата, на SQLite — число 2026, и ни "
-               "сравнение, ни strftime не работают. Та же причина, что у "
-               "пропущенных тестов в test_budget_matrix.py. Снять, когда тесты "
-               "поедут на Postgres; сам SQL проверен компиляцией ниже."
-    )
     def test_budget_month_override_moves_the_fact(self, db_session):
         """Операция, отнесённая к другому месяцу бюджета, считается там."""
         _cat(db_session, 1, "Зарплата", kind="INCOME")
@@ -143,18 +135,18 @@ class TestAvgFact:
 
 
 def test_group_by_respects_the_budget_month_on_postgres():
-    """То, что SQLite проверить не может, — проверяем компиляцией.
+    """На Postgres месяц берётся из бюджетного дня, а не из голой occurred_at.
 
-    Группировка должна идти по BUDGET_DT (месяц бюджета с откатом на
-    дату операции), а не по голой occurred_at: иначе зарплата, отнесённая
-    к другому месяцу, попадала бы в среднее не туда.
+    Бюджетный день — выбранный месяц бюджета, а без него день операции
+    по Москве: иначе зарплата, отнесённая к другому месяцу, попадала бы
+    в среднее не туда, а потраченное в первые часы месяца — в прошлый.
     """
     from sqlalchemy import extract
     from sqlalchemy.dialects import postgresql
-    from app.application.budget_matrix import BUDGET_DT
+    from app.application.budget_day import BUDGET_DAY
 
-    sql = str(extract("year", BUDGET_DT).compile(dialect=postgresql.dialect()))
+    sql = str(extract("year", BUDGET_DAY).compile(dialect=postgresql.dialect()))
     assert sql == (
-        "EXTRACT(year FROM coalesce(CAST(transactions_feed.budget_month AS "
-        "TIMESTAMP WITH TIME ZONE), transactions_feed.occurred_at))"
+        "EXTRACT(year FROM coalesce(transactions_feed.budget_month, "
+        "date(timezone('Europe/Moscow', transactions_feed.occurred_at))))"
     )

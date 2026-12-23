@@ -15,9 +15,10 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import WalletBalance, CategoryInfo, TransactionFeed, MandatoryCategory
+from app.application.budget_day import BUDGET_DAY
 from app.application.category_suggest import rank_categories
 from app.application.wallet_usage import wallet_usage_counts
-from app.utils.clock import as_utc, from_user_input, now_utc, today_local
+from app.utils.clock import as_utc, from_user_input, local_midnight, now_utc, today_local
 
 router = APIRouter()
 
@@ -558,26 +559,24 @@ def list_transactions(
                 q = q.filter(TransactionFeed.category_id.in_([category_id] + child_ids))
             else:
                 q = q.filter(TransactionFeed.category_id == category_id)
-    from sqlalchemy import cast as _cast, TIMESTAMP as _TS
-    _window_dt = (
-        func.coalesce(_cast(TransactionFeed.budget_month, _TS(timezone=True)), TransactionFeed.occurred_at)
-        if budget_dates
-        else TransactionFeed.occurred_at
-    )
-    if date_from:
-        from datetime import datetime as _dt
+    # Период [date_from, date_to) — сутки по Москве. budget_dates: по бюджетному
+    # дню (как считает матрица бюджета), иначе по моменту операции.
+    def _period_day(value: str) -> date:
         try:
-            df = _dt.fromisoformat(date_from)
+            return date.fromisoformat(value)
         except ValueError:
-            df = _dt.strptime(date_from, "%Y-%m-%d")
-        q = q.filter(_window_dt >= df)
-    if date_to:
-        from datetime import datetime as _dt
-        try:
-            dt_end = _dt.fromisoformat(date_to)
-        except ValueError:
-            dt_end = _dt.strptime(date_to, "%Y-%m-%d")
-        q = q.filter(_window_dt < dt_end)
+            raise HTTPException(status_code=400, detail="Неверная дата: нужна ГГГГ-ММ-ДД")
+
+    if budget_dates:
+        if date_from:
+            q = q.filter(BUDGET_DAY >= _period_day(date_from))
+        if date_to:
+            q = q.filter(BUDGET_DAY < _period_day(date_to))
+    else:
+        if date_from:
+            q = q.filter(TransactionFeed.occurred_at >= local_midnight(_period_day(date_from)))
+        if date_to:
+            q = q.filter(TransactionFeed.occurred_at < local_midnight(_period_day(date_to)))
     if search and search.strip():
         q = q.filter(TransactionFeed.description.ilike(f"%{search.strip()}%"))
 
@@ -670,8 +669,8 @@ def aggregate_transactions(
         if body.period == "year":
             y = today.year - offset
             return (
-                datetime(y, 1, 1),
-                datetime(y + 1, 1, 1),
+                local_midnight(date(y, 1, 1)),
+                local_midnight(date(y + 1, 1, 1)),
                 str(y),
             )
         elif body.period == "month":
@@ -682,8 +681,8 @@ def aggregate_transactions(
                 y -= 1
             _, last_day = _monthrange(y, m)
             return (
-                datetime(y, m, 1),
-                datetime(y, m, last_day, 23, 59, 59, 999999) + timedelta(microseconds=1),
+                local_midnight(date(y, m, 1)),
+                local_midnight(date(y, m, last_day) + timedelta(days=1)),
                 f"{_MONTHS_RU[m - 1]} {y}",
             )
         elif body.period == "quarter":
@@ -699,8 +698,8 @@ def aggregate_transactions(
                 em -= 12
                 ey += 1
             return (
-                datetime(y, sm, 1),
-                datetime(ey, em, 1),
+                local_midnight(date(y, sm, 1)),
+                local_midnight(date(ey, em, 1)),
                 f"Q{q + 1} {y}",
             )
         raise ValueError(f"Unknown period: {body.period}")

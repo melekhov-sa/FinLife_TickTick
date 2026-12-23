@@ -4,11 +4,11 @@ Budget matrix service: multi-period plan-vs-fact view.
 Builds a horizontal matrix of N consecutive period columns + totals.
 Uses SQL CASE WHEN bucketing for single-query aggregation per data source.
 """
-from datetime import datetime, date as date_type, timedelta
+from datetime import date as date_type, timedelta
 from decimal import Decimal
 from typing import Dict, Any, List, Tuple
 
-from sqlalchemy import func, case, and_, literal, cast, extract, TIMESTAMP
+from sqlalchemy import func, case, and_, literal, extract
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import (
@@ -19,7 +19,8 @@ from app.infrastructure.db.models import (
 from app.application.occurrence_dates import OP_OCC_DATE
 from app.application.budget import MONTH_NAMES, VALID_GRAINS, DAY_NAMES_SHORT
 from app.domain.category import SYSTEM_CREDIT_REPAYMENT_TITLE
-from app.utils.clock import now_local, today_local
+from app.application.budget_day import BUDGET_DAY
+from app.utils.clock import local_date, now_local, today_local
 
 SHORT_MONTH_NAMES = {
     1: "Янв", 2: "Фев", 3: "Мар", 4: "Апр", 5: "Май", 6: "Июн",
@@ -30,12 +31,6 @@ RANGE_LIMITS = {"day": 60, "week": 26, "month": 24, "year": 10}
 
 _ZERO = Decimal("0")
 
-# Эффективная дата операции для бюджета: budget_month-переопределение
-# (зарплата 31 янв → февраль) или обычная дата операции.
-BUDGET_DT = func.coalesce(
-    cast(TransactionFeed.budget_month, TIMESTAMP(timezone=True)),
-    TransactionFeed.occurred_at,
-)
 
 
 def _goal_realloc_cutoff(db) -> int:
@@ -727,16 +722,16 @@ class BudgetMatrixService:
             return {}
         global_start = periods[0]["range_start"]
         global_end = periods[-1]["range_end"]
-        dt_start = datetime(global_start.year, global_start.month, global_start.day)
-        dt_end = datetime(global_end.year, global_end.month, global_end.day)
+        day_start = global_start
+        day_end = global_end
 
         whens = []
         for p in periods:
             s = p["range_start"]
             e = p["range_end"]
             cond = and_(
-                BUDGET_DT >= datetime(s.year, s.month, s.day),
-                BUDGET_DT < datetime(e.year, e.month, e.day),
+                BUDGET_DAY >= s,
+                BUDGET_DAY < e,
             )
             whens.append((cond, literal(p["index"])))
 
@@ -752,8 +747,8 @@ class BudgetMatrixService:
             .filter(
                 TransactionFeed.account_id == account_id,
                 TransactionFeed.operation_type.in_(["INCOME", "EXPENSE"]),
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(
                 TransactionFeed.category_id,
@@ -784,28 +779,28 @@ class BudgetMatrixService:
         """
         total_m = before_date.year * 12 + (before_date.month - 1) - lookback_months
         start = date_type(total_m // 12, total_m % 12 + 1, 1)
-        dt_start = datetime(start.year, start.month, start.day)
-        dt_end = datetime(before_date.year, before_date.month, before_date.day)
+        day_start = start
+        day_end = before_date
 
         rows = (
             self.db.query(
                 TransactionFeed.category_id,
                 TransactionFeed.operation_type,
-                extract("year", BUDGET_DT).label("yr"),
-                extract("month", BUDGET_DT).label("mo"),
+                extract("year", BUDGET_DAY).label("yr"),
+                extract("month", BUDGET_DAY).label("mo"),
                 func.sum(TransactionFeed.amount).label("total"),
             )
             .filter(
                 TransactionFeed.account_id == account_id,
                 TransactionFeed.operation_type.in_(["INCOME", "EXPENSE"]),
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(
                 TransactionFeed.category_id,
                 TransactionFeed.operation_type,
-                extract("year", BUDGET_DT),
-                extract("month", BUDGET_DT),
+                extract("year", BUDGET_DAY),
+                extract("month", BUDGET_DAY),
             )
             .all()
         )
@@ -841,8 +836,8 @@ class BudgetMatrixService:
         """
         total_m = before_date.year * 12 + (before_date.month - 1) - lookback_months
         start = date_type(total_m // 12, total_m % 12 + 1, 1)
-        dt_start = datetime(start.year, start.month, start.day)
-        dt_end = datetime(before_date.year, before_date.month, before_date.day)
+        day_start = start
+        day_end = before_date
 
         from_wallet = self.db.query(
             WalletBalance.wallet_id, WalletBalance.wallet_type,
@@ -851,8 +846,8 @@ class BudgetMatrixService:
         rows = (
             self.db.query(
                 TransactionFeed.to_goal_id,
-                extract("year", BUDGET_DT).label("yr"),
-                extract("month", BUDGET_DT).label("mo"),
+                extract("year", BUDGET_DAY).label("yr"),
+                extract("month", BUDGET_DAY).label("mo"),
                 func.sum(TransactionFeed.amount).label("total"),
             )
             .join(from_wallet, TransactionFeed.from_wallet_id == from_wallet.c.wallet_id)
@@ -861,13 +856,13 @@ class BudgetMatrixService:
                 TransactionFeed.operation_type == "TRANSFER",
                 TransactionFeed.to_goal_id.isnot(None),
                 from_wallet.c.wallet_type == "REGULAR",
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(
                 TransactionFeed.to_goal_id,
-                extract("year", BUDGET_DT),
-                extract("month", BUDGET_DT),
+                extract("year", BUDGET_DAY),
+                extract("month", BUDGET_DAY),
             )
             .all()
         )
@@ -1427,8 +1422,8 @@ class BudgetMatrixService:
 
         global_start = periods[0]["range_start"]
         global_end = periods[-1]["range_end"]
-        dt_start = datetime(global_start.year, global_start.month, global_start.day)
-        dt_end = datetime(global_end.year, global_end.month, global_end.day)
+        day_start = global_start
+        day_end = global_end
 
         # Build period buckets
         whens = []
@@ -1436,8 +1431,8 @@ class BudgetMatrixService:
             s = p["range_start"]
             e = p["range_end"]
             cond = and_(
-                BUDGET_DT >= datetime(s.year, s.month, s.day),
-                BUDGET_DT < datetime(e.year, e.month, e.day),
+                BUDGET_DAY >= s,
+                BUDGET_DAY < e,
             )
             whens.append((cond, literal(p["index"])))
 
@@ -1452,8 +1447,8 @@ class BudgetMatrixService:
         prepaid_col = func.sum(
             case(
                 (
-                    cast(TransactionFeed.budget_month, TIMESTAMP(timezone=True))
-                    > TransactionFeed.occurred_at,
+                    TransactionFeed.budget_month
+                    > local_date(TransactionFeed.occurred_at),
                     TransactionFeed.amount,
                 ),
                 else_=literal(0),
@@ -1473,8 +1468,8 @@ class BudgetMatrixService:
                 TransactionFeed.operation_type == "TRANSFER",
                 TransactionFeed.to_goal_id.isnot(None),
                 from_wallet.c.wallet_type == "REGULAR",
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(TransactionFeed.to_goal_id, period_col)
             .all()
@@ -1514,8 +1509,8 @@ class BudgetMatrixService:
                 from_wallet.c.wallet_type == "SAVINGS",
                 to_wallet.c.wallet_type == "SAVINGS",
                 TransactionFeed.transaction_id > realloc_cutoff,
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(TransactionFeed.to_goal_id, period_col)
             .all()
@@ -1670,16 +1665,16 @@ class BudgetMatrixService:
 
         global_start = periods[0]["range_start"]
         global_end = periods[-1]["range_end"]
-        dt_start = datetime(global_start.year, global_start.month, global_start.day)
-        dt_end = datetime(global_end.year, global_end.month, global_end.day)
+        day_start = global_start
+        day_end = global_end
 
         whens = []
         for p in periods:
             s = p["range_start"]
             e = p["range_end"]
             cond = and_(
-                BUDGET_DT >= datetime(s.year, s.month, s.day),
-                BUDGET_DT < datetime(e.year, e.month, e.day),
+                BUDGET_DAY >= s,
+                BUDGET_DAY < e,
             )
             whens.append((cond, literal(p["index"])))
 
@@ -1704,8 +1699,8 @@ class BudgetMatrixService:
                 TransactionFeed.operation_type == "TRANSFER",
                 from_wallet.c.wallet_type == "REGULAR",
                 to_wallet.c.wallet_type == "CREDIT",
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(period_col)
             .all()
@@ -1881,16 +1876,16 @@ class BudgetMatrixService:
 
         global_start = periods[0]["range_start"]
         global_end = periods[-1]["range_end"]
-        dt_start = datetime(global_start.year, global_start.month, global_start.day)
-        dt_end = datetime(global_end.year, global_end.month, global_end.day)
+        day_start = global_start
+        day_end = global_end
 
         whens = []
         for p in periods:
             s = p["range_start"]
             e = p["range_end"]
             cond = and_(
-                BUDGET_DT >= datetime(s.year, s.month, s.day),
-                BUDGET_DT < datetime(e.year, e.month, e.day),
+                BUDGET_DAY >= s,
+                BUDGET_DAY < e,
             )
             whens.append((cond, literal(p["index"])))
 
@@ -1917,8 +1912,8 @@ class BudgetMatrixService:
                 TransactionFeed.from_goal_id.isnot(None),
                 from_wallet.c.wallet_type == "SAVINGS",
                 to_wallet.c.wallet_type == "REGULAR",
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(TransactionFeed.from_goal_id, period_col)
             .all()
@@ -1952,8 +1947,8 @@ class BudgetMatrixService:
                 from_wallet.c.wallet_type == "SAVINGS",
                 to_wallet2.c.wallet_type == "SAVINGS",
                 TransactionFeed.transaction_id > realloc_cutoff,
-                BUDGET_DT >= dt_start,
-                BUDGET_DT < dt_end,
+                BUDGET_DAY >= day_start,
+                BUDGET_DAY < day_end,
             )
             .group_by(TransactionFeed.from_goal_id, period_col)
             .all()

@@ -17,7 +17,7 @@ import type { WalletItem, FinCategoryItem } from "@/types/api";
 import { api } from "@/lib/api";
 import { sortWalletsByUsage } from "@/lib/walletOrder";
 import { budgetMonthOptions, budgetMonthDiffers, budgetMonthShort } from "@/lib/budgetMonth";
-import { localDayOf } from "@/lib/utils";
+import { addDaysISO, localDayOf } from "@/lib/utils";
 import { buildCategoryColorMap } from "@/lib/categoryColor";
 import { getCategoryEmoji } from "@/lib/categoryEmoji";
 import { SwipeRow } from "@/components/primitives/SwipeRow";
@@ -336,7 +336,8 @@ export default function MoneyPage() {
   if (walletFilter) params.set("wallet_id", walletFilter);
   if (categoryFilter) params.set("category_id", categoryFilter);
   if (dateFrom) params.set("date_from", dateFrom);
-  if (dateTo) params.set("date_to", dateTo);
+  // «Дата по 23.12» включает 23-е, а сервер берёт конец периода не включая
+  if (dateTo) params.set("date_to", addDaysISO(dateTo, 1));
   if (search) params.set("search", search);
   params.set("page", String(page));
 
