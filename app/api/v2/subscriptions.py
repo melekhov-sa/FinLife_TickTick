@@ -1,5 +1,6 @@
 """GET /api/v2/subscriptions — subscription list with members and paid_until status."""
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel
@@ -11,6 +12,14 @@ from app.infrastructure.db.session import get_db
 from app.utils.clock import today_local
 
 router = APIRouter()
+
+
+def _parse_date(value: str) -> date:
+    """«ГГГГ-ММ-ДД» из запроса; кривая дата — 400, а не 500."""
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Неверная дата") from None
 
 
 class MemberItem(BaseModel):
@@ -159,7 +168,7 @@ def update_subscription(
         sub.name = body.name.strip()
     if "paid_until_self" in fields:
         if body.paid_until_self:
-            sub.paid_until_self = date.fromisoformat(body.paid_until_self)
+            sub.paid_until_self = _parse_date(body.paid_until_self)
         else:
             sub.paid_until_self = None
     db.commit()
@@ -213,7 +222,7 @@ def update_member(
         raise HTTPException(status_code=404, detail="Member not found")
     fields = body.model_fields_set
     if "paid_until" in fields:
-        member.paid_until = date.fromisoformat(body.paid_until) if body.paid_until else None
+        member.paid_until = _parse_date(body.paid_until) if body.paid_until else None
     if "payment_per_month" in fields:
         member.payment_per_month = body.payment_per_month
     db.commit()
@@ -236,10 +245,7 @@ def renew_subscription(
 ):
     user_id = get_user_id(request, db)
 
-    try:
-        new_until = date.fromisoformat(body.paid_until)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Неверная дата")
+    new_until = _parse_date(body.paid_until)
 
     from app.application.subscriptions import (
         RenewSubscriptionUseCase, SubscriptionValidationError,
@@ -268,11 +274,11 @@ def compensate_subscription(sub_id: int, body: CompensateRequest, request: Reque
     from app.application.subscriptions import CompensateSubscriptionUseCase
     user_id = get_user_id(request, db)
 
-    from decimal import Decimal
-    from datetime import date as date_type
-
-    amount = Decimal(body.amount)
-    paid_until = date_type.fromisoformat(body.new_paid_until)
+    try:
+        amount = Decimal(body.amount)
+    except InvalidOperation:
+        raise HTTPException(status_code=400, detail="Неверная сумма") from None
+    paid_until = _parse_date(body.new_paid_until)
 
     try:
         CompensateSubscriptionUseCase(db).execute(
@@ -284,8 +290,8 @@ def compensate_subscription(sub_id: int, body: CompensateRequest, request: Reque
             new_paid_until=paid_until,
             actor_user_id=user_id,
         )
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except ValueError as e:  # правила подписки и операции; остальное — 500, без текста наружу
+        raise HTTPException(status_code=400, detail=str(e)) from None
 
     return {"ok": True}
 
@@ -314,12 +320,22 @@ def add_member(
     ).first()
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found")
+    # В окне «Добавить участника» видны все контакты, и уже добавленные тоже.
+    # Удалённого (в архиве) участника добавить заново можно.
+    already = db.query(SubscriptionMemberModel.id).filter(
+        SubscriptionMemberModel.subscription_id == sub_id,
+        SubscriptionMemberModel.contact_id == body.contact_id,
+        SubscriptionMemberModel.is_archived == False,
+    ).first()
+    if already:
+        raise HTTPException(status_code=400, detail="Этот контакт уже добавлен в подписку")
+    paid_until = _parse_date(body.paid_until) if body.paid_until else None
     member = SubscriptionMemberModel(
         subscription_id=sub_id,
         account_id=user_id,
         contact_id=body.contact_id,
         payment_per_month=body.payment_per_month,
-        paid_until=date.fromisoformat(body.paid_until) if body.paid_until else None,
+        paid_until=paid_until,
         is_archived=False,
     )
     db.add(member)

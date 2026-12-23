@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { Select } from "@/components/ui/Select";
 import { DateInput } from "@/components/primitives/DateInput";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
+import { errorMessage } from "@/lib/formErrors";
 
 interface ContactItem {
   id: number;
@@ -56,8 +57,9 @@ export function AddMemberModal({ subId, onClose }: Props) {
       });
       qc.invalidateQueries({ queryKey: ["subscriptions"] });
       onClose();
-    } catch {
-      setError("Не удалось добавить участника");
+    } catch (err) {
+      // Сервер объясняет отказ (например, «Этот контакт уже добавлен в подписку»).
+      setError(errorMessage(err, "Не удалось добавить участника"));
     } finally {
       setSaving(false);
     }
