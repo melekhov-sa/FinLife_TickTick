@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.parsing import parse_date, parse_time
 from app.infrastructure.db.models import HabitModel, WorkCategory, HabitOccurrence
 from app.infrastructure.db.session import get_db
 from app.utils.clock import today_local
@@ -153,7 +154,7 @@ HABIT_MILESTONES = {7, 14, 21, 30, 50, 100, 200, 365}
 
 @router.post("/habits/{habit_id}/complete-today")
 def complete_habit_today(habit_id: int, request: Request, db: Session = Depends(get_db)):
-    from app.application.habits import CompleteHabitOccurrenceUseCase, HabitValidationError
+    from app.application.habits import CompleteHabitOccurrenceUseCase
     user_id = get_user_id(request, db)
     habit = db.query(HabitModel).filter(
         HabitModel.habit_id == habit_id, HabitModel.account_id == user_id,
@@ -165,7 +166,7 @@ def complete_habit_today(habit_id: int, request: Request, db: Session = Depends(
         return {"ok": True, "already_done": True, "xp_gained": 0, "context": {"streak": habit.current_streak, "is_milestone": False}}
     try:
         CompleteHabitOccurrenceUseCase(db).execute(occ.id, user_id, actor_user_id=user_id)
-    except (HabitValidationError, Exception) as e:
+    except ValueError as e:  # ошибки правил; прочее — честная 500 в журнал
         raise HTTPException(status_code=400, detail=str(e))
     db.refresh(habit)
     streak = habit.current_streak
@@ -204,7 +205,6 @@ class UpdateHabitRequest(BaseModel):
 
 @router.patch("/habits/{habit_id}")
 def update_habit(habit_id: int, body: UpdateHabitRequest, request: Request, db: Session = Depends(get_db)):
-    from datetime import time as t_time
     user_id = get_user_id(request, db)
     habit = db.query(HabitModel).filter(
         HabitModel.habit_id == habit_id, HabitModel.account_id == user_id,
@@ -222,7 +222,7 @@ def update_habit(habit_id: int, body: UpdateHabitRequest, request: Request, db: 
     if "category_id" in fields:
         habit.category_id = body.category_id
     if "reminder_time" in fields:
-        habit.reminder_time = t_time.fromisoformat(body.reminder_time) if body.reminder_time else None
+        habit.reminder_time = parse_time(body.reminder_time, "напоминание")
 
     db.commit()
     return {"ok": True}
@@ -272,9 +272,12 @@ class CreateHabitRequest(BaseModel):
 
 @router.post("/habits", status_code=201)
 def create_habit(body: CreateHabitRequest, request: Request, db: Session = Depends(get_db)):
-    from app.application.habits import CreateHabitUseCase, HabitValidationError
+    from app.application.habits import CreateHabitUseCase
     user_id = get_user_id(request, db)
     start = body.start_date or today_local().isoformat()
+    parse_date(start, "начало")
+    parse_date(body.active_until, "действует до")
+    parse_time(body.reminder_time, "напоминание")
     try:
         habit_id = CreateHabitUseCase(db).execute(
             account_id=user_id,
@@ -294,7 +297,7 @@ def create_habit(body: CreateHabitRequest, request: Request, db: Session = Depen
             unit_label=body.unit_label,
             actor_user_id=user_id,
         )
-    except HabitValidationError as e:
+    except ValueError as e:  # HabitValidationError, RecurrenceRuleValidationError
         raise HTTPException(status_code=400, detail=str(e))
     return {"id": habit_id}
 
@@ -323,24 +326,24 @@ def decrement_habit_today(habit_id: int, request: Request, db: Session = Depends
 
 @router.post("/habits/occurrences/{occurrence_id}/complete")
 def complete_habit_occurrence(occurrence_id: int, request: Request, db: Session = Depends(get_db)):
-    from app.application.habits import CompleteHabitOccurrenceUseCase, HabitValidationError
+    from app.application.habits import CompleteHabitOccurrenceUseCase
     user_id = get_user_id(request, db)
     try:
         CompleteHabitOccurrenceUseCase(db).execute(occurrence_id, user_id, actor_user_id=user_id)
-    except (HabitValidationError, Exception) as e:
+    except ValueError as e:  # ошибки правил; прочее — честная 500 в журнал
         raise HTTPException(status_code=400, detail=str(e))
     return {"ok": True}
 
 
 @router.post("/task-occurrences/{occurrence_id}/complete")
 def complete_task_occurrence(occurrence_id: int, request: Request, db: Session = Depends(get_db)):
-    from app.application.task_templates import CompleteTaskOccurrenceUseCase, TaskTemplateValidationError
+    from app.application.task_templates import CompleteTaskOccurrenceUseCase
     user_id = get_user_id(request, db)
     try:
         CompleteTaskOccurrenceUseCase(db).execute(
             occurrence_id=occurrence_id, account_id=user_id, actor_user_id=user_id
         )
-    except (TaskTemplateValidationError, Exception) as e:
+    except ValueError as e:  # ошибки правил; прочее — честная 500 в журнал
         raise HTTPException(status_code=400, detail=str(e))
     return {"ok": True}
 
@@ -348,12 +351,12 @@ def complete_task_occurrence(occurrence_id: int, request: Request, db: Session =
 @router.post("/task-occurrences/{occurrence_id}/uncomplete")
 def uncomplete_task_occurrence(occurrence_id: int, request: Request, db: Session = Depends(get_db)):
     """Снять выполнение вхождения повторяющейся задачи (undo)."""
-    from app.application.task_templates import UncompleteTaskOccurrenceUseCase, TaskTemplateValidationError
+    from app.application.task_templates import UncompleteTaskOccurrenceUseCase
     user_id = get_user_id(request, db)
     try:
         UncompleteTaskOccurrenceUseCase(db).execute(
             occurrence_id=occurrence_id, account_id=user_id, actor_user_id=user_id
         )
-    except (TaskTemplateValidationError, Exception) as e:
+    except ValueError as e:  # ошибки правил; прочее — честная 500 в журнал
         raise HTTPException(status_code=400, detail=str(e))
     return {"ok": True}

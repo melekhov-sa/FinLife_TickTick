@@ -6,6 +6,7 @@ POST /api/v2/transactions      — create income / expense / transfer
 """
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, HTTPException, Query
 from pydantic import BaseModel
@@ -639,7 +640,7 @@ from calendar import monthrange as _monthrange
 
 class AggregateRequest(BaseModel):
     operation_type: str           # INCOME | EXPENSE
-    period: str                   # year | quarter | month
+    period: Literal["year", "quarter", "month"]  # другое — 422, а не 500
     category_ids: list[int] = []
     wallet_id: int | None = None
 

@@ -29,6 +29,7 @@ from app.infrastructure.db.models import (
     BudgetLine, BudgetMonth, MandatoryCategory,
     OperationOccurrence, OperationTemplateModel,
 )
+from app.api.v2.parsing import parse_month
 from app.application.budget_day import BUDGET_DAY
 from app.application.occurrence_dates import OP_OCC_DATE
 from app.utils.clock import (
@@ -65,6 +66,7 @@ def analytics_category_breakdown(
     user_id = get_user_id(request, db)
     if not period:
         period = _default_period()
+    parse_month(period, "период")  # кривой период — 400, а не 500 в сервисе
     return AnalyticsService(db).get_category_breakdown(user_id, currency, op_type, period)
 
 

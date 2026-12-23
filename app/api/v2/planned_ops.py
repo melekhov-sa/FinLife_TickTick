@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.parsing import parse_amount, parse_date
 from app.application.id_sequence import next_entity_id
 from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel, WalletBalance
 from app.application.occurrence_dates import OP_OCC_DATE, effective_date
@@ -256,13 +257,10 @@ def create_planned_op(body: PlannedOpCreate, request: Request, db: Session = Dep
 
     amount: Decimal | None = None
     if body.amount is not None and body.amount != "":
-        try:
-            amount = Decimal(body.amount)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Некорректная сумма")
+        amount = parse_amount(body.amount)
 
-    active_from = date.fromisoformat(body.active_from) if body.active_from else today_local()
-    active_until = date.fromisoformat(body.active_until) if body.active_until else None
+    active_from = parse_date(body.active_from, "начало") or today_local()
+    active_until = parse_date(body.active_until, "действует до")
 
     _WEEKDAY_NAMES = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
     # Номер берём тем же генератором, что и событийный путь. Если оставить
@@ -324,9 +322,9 @@ def update_planned_op(template_id: int, body: PlannedOpUpdate, request: Request,
     if "title" in fields and body.title is not None:
         t.title = body.title
     if "amount" in fields:
-        t.amount = Decimal(body.amount) if body.amount not in (None, "") else None
+        t.amount = parse_amount(body.amount) if body.amount not in (None, "") else None
     if "active_until" in fields:
-        t.active_until = date.fromisoformat(body.active_until) if body.active_until else None
+        t.active_until = parse_date(body.active_until, "действует до")
     if "wallet_id" in fields:
         t.wallet_id = body.wallet_id
     if "destination_wallet_id" in fields:

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.parsing import parse_date, parse_time
 from app.domain.recurrence import CHAINABLE_FREQ
 from app.infrastructure.db.models import TaskModel, WorkCategory, TaskTemplateModel, TaskOccurrence, RecurrenceRuleModel, TaskProjectTagModel
 from app.application.occurrence_dates import TASK_OCC_DATE, effective_date
@@ -353,11 +354,13 @@ class CreateTaskRequest(BaseModel):
 
 @router.post("/tasks", status_code=201)
 def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends(get_db)):
-    from app.application.tasks_usecases import CreateTaskUseCase, TaskValidationError
+    from app.application.tasks_usecases import CreateTaskUseCase
     user_id = get_user_id(request, db)
 
     if body.mode == "recurring":
-        from app.application.task_templates import CreateTaskTemplateUseCase, TaskTemplateValidationError
+        from app.application.task_templates import CreateTaskTemplateUseCase
+        parse_date(body.start_date, "начало")
+        parse_date(body.active_until, "действует до")
         try:
             template_id = CreateTaskTemplateUseCase(db).execute(
                 account_id=user_id,
@@ -373,7 +376,7 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
                 anchor=body.anchor,
                 actor_user_id=user_id,
             )
-        except TaskTemplateValidationError as e:
+        except ValueError as e:  # TaskTemplateValidationError, RecurrenceRuleValidationError
             raise HTTPException(status_code=400, detail=str(e))
         return {"id": template_id}
 
@@ -381,6 +384,8 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
     # Handle multi-dates
     if body.multi_dates:
         dates = [d.strip() for d in body.multi_dates.split(",") if d.strip()]
+        for d in dates:
+            parse_date(d, "дата задачи")
         ids = []
         for d in dates:
             try:
@@ -394,11 +399,15 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
                     actor_user_id=user_id,
                 )
                 ids.append(task_id)
-            except TaskValidationError as e:
+            except ValueError as e:  # TaskValidationError, DueSpecValidationError
                 raise HTTPException(status_code=400, detail=str(e))
         return {"ids": ids}
 
     # Single task
+    parse_date(body.due_date, "срок")
+    for value, what in ((body.due_time, "время"), (body.due_start_time, "начало окна"),
+                        (body.due_end_time, "конец окна")):
+        parse_time(value, what)
     try:
         task_id = CreateTaskUseCase(db).execute(
             account_id=user_id,
@@ -416,7 +425,7 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
             suggested_expense_category_id=body.suggested_expense_category_id,
             suggested_amount=body.suggested_amount,
         )
-    except TaskValidationError as e:
+    except ValueError as e:  # TaskValidationError, DueSpecValidationError
         raise HTTPException(status_code=400, detail=str(e))
     # Set list_id directly on the read model (not event-sourced)
     if body.list_id is not None:
@@ -571,7 +580,6 @@ class UpdateTaskRequest(BaseModel):
 
 @router.patch("/tasks/{task_id}")
 def update_task(task_id: int, body: UpdateTaskRequest, request: Request, db: Session = Depends(get_db)):
-    from datetime import time as time_type
     user_id = get_user_id(request, db)
     task = db.query(TaskModel).filter(
         TaskModel.task_id == task_id,
@@ -588,7 +596,7 @@ def update_task(task_id: int, body: UpdateTaskRequest, request: Request, db: Ses
         task.note = body.note or None
     if "due_date" in fields:
         if body.due_date:
-            task.due_date = date.fromisoformat(body.due_date)
+            task.due_date = parse_date(body.due_date, "срок")
             task.due_kind = "DATETIME" if task.due_time else "DATE"
         elif task.due_date is not None:
             # Дату можно поменять, но не снять: иначе запрет на создание
@@ -599,7 +607,7 @@ def update_task(task_id: int, body: UpdateTaskRequest, request: Request, db: Ses
             raise HTTPException(status_code=400, detail="У задачи должна быть дата")
     if "due_time" in fields:
         if body.due_time:
-            parsed = time_type.fromisoformat(body.due_time)
+            parsed = parse_time(body.due_time, "время")
             task.due_time = parsed
             if task.due_date:
                 task.due_kind = "DATETIME"

@@ -2,7 +2,7 @@
 Goal use cases - business logic for savings goal operations
 """
 import re
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -15,6 +15,18 @@ from app.readmodels.projectors.goals import GoalsProjector
 class GoalValidationError(ValueError):
     """Ошибка валидации цели"""
     pass
+
+
+def _check_target_amount(raw: str) -> None:
+    """Целевая сумма — неотрицательное число; иначе ошибка правила (400)."""
+    try:
+        ta = Decimal(raw)
+    except (InvalidOperation, ValueError, TypeError):
+        raise GoalValidationError("Неверная целевая сумма") from None
+    if not ta.is_finite():
+        raise GoalValidationError("Неверная целевая сумма")
+    if ta < 0:
+        raise GoalValidationError("Целевая сумма не может быть отрицательной")
 
 
 class CreateGoalUseCase:
@@ -57,9 +69,7 @@ class CreateGoalUseCase:
             )
 
         if target_amount is not None:
-            ta = Decimal(target_amount)
-            if ta < 0:
-                raise GoalValidationError("Целевая сумма не может быть отрицательной")
+            _check_target_amount(target_amount)
 
         goal_id = self._generate_goal_id()
 
@@ -140,9 +150,7 @@ class UpdateGoalUseCase:
 
         if target_amount is not ...:
             if target_amount is not None:
-                ta = Decimal(target_amount)
-                if ta < 0:
-                    raise GoalValidationError("Целевая сумма не может быть отрицательной")
+                _check_target_amount(target_amount)
             changes["target_amount"] = target_amount
 
         if not changes:

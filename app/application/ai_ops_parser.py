@@ -17,6 +17,7 @@ import re
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
+import openai
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -380,7 +381,18 @@ def parse_operations(
                 "proposals": [],
                 "error": "ИИ-ключ не настроен (Настройки → Админ → OpenAI key).",
             }
-        llm_ops = _llm_parse(text, refs, api_key, today.isoformat())
+        try:
+            llm_ops = _llm_parse(text, refs, api_key, today.isoformat())
+        except openai.AuthenticationError:
+            logger.warning("ai-ops: OpenAI отклонил ключ")
+            return {"engine": "llm", "proposals": [],
+                    "error": "ИИ-ключ не подходит — проверьте его в Настройки → Админ."}
+        except openai.APIError:
+            # Сеть, таймаут, лимит, сбой у OpenAI — это не ошибка ввода и не
+            # повод для 500: человек видит причину и может повторить позже
+            logger.warning("ai-ops: OpenAI недоступен", exc_info=True)
+            return {"engine": "llm", "proposals": [],
+                    "error": "ИИ-сервис сейчас недоступен — попробуйте позже."}
         proposals = _validate_and_enrich(llm_ops, refs)
 
     _flag_duplicates(db, account_id, proposals, today)

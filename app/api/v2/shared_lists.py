@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.parsing import parse_date
 from app.application.shared_lists import SharedListService
 from app.infrastructure.db.models import User
 
@@ -213,6 +214,7 @@ def reorder_groups(list_id: int, body: ReorderRequest, request: Request, db: Ses
 @router.post("/lists/{list_id}/items")
 def create_item(list_id: int, body: CreateItemRequest, request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
+    parse_date(body.want_by, "хочу к")
     svc = SharedListService(db)
     result = svc.create_item(user_id, list_id, body.title, **body.model_dump(exclude={"title"}))
     if not result:
@@ -223,6 +225,7 @@ def create_item(list_id: int, body: CreateItemRequest, request: Request, db: Ses
 @router.patch("/lists/items/{item_id}")
 def update_item(item_id: int, body: UpdateItemRequest, request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
+    parse_date(body.want_by, "хочу к")
     svc = SharedListService(db)
     updates = body.model_dump(exclude_unset=True)
     result = svc.update_item(user_id, item_id, **updates)

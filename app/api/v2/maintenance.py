@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
@@ -35,7 +35,7 @@ class MaintenanceOut(BaseModel):
 class MaintenanceCreate(BaseModel):
     title: str
     description: Optional[str] = None
-    interval_days: int
+    interval_days: int = Field(ge=1, le=36500)  # timedelta дальше не уходит
     last_done_date: Optional[date] = None
     notify_days_before: Optional[int] = 3
 
@@ -43,7 +43,7 @@ class MaintenanceCreate(BaseModel):
 class MaintenanceUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
-    interval_days: Optional[int] = None
+    interval_days: Optional[int] = Field(None, ge=1, le=36500)
     notify_days_before: Optional[int] = None
 
 

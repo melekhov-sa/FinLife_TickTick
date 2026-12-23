@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.parsing import parse_time
 from app.infrastructure.db.models import (
     UserNotificationSettings,
     TelegramSettings,
@@ -140,18 +141,8 @@ def save_settings(body: SettingsIn, request: Request, db: Session = Depends(get_
         "email": body.ch_email,
     }
 
-    from datetime import time
-    if body.quiet_start:
-        parts = body.quiet_start.split(":")
-        s.quiet_start = time(int(parts[0]), int(parts[1]))
-    else:
-        s.quiet_start = None
-
-    if body.quiet_end:
-        parts = body.quiet_end.split(":")
-        s.quiet_end = time(int(parts[0]), int(parts[1]))
-    else:
-        s.quiet_end = None
+    s.quiet_start = parse_time(body.quiet_start, "начало тихих часов")
+    s.quiet_end = parse_time(body.quiet_end, "конец тихих часов")
 
     db.commit()
     return {"ok": True}

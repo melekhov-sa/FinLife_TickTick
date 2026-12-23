@@ -19,8 +19,8 @@ router = APIRouter()
 @router.get("/budget")
 def budget_summary(
     request: Request,
-    year: int | None = Query(None),
-    month: int | None = Query(None),
+    year: int | None = Query(None, ge=1970, le=2100),
+    month: int | None = Query(None, ge=1, le=12),
     db: Session = Depends(get_db),
 ):
     # Та же сводка, что у Telegram-бота (/budget) — расчёт один.
@@ -36,10 +36,10 @@ def budget_matrix(
     request: Request,
     grain: str = Query("month"),
     range_count: int = Query(4, ge=1, le=12),
-    year: int | None = Query(None),
-    month: int | None = Query(None),
+    year: int | None = Query(None, ge=1970, le=2100),
+    month: int | None = Query(None, ge=1, le=12),
     variant_id: int | None = Query(None),
-    avg_months: int = Query(0),
+    avg_months: int = Query(0, ge=0, le=36),
     show_hidden: bool = Query(False),
     db: Session = Depends(get_db),
 ):
@@ -211,7 +211,7 @@ class SaveGoalPlanRequest(BaseModel):
 def clear_goal_plan(
     request: Request,
     goal_id: int = Query(...),
-    year: int = Query(...),
+    year: int = Query(..., ge=1970, le=2100),
     month: int = Query(..., ge=1, le=12),
     variant_id: int | None = Query(None),
     plan_type: str = Query("goal"),
@@ -393,7 +393,7 @@ def toggle_closure(body: ClosureToggleBody, request: Request, db: Session = Depe
 def other_breakdown(
     request: Request,
     kind: str = Query(..., pattern="^(INCOME|EXPENSE)$"),
-    year: int = Query(...),
+    year: int = Query(..., ge=1970, le=2100),
     month: int = Query(..., ge=1, le=12),
     variant_id: int | None = Query(None),
     db: Session = Depends(get_db),

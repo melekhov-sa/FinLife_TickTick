@@ -6,13 +6,14 @@ DELETE /api/v2/events/occurrences/{id}             — cancel occurrence
 POST   /api/v2/events/occurrences/{id}/duplicate   — duplicate occurrence
 POST   /api/v2/events/occurrences/{id}/reschedule  — reschedule a single occurrence
 """
-from datetime import date, time as t_time, timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.parsing import parse_date, parse_time
 from app.application.occurrence_generator import OccurrenceGenerator
 from app.infrastructure.db.models import EventOccurrenceModel, CalendarEventModel, WorkCategory
 from app.infrastructure.db.session import get_db
@@ -360,11 +361,11 @@ def update_occurrence(
     if "category_id" in fields:
         evt.category_id = body.category_id
     if "start_date" in fields and body.start_date:
-        occ.start_date = date.fromisoformat(body.start_date)
+        occ.start_date = parse_date(body.start_date, "дата")
     if "start_time" in fields:
-        occ.start_time = t_time.fromisoformat(body.start_time) if body.start_time else None
+        occ.start_time = parse_time(body.start_time, "время")
     if "end_date" in fields:
-        occ.end_date = date.fromisoformat(body.end_date) if body.end_date else None
+        occ.end_date = parse_date(body.end_date, "дата окончания")
     if "birth_year" in fields:
         evt.birth_year = body.birth_year
 
@@ -609,9 +610,9 @@ def update_event(event_id: int, body: UpdateEventRequest, request: Request, db: 
             raise HTTPException(400, f"completion_mode must be one of: {COMPLETION_MODES}")
         event.completion_mode = body.completion_mode
     if "default_start_time" in fields:
-        event.default_start_time = t_time.fromisoformat(body.default_start_time) if body.default_start_time else None
+        event.default_start_time = parse_time(body.default_start_time, "время начала")
     if "default_end_time" in fields:
-        event.default_end_time = t_time.fromisoformat(body.default_end_time) if body.default_end_time else None
+        event.default_end_time = parse_time(body.default_end_time, "время окончания")
     db.commit()
     return {"ok": True}
 

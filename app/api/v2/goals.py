@@ -552,7 +552,7 @@ class GoalMonthBreakdown(BaseModel):
 def goal_month_breakdown(
     request: Request,
     goal_id: int = Query(...),
-    year: int = Query(...),
+    year: int = Query(..., ge=1970, le=2100),
     month: int = Query(..., ge=1, le=12),
     db: Session = Depends(get_db),
 ):
