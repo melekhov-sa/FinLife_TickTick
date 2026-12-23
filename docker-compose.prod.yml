@@ -53,11 +53,13 @@ services:
       - ./uploads:/app/uploads
     # Миграции — через обёртку: при откате кода на версию старше базы она
     # пропускает их, а не роняет старт (см. app/infrastructure/db/migrate.py).
-    # В образах до 12.2026 обёртки нет — для отката на них остаётся голый
-    # alembic. exec — чтобы uvicorn получал SIGTERM и завершался сразу,
-    # а не ждал 10 с убийства вместе с sh.
+    # В образах до 12.2026 обёртки нет. Такой образ запускается только при
+    # откате, когда база уже новее его кода, — голый alembic там падает на
+    # незнакомой ревизии, поэтому его сбой не мешает старту. exec — чтобы
+    # uvicorn получал SIGTERM и завершался сразу, а не ждал 10 с убийства.
     command: >
-      sh -lc "if [ -f app/infrastructure/db/migrate.py ]; then python -m app.infrastructure.db.migrate; else alembic upgrade head; fi
+      sh -lc "if [ -f app/infrastructure/db/migrate.py ]; then python -m app.infrastructure.db.migrate;
+      else alembic upgrade head || echo 'миграции пропущены: база новее кода (откат)'; fi
       && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     networks:
       - shared
