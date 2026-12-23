@@ -28,7 +28,7 @@ export function MobileNav({
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [quickExpenseOpen, setQuickExpenseOpen] = useState(false);
   const keyboardOpen = useKeyboardVisible();
-  useRotationGuard('nav[aria-label="Основная навигация"]');
+  useRotationGuard();
 
   // Свайп от левой кромки экрана открывает меню «Ещё» (как в TickTick)
   const drawerOpenRef = useRef(drawerOpen);
