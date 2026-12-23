@@ -12,9 +12,41 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.infrastructure.db.session import Base
 
 
+# ── Прогон на Postgres (CI-джоб «Тесты бэкенда на Postgres») ─────────────
+# Обычно тесты идут на SQLite в памяти. С TEST_DATABASE_URL тесты, которые
+# берут базу из db_session/db_engine, идут на настоящем Postgres: схема — из
+# миграций (alembic upgrade head до запуска, как на проде: там же
+# последовательности вроде task_id_seq), каждый тест — в своей транзакции,
+# которая откатывается. commit() в коде лишь закрывает точку сохранения.
+# Тесты со своими SQLite-движками в этом прогоне не нужны — их отбрасываем.
+PG_URL = os.environ.get("TEST_DATABASE_URL", "")
+
+
+def pytest_collection_modifyitems(config, items):
+    if not PG_URL:
+        return
+    keep, drop = [], []
+    for item in items:
+        uses_db = {"db_session", "db_engine"} & set(getattr(item, "fixturenames", ()))
+        (keep if uses_db else drop).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep
+
+
+@pytest.fixture(scope="session")
+def _pg_engine():
+    engine = create_engine(PG_URL)
+    yield engine
+    engine.dispose()
+
+
 @pytest.fixture
-def db_engine():
-    """Create in-memory SQLite engine for tests, with JSONB→JSON mapping."""
+def db_engine(request):
+    """In-memory SQLite (JSONB→JSON) — или Postgres при TEST_DATABASE_URL."""
+    if PG_URL:
+        yield request.getfixturevalue("_pg_engine")
+        return
     engine = create_engine("sqlite:///:memory:")
     # SQLite doesn't support JSONB — remap to JSON for tests
     @event.listens_for(engine, "connect")
@@ -34,6 +66,17 @@ def db_engine():
 @pytest.fixture
 def db_session(db_engine) -> Session:
     """Create database session for tests"""
+    if PG_URL:
+        conn = db_engine.connect()
+        outer = conn.begin()
+        session = Session(bind=conn, join_transaction_mode="create_savepoint")
+        try:
+            yield session
+        finally:
+            session.close()
+            outer.rollback()
+            conn.close()
+        return
     SessionLocal = sessionmaker(bind=db_engine)
     session = SessionLocal()
     try:

@@ -7,7 +7,8 @@ name: Тесты и сборка
 
 on:
   push:
-    branches: [main]
+    # ci/** — ветки для отладки самого CI: проверить новый шаг, не краснея main.
+    branches: [main, "ci/**"]
   pull_request:
   workflow_dispatch:
 
@@ -61,7 +62,55 @@ jobs:
       # Отдельной базы не нужно: conftest поднимает SQLite в памяти
       # и подменяет JSONB на JSON.
       - name: pytest
-        run: pytest
+        run: pytest --junitxml=pytest-report.xml
+
+      # Логи CI видны только администраторам репозитория, аннотации — всем.
+      - name: Упавшие тесты — в аннотации
+        if: failure()
+        run: python scripts/ci_junit_annotations.py pytest-report.xml "SQLite"
+
+  # Те же тесты на настоящем Postgres 16, как на проде. SQLite прятал
+  # баги: время без пояса (naive/aware → 500 на проде), последовательности
+  # id, полнотекстовый поиск. Схема — из миграций, как на сервере; тесты со
+  # своими SQLite-движками здесь не запускаются (см. tests/conftest.py).
+  backend-postgres:
+    name: Тесты бэкенда на Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: finlife
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: finlife_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U finlife -d finlife_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PG_TEST_URL: postgresql+psycopg://finlife:ci-only-password@localhost:5432/finlife_test
+      SECRET_KEY: ci-only-secret-key-not-for-prod-xxxxxxxxxxxxxxxxxxxxxxxx
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Установить зависимости
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Схема из миграций (как на проде)
+        run: DATABASE_URL="$PG_TEST_URL" alembic upgrade head
+
+      - name: pytest на Postgres
+        run: TEST_DATABASE_URL="$PG_TEST_URL" pytest --junitxml=pytest-pg-report.xml
+
+      - name: Упавшие тесты — в аннотации
+        if: failure()
+        run: python scripts/ci_junit_annotations.py pytest-pg-report.xml "Postgres"
 
   frontend:
     name: Типы и сборка фронта

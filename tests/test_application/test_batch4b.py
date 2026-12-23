@@ -3,6 +3,8 @@ Batch 4B tests:
   Fix 1 — _generate_id: monotonic on SQLite fallback, sequence on PG (skipped in test env)
   Fix 2 — per-user upload quota enforced in file_utils helper
 """
+import os
+
 import pytest
 from datetime import datetime, timezone
 
@@ -21,7 +23,11 @@ _NOW = datetime(2026, 4, 18, 12, 0, 0, tzinfo=timezone.utc)
 # Fix 1: _generate_id monotonicity (SQLite fallback)
 # ---------------------------------------------------------------------------
 
+_ON_PG = bool(os.environ.get("TEST_DATABASE_URL"))
+
+
 class TestGenerateId:
+    @pytest.mark.skipif(_ON_PG, reason="путь SQLite; на Postgres — test_pg_uses_nextval")
     def test_sqlite_fallback_starts_at_1_when_no_events(self, db_session):
         """SQLite fallback path returns 1 on empty event_log."""
         from app.application.tasks_usecases import CreateTaskUseCase
@@ -29,13 +35,14 @@ class TestGenerateId:
         assert db_session.bind.dialect.name == "sqlite"
         assert uc._generate_id() == 1
 
-    @pytest.mark.skipif(
-        True,  # always skip — requires a live PG connection with task_id_seq
-        reason="PostgreSQL sequence test requires a live PG connection",
-    )
+    @pytest.mark.skipif(not _ON_PG, reason="нужен Postgres (CI-джоб на Postgres)")
     def test_pg_uses_nextval(self, db_session):
-        """Placeholder — would test nextval('task_id_seq') on a real PG session."""
-        pass
+        """На Postgres номер берётся из последовательности task_id_seq
+        (создаётся миграцией) и растёт с каждым вызовом."""
+        from app.application.tasks_usecases import CreateTaskUseCase
+        uc = CreateTaskUseCase(db_session)
+        first, second = uc._generate_id(), uc._generate_id()
+        assert second == first + 1
 
 
 # ---------------------------------------------------------------------------
