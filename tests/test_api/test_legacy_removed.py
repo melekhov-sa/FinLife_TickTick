@@ -8,10 +8,13 @@ v1 JSON API, статика и серверные сессии.
 кто-то вернёт v1-роутер или сессии — упадёт.
 """
 from app.main import app
+from tests.routes_helper import flat_routes
 
 
 def _paths():
-    return {getattr(r, "path", "") for r in app.routes}
+    paths = {r.path or "" for r in flat_routes(app.routes)}
+    assert len(paths) > 200, "сломан обход маршрутов — тест проверял бы пустоту"
+    return paths
 
 
 def test_v1_routes_are_gone():

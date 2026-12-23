@@ -5,10 +5,13 @@
 месте, иначе окно откроется с пустым разделом «Файлы».
 """
 from app.api.v2 import router
+from tests.routes_helper import flat_routes
 
 
 def _paths() -> set[str]:
-    return {r.path for r in router.routes}
+    paths = {r.path or "" for r in flat_routes(router.routes)}
+    assert len(paths) > 200, "сломан обход маршрутов — тест проверял бы пустоту"
+    return paths
 
 
 class TestAttachmentEndpoints:

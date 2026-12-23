@@ -65,7 +65,7 @@ def _serialize_group(group: dict) -> dict:
 @router.get("/plan")
 def get_plan(
     request: Request,
-    tab: str = Query("active", regex="^(active|done|archive)$"),
+    tab: str = Query("active", pattern="^(active|done|archive)$"),
     range: int = Query(7),
     start_date: str = Query(None),
     db: Session = Depends(get_db),

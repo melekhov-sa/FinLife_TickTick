@@ -13,10 +13,9 @@
 import inspect
 import re
 
-from fastapi.routing import APIRoute
-
 from app.api.v2.deps import get_user_id
 from app.main import app
+from tests.routes_helper import api_routes
 
 # Любой из этих вызовов в обработчике (или в его внутренней _функции)
 # означает проверку входа.
@@ -34,7 +33,11 @@ PUBLIC = {
 
 
 def _v2_routes():
-    return [r for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/api/v2")]
+    routes = [r for r in api_routes(app.routes) if r.path.startswith("/api/v2")]
+    # Страж, который видит ноль адресов, проходит всегда — так уже было при
+    # обновлении FastAPI (роутеры стали вложенными). Адресов сейчас ~290.
+    assert len(routes) > 200, f"найдено всего {len(routes)} маршрутов /api/v2 — сломан обход"
+    return routes
 
 
 def _depends_on_get_user_id(dependant) -> bool:
@@ -62,7 +65,7 @@ def test_every_v2_endpoint_checks_auth_or_is_listed_public():
         for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
             if (method, route.path) in PUBLIC:
                 continue
-            if _depends_on_get_user_id(route.dependant) or _checks_auth(route.endpoint):
+            if _depends_on_get_user_id(route.original_route.dependant) or _checks_auth(route.endpoint):
                 continue
             unguarded.append(f"{method} {route.path}  ({route.endpoint.__module__}.{route.endpoint.__name__})")
     assert not unguarded, "Эндпоинты без проверки входа:\n" + "\n".join(unguarded)

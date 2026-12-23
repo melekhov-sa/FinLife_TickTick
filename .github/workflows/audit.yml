@@ -55,24 +55,9 @@ jobs:
           python-version: "3.11"
       - name: Установить pip-audit
         run: pip install pip-audit==2.10.1
-      # Известные и разобранные — пропускаем, чтобы проверка ловила новое.
-      # Каждый пункт закрывается только мажорным обновлением; задача в плане
-      # (блок 1, «FastAPI + starlette 1.x, cryptography 48+»). Закрыли —
-      # убрать строку отсюда.
-      #   starlette 0.52 → нужен 1.x, а значит FastAPI 0.129 → свежий:
-      #     PYSEC-2026-161, -248, -249, -2280, -2281
-      #   cryptography 46 → 48–50: PKCS7-расшифровка и проверка цепочек
-      #     X.509 (мы их не используем), OpenSSL внутри wheel:
-      #     PYSEC-2026-3552, -3553, -3554, GHSA-537c-gmf6-5ccf
+      # Исключений нет: последние 9 (starlette 0.52, cryptography 46) закрыты
+      # обновлением до FastAPI 0.168 / starlette 1.x / cryptography 51.
+      # Если появится уязвимость, которую нельзя закрыть сразу, — добавить
+      # --ignore-vuln <id> с комментарием: почему и чем закроем.
       - name: pip-audit
-        run: >-
-          pip-audit -r requirements.txt --progress-spinner off
-          --ignore-vuln PYSEC-2026-161
-          --ignore-vuln PYSEC-2026-248
-          --ignore-vuln PYSEC-2026-249
-          --ignore-vuln PYSEC-2026-2280
-          --ignore-vuln PYSEC-2026-2281
-          --ignore-vuln PYSEC-2026-3552
-          --ignore-vuln PYSEC-2026-3553
-          --ignore-vuln PYSEC-2026-3554
-          --ignore-vuln GHSA-537c-gmf6-5ccf
+        run: pip-audit -r requirements.txt --progress-spinner off
