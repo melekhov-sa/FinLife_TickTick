@@ -123,7 +123,6 @@ class CreateOperationTemplateUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         OperationTemplatesProjector(self.db).run(account_id, event_types=["operation_template_created"])
         return template_id
 
@@ -224,7 +223,6 @@ class UpdateOperationTemplateUseCase:
                     payload=payload,
                     actor_user_id=actor_user_id,
                 )
-                self.db.commit()
                 OperationTemplatesProjector(self.db).run(account_id, event_types=["operation_template_updated"])
             return None
 
@@ -245,7 +243,6 @@ class UpdateOperationTemplateUseCase:
                 payload=payload,
                 actor_user_id=actor_user_id,
             )
-            self.db.commit()
             OperationTemplatesProjector(self.db).run(account_id, event_types=["operation_template_updated"])
             return None
 
@@ -300,7 +297,6 @@ class UpdateOperationTemplateUseCase:
             actor_user_id=actor_user_id,
         )
 
-        self.db.commit()
         OperationTemplatesProjector(self.db).run(
             account_id,
             event_types=["operation_template_updated", "operation_template_closed", "operation_template_created"],
@@ -330,7 +326,6 @@ class ArchiveOperationTemplateUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         OperationTemplatesProjector(self.db).run(account_id, event_types=["operation_template_archived"])
 
 
@@ -356,7 +351,6 @@ class UnarchiveOperationTemplateUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         OperationTemplatesProjector(self.db).run(account_id, event_types=["operation_template_unarchived"])
 
 
@@ -442,7 +436,6 @@ class ConfirmOperationOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         OperationTemplatesProjector(self.db).run(account_id, event_types=["operation_occurrence_confirmed"])
         return transaction_id
 
@@ -469,5 +462,4 @@ class SkipOperationOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         OperationTemplatesProjector(self.db).run(account_id, event_types=["operation_occurrence_skipped"])

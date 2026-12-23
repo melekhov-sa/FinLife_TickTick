@@ -46,7 +46,16 @@ class WorkCategoriesProjector(BaseProjector):
         if not cat:
             return
         if "title" in payload:
-            cat.title = payload["title"]
+            taken = self.db.query(WorkCategory.category_id).filter(
+                WorkCategory.account_id == cat.account_id,
+                WorkCategory.title == payload["title"],
+                WorkCategory.category_id != cat.category_id,
+            ).first()
+            # Имя занято (старое событие из журнала, до проверки в use case) —
+            # переименование пропускаем: упав, проектор застрял бы на нём
+            # навсегда, и все следующие правки категорий не применялись бы.
+            if not taken:
+                cat.title = payload["title"]
         if "emoji" in payload:
             cat.emoji = payload["emoji"]
 

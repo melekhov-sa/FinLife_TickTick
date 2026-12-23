@@ -13,6 +13,7 @@ from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import TransactionFeed, WalletBalance, GoalInfo, GoalWalletBalance, CategoryInfo, EventLog
 from app.domain.transaction import Transaction
 from app.domain.wallet import WALLET_TYPE_SAVINGS, WALLET_TYPE_REGULAR, WALLET_TYPE_CREDIT
+from app.readmodels.projectors.base import one_save
 from app.readmodels.projectors.wallet_balances import WalletBalancesProjector
 from app.readmodels.projectors.transactions_feed import TransactionsFeedProjector
 from app.readmodels.projectors.goal_wallet_balances import GoalWalletBalancesProjector
@@ -132,7 +133,6 @@ class CreateTransactionUseCase:
             idempotency_key=f"transaction-{transaction_id}"
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
         return transaction_id
@@ -212,7 +212,6 @@ class CreateTransactionUseCase:
             idempotency_key=f"transaction-{transaction_id}"
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
         return transaction_id
@@ -364,7 +363,6 @@ class CreateTransactionUseCase:
             idempotency_key=f"transaction-{transaction_id}"
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
         return transaction_id
@@ -447,26 +445,27 @@ class CreateTransactionUseCase:
     def _run_projectors(self, account_id: int):
         """Запустить projector'ы: балансы + лента + цели"""
         _TX_EVENTS = ["transaction_created", "transaction_updated"]
-        WalletBalancesProjector(self.db).run(
-            account_id,
-            event_types=_TX_EVENTS,
-        )
-        TransactionsFeedProjector(self.db).run(
-            account_id,
-            event_types=_TX_EVENTS,
-        )
-        GoalWalletBalancesProjector(self.db).run(
-            account_id,
-            event_types=_TX_EVENTS + ["transaction_cancelled", "wallet_created"],
-        )
-        XpProjector(self.db).run(
-            account_id,
-            event_types=["transaction_created"],
-        )
-        ActivityProjector(self.db).run(
-            account_id,
-            event_types=["transaction_created"],
-        )
+        with one_save(self.db):
+            WalletBalancesProjector(self.db).run(
+                account_id,
+                event_types=_TX_EVENTS,
+            )
+            TransactionsFeedProjector(self.db).run(
+                account_id,
+                event_types=_TX_EVENTS,
+            )
+            GoalWalletBalancesProjector(self.db).run(
+                account_id,
+                event_types=_TX_EVENTS + ["transaction_cancelled", "wallet_created"],
+            )
+            XpProjector(self.db).run(
+                account_id,
+                event_types=["transaction_created"],
+            )
+            ActivityProjector(self.db).run(
+                account_id,
+                event_types=["transaction_created"],
+            )
 
 
 class UpdateTransactionUseCase:
@@ -567,16 +566,16 @@ class UpdateTransactionUseCase:
             actor_user_id=actor_user_id,
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
     def _run_projectors(self, account_id: int):
         _TX_EVENTS = ["transaction_created", "transaction_updated"]
-        WalletBalancesProjector(self.db).run(account_id, event_types=_TX_EVENTS)
-        TransactionsFeedProjector(self.db).run(account_id, event_types=_TX_EVENTS)
-        GoalWalletBalancesProjector(self.db).run(
-            account_id, event_types=_TX_EVENTS + ["transaction_cancelled", "wallet_created"],
-        )
+        with one_save(self.db):
+            WalletBalancesProjector(self.db).run(account_id, event_types=_TX_EVENTS)
+            TransactionsFeedProjector(self.db).run(account_id, event_types=_TX_EVENTS)
+            GoalWalletBalancesProjector(self.db).run(
+                account_id, event_types=_TX_EVENTS + ["transaction_cancelled", "wallet_created"],
+            )
 
 
 class CancelTransactionUseCase:
@@ -614,13 +613,13 @@ class CancelTransactionUseCase:
             actor_user_id=actor_user_id,
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
     def _run_projectors(self, account_id: int):
         _TX_EVENTS = ["transaction_created", "transaction_updated", "transaction_cancelled"]
-        WalletBalancesProjector(self.db).run(account_id, event_types=_TX_EVENTS)
-        TransactionsFeedProjector(self.db).run(account_id, event_types=_TX_EVENTS)
-        GoalWalletBalancesProjector(self.db).run(
-            account_id, event_types=_TX_EVENTS + ["wallet_created"],
-        )
+        with one_save(self.db):
+            WalletBalancesProjector(self.db).run(account_id, event_types=_TX_EVENTS)
+            TransactionsFeedProjector(self.db).run(account_id, event_types=_TX_EVENTS)
+            GoalWalletBalancesProjector(self.db).run(
+                account_id, event_types=_TX_EVENTS + ["wallet_created"],
+            )

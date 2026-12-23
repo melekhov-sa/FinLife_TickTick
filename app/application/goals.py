@@ -80,7 +80,6 @@ class CreateGoalUseCase:
             idempotency_key=f"goal-create-{account_id}-{goal_id}"
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
         return goal_id
@@ -158,7 +157,6 @@ class UpdateGoalUseCase:
             actor_user_id=actor_user_id
         )
 
-        self.db.commit()
 
         projector = GoalsProjector(self.db)
         projector.run(account_id, event_types=["goal_updated"])
@@ -195,7 +193,6 @@ class ArchiveGoalUseCase:
             actor_user_id=actor_user_id
         )
 
-        self.db.commit()
 
         projector = GoalsProjector(self.db)
         projector.run(account_id, event_types=["goal_archived"])
@@ -229,7 +226,6 @@ class UnarchiveGoalUseCase:
             actor_user_id=actor_user_id
         )
 
-        self.db.commit()
 
         projector = GoalsProjector(self.db)
         projector.run(account_id, event_types=["goal_unarchived"])

@@ -6,6 +6,7 @@ from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import HabitModel, HabitOccurrence, EventLog
 from app.domain.habit import Habit
 from app.domain.habit_occurrence import HabitOccurrenceEvent
+from app.readmodels.projectors.base import one_save
 from app.readmodels.projectors.habits import HabitsProjector
 from app.readmodels.projectors.xp import XpProjector
 from app.readmodels.projectors.activity import ActivityProjector
@@ -97,7 +98,6 @@ class CreateHabitUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         HabitsProjector(self.db).run(account_id, event_types=["habit_created"])
         OccurrenceGenerator(self.db).generate_habit_occurrences(account_id)
         return habit_id
@@ -133,7 +133,6 @@ class ArchiveHabitUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         HabitsProjector(self.db).run(account_id, event_types=["habit_archived"])
 
 
@@ -159,7 +158,6 @@ class UnarchiveHabitUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         HabitsProjector(self.db).run(account_id, event_types=["habit_unarchived"])
 
 
@@ -200,11 +198,11 @@ class ToggleHabitOccurrenceUseCase:
             account_id=account_id, event_type=event_type,
             payload=payload, actor_user_id=actor_user_id,
         )
-        self.db.commit()
-        HabitsProjector(self.db).run(account_id, event_types=[event_type])
-        if event_type == "habit_occurrence_completed":
-            XpProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
-            ActivityProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
+        with one_save(self.db):
+            HabitsProjector(self.db).run(account_id, event_types=[event_type])
+            if event_type == "habit_occurrence_completed":
+                XpProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
+                ActivityProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
         return new_status
 
 
@@ -230,10 +228,10 @@ class CompleteHabitOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
-        HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
-        XpProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
-        ActivityProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
+        with one_save(self.db):
+            HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
+            XpProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
+            ActivityProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
 
 
 def _get_or_create_today_occ(db: Session, habit_id: int, account_id: int) -> HabitOccurrence:
@@ -286,11 +284,11 @@ class IncrementHabitCountUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
-        HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_count_changed"])
-        if payload["status"] == "DONE":
-            XpProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
-            ActivityProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
+        with one_save(self.db):
+            HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_count_changed"])
+            if payload["status"] == "DONE":
+                XpProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
+                ActivityProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
         return {"count": new_count, "target": target, "done": payload["status"] == "DONE"}
 
 
@@ -326,7 +324,6 @@ class DecrementHabitCountUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_count_changed"])
         return {"count": new_count, "target": target, "done": payload["status"] == "DONE"}
 
@@ -353,7 +350,6 @@ class SkipHabitOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_skipped"])
 
 
@@ -379,7 +375,6 @@ class ResetHabitOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_reset"])
 
 

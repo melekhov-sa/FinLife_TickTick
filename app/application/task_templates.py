@@ -6,6 +6,7 @@ from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import TaskTemplateModel, TaskOccurrence
 from app.domain.task_template import TaskTemplate
 from app.domain.task_occurrence import TaskOccurrenceEvent
+from app.readmodels.projectors.base import one_save
 from app.readmodels.projectors.task_templates import TaskTemplatesProjector
 from app.readmodels.projectors.xp import XpProjector
 from app.readmodels.projectors.activity import ActivityProjector
@@ -93,7 +94,6 @@ class CreateTaskTemplateUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         TaskTemplatesProjector(self.db).run(account_id, event_types=["task_template_created"])
         if chained:
             # Генератор такие шаблоны не обслуживает, поэтому первое звено
@@ -134,10 +134,10 @@ class CompleteTaskOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
-        TaskTemplatesProjector(self.db).run(account_id, event_types=["task_occurrence_completed"])
-        XpProjector(self.db).run(account_id, event_types=["task_occurrence_completed"])
-        ActivityProjector(self.db).run(account_id, event_types=["task_occurrence_completed"])
+        with one_save(self.db):
+            TaskTemplatesProjector(self.db).run(account_id, event_types=["task_occurrence_completed"])
+            XpProjector(self.db).run(account_id, event_types=["task_occurrence_completed"])
+            ActivityProjector(self.db).run(account_id, event_types=["task_occurrence_completed"])
         # Цепочечное повторение: следующая задача отмеряется от этого закрытия.
         # Строго после проекторов — им нужно успеть проставить completed_at.
         ensure_next_after_completion(self.db, account_id, occurrence_id)
@@ -165,7 +165,6 @@ class SkipTaskOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         TaskTemplatesProjector(self.db).run(account_id, event_types=["task_occurrence_skipped"])
 
 
@@ -193,5 +192,4 @@ class UncompleteTaskOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         TaskTemplatesProjector(self.db).run(account_id, event_types=["task_occurrence_uncompleted"])

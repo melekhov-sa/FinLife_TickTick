@@ -175,7 +175,6 @@ class CreateCategoryUseCase:
             idempotency_key=f"category-create-{account_id}-{category_id}"
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
         return category_id
@@ -266,7 +265,6 @@ class UpdateCategoryUseCase:
             actor_user_id=actor_user_id
         )
 
-        self.db.commit()
 
         projector = CategoriesProjector(self.db)
         projector.run(account_id, event_types=["category_updated"])
@@ -310,7 +308,6 @@ class ArchiveCategoryUseCase:
             idempotency_key=f"category-archive-{account_id}-{category_id}"
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
     def _run_projectors(self, account_id: int):
@@ -356,7 +353,6 @@ class UnarchiveCategoryUseCase:
             idempotency_key=f"category-unarchive-{account_id}-{category_id}"
         )
 
-        self.db.commit()
         self._run_projectors(account_id)
 
     def _run_projectors(self, account_id: int):

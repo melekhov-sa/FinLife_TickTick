@@ -9,6 +9,7 @@ from sqlalchemy import func
 from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import WalletBalance
 from app.domain.wallet import Wallet, WALLET_TYPE_REGULAR, WALLET_TYPE_CREDIT, WALLET_TYPE_SAVINGS
+from app.readmodels.projectors.base import one_save
 from app.readmodels.projectors.wallet_balances import WalletBalancesProjector
 from app.readmodels.projectors.goal_wallet_balances import GoalWalletBalancesProjector
 
@@ -149,12 +150,13 @@ class CreateWalletUseCase:
     def _run_projectors(self, account_id: int, wallet_type: str = "REGULAR"):
         """Запустить projectors для обновления read models"""
         projector = WalletBalancesProjector(self.db)
-        projector.run(account_id, event_types=["wallet_created"])
-        if wallet_type == WALLET_TYPE_SAVINGS:
-            GoalWalletBalancesProjector(self.db).run(
-                account_id,
-                event_types=["wallet_created"]
-            )
+        with one_save(self.db):
+            projector.run(account_id, event_types=["wallet_created"])
+            if wallet_type == WALLET_TYPE_SAVINGS:
+                GoalWalletBalancesProjector(self.db).run(
+                    account_id,
+                    event_types=["wallet_created"]
+                )
 
 
 class RenameWalletUseCase:
@@ -195,7 +197,6 @@ class RenameWalletUseCase:
             actor_user_id=actor_user_id
         )
 
-        self.db.commit()
 
         projector = WalletBalancesProjector(self.db)
         projector.run(account_id, event_types=["wallet_renamed"])
@@ -235,7 +236,6 @@ class ArchiveWalletUseCase:
             idempotency_key=f"wallet-archive-{account_id}-{wallet_id}"
         )
 
-        self.db.commit()
 
         projector = WalletBalancesProjector(self.db)
         projector.run(account_id, event_types=["wallet_archived"])
@@ -274,7 +274,6 @@ class UnarchiveWalletUseCase:
             actor_user_id=actor_user_id
         )
 
-        self.db.commit()
 
         projector = WalletBalancesProjector(self.db)
         projector.run(account_id, event_types=["wallet_unarchived"])

@@ -12,6 +12,7 @@ from app.infrastructure.db.models import (
 )
 from app.domain.event import CalendarEvent
 from app.domain.event_occurrence import EventOccurrenceEvent
+from app.readmodels.projectors.base import one_save
 from app.readmodels.projectors.events import EventsProjector
 from app.readmodels.projectors.activity import ActivityProjector
 from app.readmodels.projectors.xp import XpProjector
@@ -203,7 +204,6 @@ class CreateEventUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["calendar_event_created"])
 
         if freq:
@@ -257,7 +257,6 @@ class UpdateEventUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["calendar_event_updated"])
 
 
@@ -283,7 +282,6 @@ class DeactivateEventUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["calendar_event_deactivated"])
 
 
@@ -309,7 +307,6 @@ class ReactivateEventUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["calendar_event_reactivated"])
 
 
@@ -374,7 +371,6 @@ class CreateEventOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_occurrence_created"])
 
         # Copy default reminders to occurrence reminders
@@ -428,7 +424,6 @@ class UpdateEventOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_occurrence_updated"])
 
 
@@ -463,10 +458,10 @@ class CompleteEventOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
-        EventsProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
-        ActivityProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
-        XpProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
+        with one_save(self.db):
+            EventsProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
+            ActivityProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
+            XpProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
 
 
 class CancelEventOccurrenceUseCase:
@@ -491,7 +486,6 @@ class CancelEventOccurrenceUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_occurrence_cancelled"])
 
 
@@ -529,7 +523,6 @@ class CreateDefaultReminderUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_default_reminder_created"])
 
 
@@ -546,7 +539,6 @@ class DeleteDefaultReminderUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_default_reminder_deleted"])
 
 
@@ -581,7 +573,6 @@ class CreateFilterPresetUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_filter_preset_created"])
 
 
@@ -613,7 +604,6 @@ class SelectFilterPresetUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_filter_preset_updated"])
 
 
@@ -630,7 +620,6 @@ class DeleteFilterPresetUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         EventsProjector(self.db).run(account_id, event_types=["event_filter_preset_deleted"])
 
 

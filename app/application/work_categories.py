@@ -39,7 +39,6 @@ class CreateWorkCategoryUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
 
         WorkCategoriesProjector(self.db).run(account_id, event_types=["work_category_created"])
         return category_id
@@ -71,6 +70,15 @@ class UpdateWorkCategoryUseCase:
             title = title.strip()
             if not title:
                 raise WorkCategoryValidationError("Название не может быть пустым")
+            # Проверка до записи в журнал: иначе проектор упадёт на уникальном
+            # (account_id, title), а событие застрянет в журнале
+            taken = self.db.query(WorkCategory.category_id).filter(
+                WorkCategory.account_id == account_id,
+                WorkCategory.title == title,
+                WorkCategory.category_id != category_id,
+            ).first()
+            if taken:
+                raise WorkCategoryValidationError(f"Категория '{title}' уже существует")
             changes["title"] = title
         if emoji is not ...:
             changes["emoji"] = emoji
@@ -85,7 +93,6 @@ class UpdateWorkCategoryUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         WorkCategoriesProjector(self.db).run(account_id, event_types=["work_category_updated"])
 
 
@@ -111,7 +118,6 @@ class UnarchiveWorkCategoryUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         WorkCategoriesProjector(self.db).run(account_id, event_types=["work_category_unarchived"])
 
 
@@ -137,5 +143,4 @@ class ArchiveWorkCategoryUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         WorkCategoriesProjector(self.db).run(account_id, event_types=["work_category_archived"])

@@ -25,7 +25,7 @@ from app.infrastructure.db.models import (
 )
 from app.infrastructure.db.session import get_db
 from app.main import app
-from app.utils.clock import today_local
+from app.utils.clock import now_local, today_local
 from tests.routes_helper import api_routes
 
 ADMIN = 1
@@ -54,13 +54,22 @@ class ApiClient:
 
     def __enter__(self):
         def override_db():
-            yield self.db
+            # Как на проде: сессия запроса закрывается, и всё, что ручка не
+            # сохранила commit'ом, пропадает; следующий запрос начинает с
+            # чистой сессии — без «сломанной» транзакции после ошибки базы и
+            # без объектов прошлого запроса (SQLite после отката выдаёт тот
+            # же id, и старый объект в карте сессии мешал новой записи).
+            try:
+                yield self.db
+            finally:
+                self.db.rollback()
+                self.db.expunge_all()
 
         app.dependency_overrides[get_db] = override_db
         for uid, admin in ((ADMIN, True), (OTHER, False)):
             if not self.db.query(User).filter(User.email == _email(uid)).first():
                 self.db.add(User(id=uid, email=_email(uid), is_admin=admin))
-        self.db.flush()
+        self.db.commit()
 
         s = self._stack
         s.enter_context(patch.object(deps, "_get_email_from_token",
@@ -301,3 +310,136 @@ def write_requests(ids: Ids) -> list[tuple[str, str, str, object]]:
                 out.append((method.upper(), path, fill_path(path, ids), _body(ops[method], comps)))
     # Удаления — последними: сначала проверяем, что чужое нельзя изменить
     return sorted(out, key=lambda x: (x[0] == "DELETE", x[1]))
+
+
+# ── Кривой ввод ───────────────────────────────────────────────────────────
+
+# Основа запроса должна быть правдоподобной (свои кошелёк, категория…),
+# иначе ручка откажет раньше, чем дойдёт до испорченного поля.
+_BODY_IDS = {
+    "wallet_id": "wallet", "from_wallet_id": "wallet", "to_wallet_id": "wallet",
+    "category_id": "category", "expense_category_id": "category",
+    "income_category_id": "category", "work_category_id": "work_category",
+    "goal_id": "goal", "habit_id": "habit", "task_id": "task", "event_id": "event",
+    "contact_id": "contact", "list_id": "list", "group_id": "list_group",
+    "subscription_id": "subscription", "debt_id": "debt", "preset_id": "task_preset",
+}
+_MONEY = {"amount", "price", "initial_balance", "target_amount", "percent", "balance"}
+_DATES = {"active_from", "active_until", "want_by"}  # даты без «date» в имени
+# Строки-«перечисления», которые схема не описывает: верное значение
+_GOOD_STR = {
+    "freq": "DAILY", "kind": "EXPENSE", "operation_type": "EXPENSE", "mode": "once",
+    "due_kind": "NONE", "period": "month", "habit_type": "binary", "anchor": "SCHEDULE",
+    "by_weekday": "MO", "quiet_start": "22:00", "quiet_end": "08:00",
+}
+LONG = "x" * 5000  # длиннее любой строковой колонки (на Postgres — ошибка базы)
+BIG_INT = 2**31    # за пределами integer в Postgres
+
+
+def _options(schema: dict, comps: dict) -> list[dict]:
+    """Варианты типа поля без null (Optional[X] → [X])."""
+    s = _resolve(schema, comps)
+    if "anyOf" in s:
+        return [r for o in s["anyOf"] if (r := _resolve(o, comps)).get("type") != "null"]
+    return [s]
+
+
+def _good_value(name: str, schema: dict, comps: dict, ids: Ids):
+    opts = _options(schema, comps)
+    if not opts:
+        return None
+    kinds = {o.get("type") for o in opts}
+    s = opts[0]
+    if "enum" in s:
+        return s["enum"][0]
+    if {"number", "string"} <= kinds or (name in _MONEY and "string" in kinds):
+        return "100"  # Decimal или сумма строкой
+    kind, fmt = s.get("type"), s.get("format")
+    today = today_local()
+    if kind == "integer":
+        return ids[_BODY_IDS[name]] if name in _BODY_IDS else 1
+    if kind == "string":
+        if name in _GOOD_STR:
+            return _GOOD_STR[name]
+        if fmt == "date" or name.endswith("_date") or name in _DATES or name == "date":
+            return today.isoformat()
+        if fmt == "date-time" or name.endswith("_at"):
+            return now_local().isoformat()
+        if fmt == "time" or name.endswith("_time") or name == "time":
+            return "10:00"
+        if name.endswith("_month") or name == "month":
+            return today.strftime("%Y-%m")
+        if name == "currency":
+            return "RUB"
+        return "Проверка"
+    return {"number": 100, "boolean": False, "array": [], "object": {}}.get(kind)
+
+
+def _bad_values(schema: dict, comps: dict) -> list:
+    """Кривые значения для поля. Перечисления и даты проверяет сама схема (422)."""
+    opts = _options(schema, comps)
+    kinds = {o.get("type") for o in opts}
+    if any("enum" in o for o in opts):
+        return []
+    if kinds == {"string"} and {o.get("format") for o in opts} & {"date", "date-time", "time"}:
+        return []
+    out: list = []
+    if "string" in kinds:
+        out += ["", "не-число", LONG]
+    if "integer" in kinds:
+        out += [-1, BIG_INT]
+    if "number" in kinds:
+        out += [-1, 1e15]
+    for o in opts:
+        if o.get("type") == "array":
+            item = _resolve(o.get("items", {}), comps).get("type")
+            if item == "integer":
+                out.append([BIG_INT])
+            elif item == "string":
+                out.append([LONG])
+    return out
+
+
+def _short(value) -> str:
+    text = repr(value)
+    return text if len(text) <= 24 else text[:12] + f"…({len(text)} симв.)"
+
+
+def bad_requests(ids: Ids) -> list[tuple[str, str, str, dict, object, str]]:
+    """(метод, шаблон, адрес, параметры, тело, что испорчено) для /api/v2.
+
+    В каждом запросе испорчено ровно одно: поле тела, параметр адреса или
+    всё тело целиком (мусор вместо объекта). Удаления не трогаем.
+    """
+    spec = app.openapi()
+    comps = spec.get("components", {}).get("schemas", {})
+    samples = _query_samples(ids, "тест")
+    out = []
+    for path, ops in sorted(spec["paths"].items()):
+        if not path.startswith("/api/v2"):
+            continue
+        url = fill_path(path, ids)
+        for method in ("get", "post", "put", "patch"):
+            op = ops.get(method)
+            if not op:
+                continue
+            m = method.upper()
+            query = [p for p in op.get("parameters", []) if p["in"] == "query"]
+            base_q = {p["name"]: samples[p["name"]] for p in query if p.get("required")}
+            content = (op.get("requestBody") or {}).get("content", {})
+            body_schema = content.get("application/json", {}).get("schema")
+            base_body = None
+            if body_schema is not None:
+                s = _resolve(body_schema, comps)
+                props = s.get("properties", {})
+                base_body = {k: _good_value(k, v, comps, ids) for k, v in props.items()}
+                for garbage in ({}, [], "мусор"):
+                    out.append((m, path, url, base_q, garbage, f"тело {garbage!r}"))
+                for k, v in props.items():
+                    for bad in _bad_values(v, comps):
+                        out.append((m, path, url, base_q, {**base_body, k: bad}, f"{k}={_short(bad)}"))
+            for p in query:
+                for bad in _bad_values(p.get("schema", {}), comps):
+                    out.append((m, path, url, {**base_q, p["name"]: bad}, base_body,
+                                f"?{p['name']}={_short(bad)}"))
+    return out

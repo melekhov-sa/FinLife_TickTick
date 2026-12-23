@@ -5,6 +5,7 @@ Projectors строят read models из событий event log.
 Используют checkpoint для идемпотентности и инкрементальных обновлений.
 """
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from typing import List, Optional
 from sqlalchemy.orm import Session
 
@@ -149,13 +150,25 @@ class BaseProjector(ABC):
 
             # Сохраняем checkpoint после батча
             self.save_checkpoint(account_id, checkpoint)
-            self.db.commit()
+            self._save()
 
             # Если получили меньше событий чем batch_size - закончили
             if len(events) < batch_size:
                 break
 
+        # Сохраняем и тогда, когда новых событий не нашлось. Use case'ы не
+        # сохраняют событие до проектора: запись в журнал и проекция — одно
+        # сохранение, и если проекция упала, событие не остаётся в журнале
+        # (иначе checkpoint застревал на нём, и раздел ломался навсегда).
+        self._save()
         return processed_count
+
+    def _save(self) -> None:
+        # Внутри one_save сохранит блок — один раз на все проекторы действия
+        if self.db.info.get(_ONE_SAVE):
+            self.db.flush()
+        else:
+            self.db.commit()
 
     def reset(self, account_id: int) -> None:
         """
@@ -169,6 +182,29 @@ class BaseProjector(ABC):
         """
         self.save_checkpoint(account_id, 0)
         # Подклассы должны переопределить метод для удаления своих read models
+
+
+_ONE_SAVE = "projectors_one_save"
+
+
+@contextmanager
+def one_save(db: Session):
+    """Несколько проекторов одного действия — одно сохранение.
+
+    Внутри блока run() не сохраняет, а только отправляет изменения в базу;
+    сохранение одно — в конце блока. Упал любой проектор — не сохранится
+    ничего: ни событие, ни проекции остальных. Иначе первый проектор
+    сохранял событие, второй падал и застревал на нём навсегда (так было с
+    лентой операций: после одного отказа не применялась ни одна правка).
+    """
+    nested = db.info.get(_ONE_SAVE, False)
+    db.info[_ONE_SAVE] = True
+    try:
+        yield
+    finally:
+        db.info[_ONE_SAVE] = nested
+    if not nested:
+        db.commit()
 
 
 class ProjectorOrchestrator:

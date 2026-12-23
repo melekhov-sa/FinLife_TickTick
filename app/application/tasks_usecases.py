@@ -8,6 +8,7 @@ from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import TaskModel
 from app.domain.task import Task
 from app.domain.task_due_spec import default_due_to_today
+from app.readmodels.projectors.base import one_save
 from app.readmodels.projectors.tasks import TasksProjector
 from app.readmodels.projectors.xp import XpProjector
 from app.readmodels.projectors.activity import ActivityProjector
@@ -191,7 +192,6 @@ class DeleteTaskUseCase:
             payload=Task.delete(task_id),
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         TasksProjector(self.db).run(account_id, event_types=["task_deleted"])
 
 
@@ -217,10 +217,10 @@ class CompleteTaskUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
-        TasksProjector(self.db).run(account_id, event_types=["task_completed"])
-        XpProjector(self.db).run(account_id, event_types=["task_completed"])
-        ActivityProjector(self.db).run(account_id, event_types=["task_completed"])
+        with one_save(self.db):
+            TasksProjector(self.db).run(account_id, event_types=["task_completed"])
+            XpProjector(self.db).run(account_id, event_types=["task_completed"])
+            ActivityProjector(self.db).run(account_id, event_types=["task_completed"])
 
         # Задача «Купить …» заведена из списка покупок — гасим и позицию,
         # чтобы не отмечать одно и то же дважды. Сбой здесь не должен
@@ -252,7 +252,6 @@ class ArchiveTaskUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         TasksProjector(self.db).run(account_id, event_types=["task_archived"])
 
 
@@ -278,5 +277,4 @@ class UncompleteTaskUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         TasksProjector(self.db).run(account_id, event_types=["task_uncompleted"])

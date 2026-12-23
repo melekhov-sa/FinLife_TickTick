@@ -5,8 +5,14 @@ import os
 os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")  # tests override via db_session fixture anyway
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-prod-" + "x" * 32)
 
+import sqlite3
+
 import pytest
-from sqlalchemy import Boolean, DefaultClause, JSON, create_engine, event, text
+from sqlalchemy import (
+    JSON, Boolean, CheckConstraint, DefaultClause, Enum, Float, Integer, Numeric, String,
+    create_engine, event, text,
+)
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.pool import StaticPool
@@ -56,6 +62,54 @@ def _sqlite_bool_default(col) -> None:
         col.server_default = DefaultClause(text("1" if arg.lower() == "true" else "0"))
 
 
+# Диапазоны целых в Postgres; SQLite хранит любые
+_PG_INT_RANGE = {"SmallInteger": 2**15, "Integer": 2**31, "BigInteger": 2**63}
+
+
+def _pg_limit_checks(table) -> list[CheckConstraint]:
+    """Ограничения Postgres, которых SQLite не знает, — проверками CHECK.
+
+    Строка длиннее VARCHAR(N), число вне integer, сумма вне NUMERIC(p, s)
+    на проде — ошибка базы и 500, а в SQLite проходили молча. С проверками
+    такие ошибки видны в обычном прогоне, а не только в CI на Postgres.
+    """
+    checks = []
+    for col in table.columns:
+        kind, q = col.type, f'"{col.name}"'
+        if isinstance(kind, Enum):
+            continue
+        if isinstance(kind, String) and kind.length:
+            expr = f"length({q}) <= {kind.length}"
+        elif isinstance(kind, Integer) and not isinstance(kind, Boolean):
+            bound = next((v for k, v in _PG_INT_RANGE.items()
+                          if type(kind).__name__ == k), _PG_INT_RANGE["Integer"])
+            expr = f"{q} >= {-bound} AND {q} < {bound}"
+        elif isinstance(kind, Numeric) and not isinstance(kind, Float) and kind.precision:
+            expr = f"abs({q}) < 1e{kind.precision - (kind.scale or 0)}"
+        else:
+            continue
+        checks.append(CheckConstraint(expr, name=f"pg_limit_{table.name}_{col.name}"))
+    return checks
+
+
+_sqlite_like_pg_done = False
+
+
+def _sqlite_like_pg() -> None:
+    """Схема моделей → как в Postgres; один раз: метаданные общие для всех тестов."""
+    global _sqlite_like_pg_done
+    if _sqlite_like_pg_done:
+        return
+    for table in Base.metadata.tables.values():
+        for col in table.columns:
+            if isinstance(col.type, JSONB):
+                col.type = JSON()  # SQLite не знает JSONB
+            _sqlite_bool_default(col)
+        for check in _pg_limit_checks(table):
+            table.append_constraint(check)
+    _sqlite_like_pg_done = True
+
+
 @pytest.fixture
 def db_engine(request):
     """In-memory SQLite (JSONB→JSON) — или Postgres при TEST_DATABASE_URL."""
@@ -70,17 +124,15 @@ def db_engine(request):
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    # SQLite doesn't support JSONB — remap to JSON for tests
-    @event.listens_for(engine, "connect")
-    def _set_sqlite_pragma(dbapi_conn, connection_record):
-        pass
+    @event.listens_for(engine, "handle_error")
+    def _limit_as_data_error(context):
+        # Нарушение pg_limit_* — то, на что Postgres ответил бы DataError
+        orig = context.original_exception
+        if isinstance(orig, sqlite3.IntegrityError) and "CHECK constraint failed: pg_limit_" in str(orig):
+            return DataError(context.statement, context.parameters, orig)
+        return None
 
-    # Monkey-patch JSONB columns to JSON for SQLite compatibility
-    for table in Base.metadata.tables.values():
-        for col in table.columns:
-            if isinstance(col.type, JSONB):
-                col.type = JSON()
-            _sqlite_bool_default(col)
+    _sqlite_like_pg()
     Base.metadata.create_all(engine)
     yield engine
     engine.dispose()

@@ -97,6 +97,21 @@ def create_app() -> FastAPI:
 
     app.add_middleware(ObservabilityMiddleware)
 
+    # Значение не помещается в колонку (строка длиннее VARCHAR, число вне
+    # integer/numeric): это кривой ввод, а не сбой — 400 с понятным текстом
+    # вместо 500. Событие при этом в журнале не остаётся: запись события и
+    # проекция — одно сохранение (см. BaseProjector.run).
+    from fastapi.responses import JSONResponse
+    from sqlalchemy.exc import DataError
+
+    @app.exception_handler(DataError)
+    async def _value_too_big(request, exc):
+        reason = str(exc.orig).strip().splitlines()[0] if exc.orig else type(exc).__name__
+        logger.warning("Значение не поместилось в базу: %s %s — %s",
+                       request.method, request.url.path, reason)
+        return JSONResponse(status_code=400,
+                            content={"detail": "Слишком длинный текст или слишком большое число"})
+
     # CORS — allow Next.js frontend in development (localhost:3000)
     # In production, replace with the actual frontend origin.
     from fastapi.middleware.cors import CORSMiddleware

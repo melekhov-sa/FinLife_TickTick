@@ -71,7 +71,6 @@ class CreateRecurrenceRuleUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
 
         RecurrenceRulesProjector(self.db).run(account_id, event_types=["recurrence_rule_created"])
         return rule_id
@@ -105,5 +104,4 @@ class UpdateRecurrenceRuleUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         RecurrenceRulesProjector(self.db).run(account_id, event_types=["recurrence_rule_updated"])

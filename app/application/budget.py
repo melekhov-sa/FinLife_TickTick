@@ -220,7 +220,6 @@ class EnsureBudgetMonthUseCase:
             actor_user_id=actor_user_id,
             idempotency_key=f"budget-month-{account_id}-{year}-{month}",
         )
-        self.db.commit()
         BudgetProjector(self.db).run(account_id, event_types=["budget_month_created"])
         return budget_month_id
 
@@ -269,7 +268,6 @@ class SetBudgetLineUseCase:
             payload=payload,
             actor_user_id=actor_user_id,
         )
-        self.db.commit()
         BudgetProjector(self.db).run(account_id, event_types=["budget_line_set"])
 
     def _next_id(self) -> int:
