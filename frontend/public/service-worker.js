@@ -1,23 +1,26 @@
 /* Service Worker FinLife: push-уведомления и быстрый запуск.
  *
- * Кэш (23.12.2026):
+ * Кэш:
  * - файлы сборки /_next/static/* неизменяемы (в имени хэш) — отдаём из
  *   своего кэша, в сеть только за новыми. iOS чистит HTTP-кэш
  *   установленного приложения, CacheStorage живёт дольше — запуск не
  *   ждёт ~1 МБ скриптов;
- * - страницы (переходы) — сначала сеть. Если сеть молчит дольше
- *   NAV_TIMEOUT_MS или её нет — последняя сохранённая копия той же
- *   страницы. Страницы собираются заранее и данных пользователя не
- *   содержат: данные идут из /api и кэша react-query;
+ * - страницы (переходы) — только из сети. Сохранённая копия — лишь когда
+ *   сети нет совсем. Страницы данных пользователя не содержат: данные идут
+ *   из /api и кэша react-query;
  * - /api, данные навигации Next (RSC), чужие адреса, не-GET — мимо кэша.
+ *
+ * Почему страницу не отдаём из кэша при медленной сети (так было до v3):
+ * после деплоя копия ссылается на файлы прошлой сборки, которых на сервере
+ * уже нет. 23.12 приложение из-за этого не открывалось ни в PWA, ни в
+ * Safari: старая копия → файла нет → перезагрузка → снова старая копия.
  *
  * Аварийно (что-то закэшировалось не так): поднять VERSION — при
  * активации старые кэши удаляются.
  */
-var VERSION = 'v2';
+var VERSION = 'v3';
 var STATIC_CACHE = 'finlife-static-' + VERSION;
 var PAGE_CACHE = 'finlife-pages-' + VERSION;
-var NAV_TIMEOUT_MS = 2500;
 var STATIC_MAX_ENTRIES = 300;   // файлы старых сборок со временем вытесняются
 
 self.addEventListener('install', function() {
@@ -79,35 +82,25 @@ function cachedPage(request) {
 
 function networkFirst(event) {
   var request = event.request;
-  event.respondWith(new Promise(function(resolve) {
-    var settled = false;
-    function finish(response) {
-      if (settled || !response) return;
-      settled = true;
-      resolve(response);
-    }
+  var network = fetch(request);
 
-    // Сеть медлит — показываем сохранённую копию, если она есть; если нет,
-    // ждём сеть дальше.
-    var timer = setTimeout(function() {
-      cachedPage(request).then(finish);
-    }, NAV_TIMEOUT_MS);
+  // Свежую копию сохраняем в жизни события: waitUntil — сразу, пока
+  // обработчик не закончился. Позже браузер его не примет и вправе
+  // остановить service worker раньше, чем копия запишется.
+  event.waitUntil(network.then(function(response) {
+    // Перенаправления (например, на вход) не сохраняем
+    if (!response.ok || response.type !== 'basic' || response.redirected) return null;
+    var copy = response.clone();
+    return caches.open(PAGE_CACHE).then(function(cache) {
+      return cache.put(request, copy);
+    });
+  }).catch(function() {
+    return null;
+  }));
 
-    fetch(request).then(function(response) {
-      clearTimeout(timer);
-      // Перенаправления (например, на вход) не сохраняем
-      if (response.ok && response.type === 'basic' && !response.redirected) {
-        var copy = response.clone();
-        event.waitUntil(caches.open(PAGE_CACHE).then(function(cache) {
-          return cache.put(request, copy);
-        }));
-      }
-      finish(response);
-    }).catch(function() {
-      clearTimeout(timer);
-      cachedPage(request).then(function(hit) {
-        finish(hit || Response.error());
-      });
+  event.respondWith(network.catch(function() {
+    return cachedPage(request).then(function(hit) {
+      return hit || Response.error();
     });
   }));
 }
