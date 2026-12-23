@@ -10,7 +10,7 @@ import {
   ChevronRight, Smartphone, LayoutGrid, Send, Download, CheckCircle2, Zap, Sparkles,
   ScanFace, HardDriveDownload, AlertTriangle } from "lucide-react";
 import { useMe } from "@/hooks/useMe";
-import type { BackupStatus, SystemErrors, NotifyHealth } from "@/types/api";
+import type { BackupStatus, SystemErrors, NotifyHealth, ErrorSource } from "@/types/api";
 import { Switch } from "@/components/primitives/Switch";
 import { isNative, biometryAvailable, bioLockEnabled, setBioLockEnabled, hapticSuccess, notificationDiagnostics, testLocalNotification } from "@/lib/native";
 import { Button } from "@/components/primitives/Button";
@@ -148,6 +148,22 @@ function AiDigestToggle() {
   );
 }
 
+const SOURCE_LABEL: Record<ErrorSource, string> = {
+  backend: "сервер",
+  frontend: "приложение",
+  job: "фоновые задачи",
+  csp: "защита CSP",
+};
+
+function formatMs(ms: number): string {
+  return ms >= 1000 ? `${(ms / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с` : `${ms} мс`;
+}
+
+/**
+ * Журнал ошибок за сутки: сервер, само приложение (ошибки на iPhone) и
+ * фоновые задачи, плюс медленные запросы. Только для админа — остальным
+ * сервер отвечает 403, и карточка не показывается.
+ */
 function SystemErrorsCard() {
   const { data } = useQuery<SystemErrors>({
     queryKey: ["system-errors"],
@@ -159,7 +175,11 @@ function SystemErrorsCard() {
   if (!data) return null;
 
   const clean = data.count_24h === 0;
-  const last = data.recent[0];
+  const split = (Object.keys(SOURCE_LABEL) as ErrorSource[])
+    .filter((src) => (data.by_source[src] ?? 0) > 0)
+    .map((src) => `${SOURCE_LABEL[src]} ${data.by_source[src]}`)
+    .join(" · ");
+  const slow = data.slow_24h;
   return (
     <Card padding="md" className="flex items-start gap-4">
       <div
@@ -170,17 +190,36 @@ function SystemErrorsCard() {
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-[14px] font-semibold" style={{ color: "var(--t-primary)" }}>
-          Ошибки бэкенда
+          Ошибки
         </p>
         <p className="text-[12px] mt-1 leading-relaxed" style={{ color: "var(--t-faint)" }}>
-          {clean
-            ? "За сутки ни одной — всё спокойно"
-            : `За сутки: ${data.count_24h}. Последняя — ${last.method} ${last.path}`}
+          {clean ? "За сутки ни одной — всё спокойно" : `За сутки: ${data.count_24h} (${split})`}
         </p>
-        {!clean && last && (
-          <p className="text-[11px] mt-1 font-mono break-words" style={{ color: "var(--t-muted)" }}>
-            {last.message}
-          </p>
+        {!clean && (
+          <ul className="mt-2 space-y-2">
+            {data.recent.slice(0, 3).map((e, i) => (
+              <li key={i} className="text-[11px] leading-snug" style={{ color: "var(--t-muted)" }}>
+                <span style={{ color: "var(--t-secondary)" }}>
+                  {SOURCE_LABEL[e.source] ?? e.source} · {e.method} {e.path}
+                </span>
+                <span className="block font-mono break-words mt-0.5">{e.message}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {slow.count > 0 && (
+          <div className="mt-3 pt-3 border-t" style={{ borderColor: "var(--app-border)" }}>
+            <p className="text-[12px] font-medium" style={{ color: "var(--t-secondary)" }}>
+              Медленные запросы за сутки: {slow.count}
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {slow.top.slice(0, 3).map((p) => (
+                <li key={`${p.method} ${p.path}`} className="text-[11px] font-mono break-words" style={{ color: "var(--t-muted)" }}>
+                  {p.path} — до {formatMs(p.max_ms)}, в среднем {formatMs(p.avg_ms)} ({p.count}×)
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </Card>

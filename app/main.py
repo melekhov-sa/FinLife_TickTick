@@ -52,45 +52,46 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if settings.DEBUG else None,
     )
 
-    # Error-logging middleware — catches ALL exceptions including sync routes
+    # Наблюдаемость: необработанные исключения и медленные запросы — в журнал
+    # (app/infrastructure/error_journal.py), он виден в Настройках. Лога в
+    # stdout недостаточно: туда никто не смотрит, и поломки живут месяцами.
+    import time as _time
+
+    from starlette.concurrency import run_in_threadpool
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import Response
 
-    def _record_error(method: str, path: str, exc: Exception) -> None:
-        """Сохранить ошибку в БД, чтобы она была видна в приложении.
+    from app.infrastructure import error_journal
 
-        Лога в stdout недостаточно: туда никто не смотрит, и поломки живут
-        месяцами. Любой сбой самой записи глушим — middleware не имеет права
-        превратить одну ошибку в две (например, когда недоступна сама БД).
-        """
-        try:
-            from app.infrastructure.db.session import get_session_factory
-            from app.infrastructure.db.models import ErrorEventModel
-
-            with get_session_factory()() as db:
-                db.add(ErrorEventModel(
-                    method=method[:10],
-                    path=path[:255],
-                    message=f"{type(exc).__name__}: {exc}"[:2000],
-                ))
-                db.commit()
-        except Exception:  # noqa: BLE001 — намеренно глухо
-            logger.warning("не удалось записать ошибку в БД", exc_info=False)
-
-    class ErrorLoggingMiddleware(BaseHTTPMiddleware):
+    class ObservabilityMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):
+            started = _time.perf_counter()
             try:
                 response = await call_next(request)
-                return response
             except Exception as exc:
                 tb_str = traceback.format_exc()
                 logger.error(f"\n{'='*60}\nERROR on {request.method} {request.url.path}\n{tb_str}{'='*60}")
-                _record_error(request.method, request.url.path, exc)
+                # Запись в базу — в потоке пула, чтобы не держать event loop.
+                await run_in_threadpool(
+                    error_journal.record_error, "backend", request.method,
+                    request.url.path, f"{type(exc).__name__}: {exc}",
+                )
                 # Текст исключения клиенту не отдаём — в нём бывают куски SQL,
-                # пути и данные. Он уже в логе и в таблице ошибок (Настройки).
+                # пути и данные. Он уже в логе и в журнале ошибок (Настройки).
                 return Response(content="Internal Server Error", status_code=500)
 
-    app.add_middleware(ErrorLoggingMiddleware)
+            elapsed_ms = int((_time.perf_counter() - started) * 1000)
+            if elapsed_ms > error_journal.SLOW_REQUEST_MS:
+                path = error_journal.route_template(request.scope)
+                logger.warning("SLOW %s %s %d ms (status %s)", request.method, path,
+                               elapsed_ms, response.status_code)
+                await run_in_threadpool(
+                    error_journal.record_slow_request, request.method, path,
+                    elapsed_ms, response.status_code,
+                )
+            return response
+
+    app.add_middleware(ObservabilityMiddleware)
 
     # CORS — allow Next.js frontend in development (localhost:3000)
     # In production, replace with the actual frontend origin.

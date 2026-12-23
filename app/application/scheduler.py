@@ -221,9 +221,49 @@ def _run_telegram_polling():
         db.close()
 
 
+def _run_journal_cleanup():
+    """Журнал ошибок и медленных запросов — хранить 30 дней, не копить вечно."""
+    from datetime import timedelta
+
+    from app.infrastructure.db.models import ErrorEventModel, SlowRequestModel
+    from app.infrastructure.db.session import get_session_factory
+    from app.utils.clock import now_utc
+
+    cutoff = now_utc() - timedelta(days=30)
+    Session = get_session_factory()
+    db = Session()
+    try:
+        for model in (ErrorEventModel, SlowRequestModel):
+            db.query(model).filter(model.occurred_at < cutoff).delete(synchronize_session=False)
+        db.commit()
+    except Exception:
+        logger.exception("Journal cleanup job failed")
+    finally:
+        db.close()
+
+
 def start_scheduler():
     """Start the background scheduler with all periodic jobs."""
     from app.config import get_settings
+    from app.infrastructure.error_journal import JournalHandler
+
+    # Сбои задач → журнал ошибок (Настройки) и оповещение админу раз в сутки.
+    # Задачи и так ловят исключения и пишут logger.exception — обработчик
+    # подхватывает это, не переписывая каждую задачу. Раньше всё уходило
+    # только в docker logs.
+    if not any(isinstance(h, JournalHandler) for h in logger.handlers):
+        logger.addHandler(JournalHandler())
+
+    # Чистка журнала — не уведомление, работает и при DISABLE_NOTIFICATIONS.
+    scheduler.add_job(
+        _run_journal_cleanup,
+        CronTrigger(hour=1, minute=30, timezone="UTC"),
+        id="journal_cleanup",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
     if get_settings().DISABLE_NOTIFICATIONS:
         logger.info("DISABLE_NOTIFICATIONS=True — skipping notification scheduler jobs")
         scheduler.start()

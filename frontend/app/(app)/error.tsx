@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { isChunkLoadError, recoverFromChunkError } from "@/lib/chunkError";
+import { reportClientError } from "@/lib/errorReporter";
 
 /**
  * Экран на случай упавшего рендера.
@@ -28,7 +29,10 @@ export default function AppError({
 
   useEffect(() => {
     if (staleBuild) recoverFromChunkError();
-  }, [staleBuild]);
+    // Упавший рендер — в журнал ошибок (Настройки), иначе о нём знает
+    // только тот, кто видел этот экран.
+    else reportClientError("react", error);
+  }, [staleBuild, error]);
 
   if (staleBuild) {
     return (

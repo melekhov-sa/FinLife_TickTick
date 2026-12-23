@@ -7,20 +7,25 @@
 """
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime, timedelta, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
 from app.config import get_settings
+from app.infrastructure import error_journal
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import (
     BackupStatusModel,
     ErrorEventModel,
     NotificationFailureModel,
+    SlowRequestModel,
     TelegramSettings,
     User,
     UserNotificationSettings,
@@ -100,55 +105,143 @@ def backup_status(db: Session = Depends(get_db), user_id: int = Depends(get_user
     )
 
 
-# ── Ошибки бэкенда ────────────────────────────────────────────────────────────
+# ── Журнал ошибок и медленных запросов ───────────────────────────────────────
 
 class ErrorItem(BaseModel):
     occurred_at: datetime
+    source: str
     method: str
     path: str
     message: str
 
 
+class SlowPath(BaseModel):
+    method: str
+    path: str
+    count: int
+    max_ms: int
+    avg_ms: int
+
+
+class SlowSummary(BaseModel):
+    count: int
+    top: list[SlowPath]
+
+
 class ErrorsOut(BaseModel):
     count_24h: int
+    by_source: dict[str, int]
     recent: list[ErrorItem]
+    slow_24h: SlowSummary
 
 
 @router.get("/system/errors", response_model=ErrorsOut)
 def recent_errors(db: Session = Depends(get_db), user_id: int = Depends(get_user_id)):
-    """Необработанные исключения за сутки. Только для админа.
+    """Ошибки и медленные запросы за сутки. Только для админа.
 
-    Они и раньше писались в stdout, но туда никто не смотрит — поломку
-    статистики бюджета так и нашли, случайно наткнувшись на пустую страницу.
+    Ошибки — всех источников: сервер, само приложение (браузер / PWA на
+    iPhone) и фоновые задачи. Раньше они уходили в stdout или никуда —
+    поломку статистики бюджета так и нашли, случайно наткнувшись на пустую
+    страницу.
     """
     user = db.query(User).filter(User.id == user_id).first()
     if not user or not user.is_admin:
         raise HTTPException(403, "Доступно только администратору")
 
     since = datetime.now(timezone.utc) - timedelta(hours=24)
-    count = (
-        db.query(func.count(ErrorEventModel.id))
+    by_source = dict(
+        db.query(ErrorEventModel.source, func.count(ErrorEventModel.id))
         .filter(ErrorEventModel.occurred_at >= since)
-        .scalar()
-    ) or 0
+        .group_by(ErrorEventModel.source)
+        .all()
+    )
     rows = (
         db.query(ErrorEventModel)
-        .order_by(ErrorEventModel.occurred_at.desc())
-        .limit(5)
+        .order_by(ErrorEventModel.occurred_at.desc(), ErrorEventModel.id.desc())
+        .limit(10)
+        .all()
+    )
+    slow_rows = (
+        db.query(
+            SlowRequestModel.method,
+            SlowRequestModel.path,
+            func.count(SlowRequestModel.id),
+            func.max(SlowRequestModel.duration_ms),
+            func.avg(SlowRequestModel.duration_ms),
+        )
+        .filter(SlowRequestModel.occurred_at >= since)
+        .group_by(SlowRequestModel.method, SlowRequestModel.path)
+        .order_by(func.count(SlowRequestModel.id).desc(), func.max(SlowRequestModel.duration_ms).desc())
         .all()
     )
     return ErrorsOut(
-        count_24h=count,
+        count_24h=sum(by_source.values()),
+        by_source=by_source,
         recent=[
             ErrorItem(
                 occurred_at=r.occurred_at,
+                source=r.source,
                 method=r.method,
                 path=r.path,
-                message=r.message[:200],
+                message=r.message[:300],
             )
             for r in rows
         ],
+        slow_24h=SlowSummary(
+            count=sum(r[2] for r in slow_rows),
+            top=[
+                SlowPath(method=m, path=p, count=c, max_ms=int(mx), avg_ms=int(round(float(av))))
+                for m, p, c, mx, av in slow_rows[:5]
+            ],
+        ),
     )
+
+
+class ClientErrorIn(BaseModel):
+    kind: Literal["error", "unhandledrejection", "react"]
+    message: str
+    stack: str | None = None
+    url: str | None = None
+    version: str | None = None
+
+
+_CLIENT_KIND = {"error": "JS", "unhandledrejection": "REJECT", "react": "REACT"}
+_CLIENT_LIMIT = 30            # ошибок
+_CLIENT_WINDOW = 600          # за 10 минут на пользователя
+_client_hits: dict[int, list[float]] = {}
+_client_lock = threading.Lock()
+
+
+def _client_rate_ok(user_id: int) -> bool:
+    now = time.monotonic()
+    with _client_lock:
+        hits = [t for t in _client_hits.get(user_id, []) if now - t < _CLIENT_WINDOW]
+        if len(hits) >= _CLIENT_LIMIT:
+            _client_hits[user_id] = hits
+            return False
+        hits.append(now)
+        _client_hits[user_id] = hits
+        return True
+
+
+@router.post("/system/client-errors", status_code=204, response_class=Response)
+def client_error(body: ClientErrorIn, user_id: int = Depends(get_user_id)):
+    """Ошибка из браузера / PWA → журнал ошибок (source=frontend).
+
+    Без этого ошибка на iPhone была видна только на самом iPhone. Ответ
+    всегда 204: сверх лимита (зациклившаяся ошибка) записи просто
+    отбрасываются — клиенту об этом знать незачем.
+    """
+    if _client_rate_ok(user_id):
+        text = body.message.strip()[:1000] or "(пустое сообщение)"
+        if body.stack:
+            text += "\n" + body.stack.strip()[:2500]
+        if body.version:
+            text += f"\n[версия {body.version[:40]}]"
+        error_journal.record_error(
+            "frontend", _CLIENT_KIND[body.kind], (body.url or "?")[:255], text,
+        )
+    return Response(status_code=204)
 
 
 # ── Доставка уведомлений ──────────────────────────────────────────────────────

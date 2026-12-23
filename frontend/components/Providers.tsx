@@ -8,6 +8,7 @@ import { useState } from "react";
 import { ToastProvider } from "@/components/primitives/Toast";
 import { UndoFabProvider } from "@/components/primitives/UndoFab";
 import { ChunkReloadGuard } from "@/components/ChunkReloadGuard";
+import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 
 // SSR-безопасная заглушка хранилища (на сервере окна нет)
 const noopStorage = {
@@ -56,6 +57,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         }}
       >
         <ChunkReloadGuard />
+        <ClientErrorReporter />
         <ToastProvider>
           <UndoFabProvider>{children}</UndoFabProvider>
         </ToastProvider>

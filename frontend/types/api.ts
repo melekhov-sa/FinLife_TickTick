@@ -690,16 +690,29 @@ export interface BackupStatus {
   config_ok: boolean;
 }
 
+export type ErrorSource = "backend" | "frontend" | "job" | "csp";
+
 export interface SystemErrorItem {
   occurred_at: string;
+  source: ErrorSource;
   method: string;
   path: string;
   message: string;
 }
 
+export interface SlowPath {
+  method: string;
+  path: string;
+  count: number;
+  max_ms: number;
+  avg_ms: number;
+}
+
 export interface SystemErrors {
   count_24h: number;
+  by_source: Partial<Record<ErrorSource, number>>;
   recent: SystemErrorItem[];
+  slow_24h: { count: number; top: SlowPath[] };
 }
 
 export interface NotifyHealth {

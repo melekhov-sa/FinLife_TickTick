@@ -2618,9 +2618,30 @@ class ErrorEventModel(Base):
     occurred_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), nullable=False, index=True
     )
+    # backend — исключение в запросе; frontend — ошибка в браузере/PWA;
+    # job — сбой фоновой задачи (см. app/infrastructure/error_journal.py)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, server_default="backend")
     method: Mapped[str] = mapped_column(String(10), nullable=False)
     path: Mapped[str] = mapped_column(String(255), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class SlowRequestModel(Base):
+    """Медленные запросы (> 500 мс на сервере) — что тормозит, видно в Настройках.
+
+    path — шаблон маршрута (/api/v2/share/{slug}), а не конкретный адрес,
+    чтобы одно медленное место не рассыпалось на сотню строк.
+    """
+    __tablename__ = "slow_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    occurred_at: Mapped[DateTime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    method: Mapped[str] = mapped_column(String(10), nullable=False)
+    path: Mapped[str] = mapped_column(String(255), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class NotificationFailureModel(Base):
