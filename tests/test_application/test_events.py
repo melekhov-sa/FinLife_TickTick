@@ -4,6 +4,8 @@ Tests for events application layer - queries, idempotency, filters
 import pytest
 from datetime import date, timedelta
 
+from sqlalchemy.exc import IntegrityError
+
 from app.infrastructure.db.models import (
     CalendarEventModel, EventOccurrenceModel, WorkCategory,
 )
@@ -247,7 +249,7 @@ class TestIdempotency:
         today = date(2026, 3, 15)
         _add_occurrence(db_session, sample_account_id, setup_event.event_id, today, source="rule")
 
-        with pytest.raises(Exception):  # IntegrityError
+        with pytest.raises(IntegrityError):
             _add_occurrence(db_session, sample_account_id, setup_event.event_id, today, source="rule")
             db_session.flush()
 

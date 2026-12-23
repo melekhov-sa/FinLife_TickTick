@@ -35,7 +35,7 @@ class TestGetHolidayRu:
         assert h.theme == "tricolor"
 
     def test_unity_day(self):
-        get_holiday_ru(date(2026, 11, 4)) is not None
+        assert get_holiday_ru(date(2026, 11, 4)) is not None
 
     def test_regular_day_returns_none(self):
         assert get_holiday_ru(date(2026, 4, 20)) is None  # random Monday

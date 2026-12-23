@@ -16,7 +16,22 @@ extend-exclude = ["migrations", "frontend"]
 #         только через app/utils/clock.py. DTZ001 (datetime(...) без tz)
 #         и DTZ007 (strptime) пока нет: это границы месяцев в бюджете и
 #         аналитике, их правит шаг 2б (docs: блок 2).
-select = ["F", "E9", "DTZ003", "DTZ004", "DTZ005", "DTZ006", "DTZ011", "DTZ012", "DTZ901"]
+#   B   — bugbear: типичные ошибки (изменяемые значения по умолчанию,
+#         замыкания на переменную цикла, сравнение без assert в тесте,
+#         pytest.raises(Exception)). Включено 23.12; нашло дайджест, где
+#         категория задачи не читалась, и тест без assert.
+#         B904 (raise в except без from) — не включаем: исходная ошибка и
+#         так видна в трейсбеке, а 70 правок ради формы не окупаются.
+select = ["F", "E9", "DTZ003", "DTZ004", "DTZ005", "DTZ006", "DTZ011", "DTZ012", "DTZ901", "B"]
+ignore = ["B904"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Depends()/Query() в параметрах — так в FastAPI и задумано, это не
+# «вызов в значении по умолчанию» (B008).
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.Path", "fastapi.Header",
+    "fastapi.File", "fastapi.Form", "fastapi.Cookie", "fastapi.Security",
+]
 
 [tool.ruff.lint.per-file-ignores]
 # Фикстуры pytest импортируются в модуль и приходят параметром с тем же
