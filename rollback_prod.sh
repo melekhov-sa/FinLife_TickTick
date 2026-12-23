@@ -60,7 +60,9 @@ list_versions() {
   while IFS=$'\t' read -r tag created; do
     [[ "$tag" == "current" || "$tag" == "<none>" ]] && continue
     mark="  "; [[ "$tag" == "$current" ]] && mark="▶ "
-    subject="$(git log -1 --format='%s' "$tag" 2>/dev/null | cut -c1-60 || true)"
+    # Обрезает сам git: он считает символы, а `cut -c` — байты и рвал
+    # русскую букву пополам («старо�»).
+    subject="$(git log -1 --format='%<(60,trunc)%s' "$tag" 2>/dev/null | sed 's/ *$//' || true)"
     printf '  %s%-10s %-16s %s\n' "$mark" "$tag" "$created" "$subject"
   done < <(docker images "$APP_REPO" --format '{{.Tag}}\t{{.CreatedSince}}')
   echo "▶ — работает сейчас. Журнал выкладок: $HISTORY"
