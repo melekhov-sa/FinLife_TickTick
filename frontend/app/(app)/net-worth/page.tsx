@@ -175,7 +175,7 @@ export default function NetWorthPage() {
                         String(name ?? ""),
                       ]}
                       contentStyle={{
-                        background: "var(--app-card-bg)",
+                        background: "var(--app-sheet-bg)",
                         border: "1px solid var(--app-border)",
                         borderRadius: 12,
                         fontSize: 12,

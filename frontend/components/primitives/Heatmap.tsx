@@ -247,7 +247,7 @@ export function Heatmap({
               top: hover.y - 4,
               transform: "translate(-50%, -100%)",
               padding: "6px 9px",
-              background: "var(--app-card-bg)",
+              background: "var(--app-sheet-bg)",
               border: "1px solid var(--app-border)",
               borderRadius: 8,
               boxShadow:

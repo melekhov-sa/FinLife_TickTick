@@ -93,7 +93,7 @@ export function PeriodPicker({ value, onChange, label }: {
         top: dropPos.top,
         left: dropPos.left,
         zIndex: 9999,
-        background: "var(--app-card-bg)",
+        background: "var(--app-sheet-bg)",
         border: "1px solid var(--app-border)",
         minWidth: 310,
       }}

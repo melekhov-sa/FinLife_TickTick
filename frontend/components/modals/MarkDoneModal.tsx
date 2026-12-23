@@ -26,7 +26,7 @@ export function MarkDoneModal({ itemId, itemTitle, onClose }: Props) {
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div
         className="relative w-full max-w-sm rounded-2xl shadow-2xl p-5 max-h-[calc(100dvh-48px)] overflow-y-auto overscroll-contain"
-        style={{ background: "var(--app-card-bg)" }}
+        style={{ background: "var(--app-sheet-bg)" }}
       >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">

@@ -76,7 +76,7 @@ export function ConfirmCompleteModal({ kind, id, title, onClose, onCompleted }: 
     >
       <div
         className="w-full max-w-sm mx-4 rounded-2xl shadow-2xl p-6 animate-pop"
-        style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)" }}
+        style={{ background: "var(--app-sheet-bg)", border: "1px solid var(--app-border)" }}
       >
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 rounded-xl bg-emerald-500/[0.15] border border-emerald-500/20 flex items-center justify-center text-lg">

@@ -143,6 +143,10 @@ tests/                      # pytest
 - **Темизация** через CSS-переменные: `var(--t-primary)`, `var(--t-muted)`, `var(--t-faint)`,
   `var(--app-accent)`, `var(--app-accent-weak)`, `var(--app-card-bg)`, `var(--app-border)`.
   Использовать их, а не хардкод цветов (кроме осознанных акцентов).
+  **Всё, что лежит поверх контента** (модалки, поповеры, выпадающие меню,
+  подсказки, перетаскиваемые карточки), — на `var(--app-sheet-bg)`, не на
+  `--app-card-bg`: тот в тёмных темах (стандартная, Graphite, Emerald) почти
+  прозрачный, и окно просвечивает. Страж — `frontend/lib/__tests__/floatingSurfaces.test.ts`.
 - **Новая страница**: `app/(app)/<name>/page.tsx` + пункт в `components/layout/AppSidebar.tsx`
   (`NAV_ITEMS`) с иконкой из `lucide-react`.
 

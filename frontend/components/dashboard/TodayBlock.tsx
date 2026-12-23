@@ -836,8 +836,8 @@ export function TodayBlock({ today, plannedOps }: Props) {
               <div
                 className="absolute right-0 top-full mt-1 z-20 min-w-[160px] rounded-xl border shadow-xl overflow-hidden"
                 style={{
-                  background: "var(--app-card-bg)",
-                  borderColor: "rgba(0,0,0,0.08)",
+                  background: "var(--app-sheet-bg)",
+                  borderColor: "var(--app-border)",
                 }}
               >
                 <button
@@ -977,7 +977,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
                       <div
                         className="rounded-xl shadow-2xl px-1"
                         style={{
-                          background: "var(--app-card-bg)",
+                          background: "var(--app-sheet-bg)",
                           border: "1px solid var(--app-border)",
                           transform: "scale(1.03)",
                         }}

@@ -91,7 +91,7 @@ export function PullToRefresh({
       >
         <span
           className="w-9 h-9 rounded-full flex items-center justify-center shadow-md"
-          style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)" }}
+          style={{ background: "var(--app-sheet-bg)", border: "1px solid var(--app-border)" }}
         >
           <RotateCcw
             size={16}

@@ -315,7 +315,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
           className="fixed left-3 right-3 z-[95] rounded-2xl border p-3 shadow-xl animate-rise"
           style={{
             bottom: "calc(96px + env(safe-area-inset-bottom, 0px))",
-            background: "var(--app-card-bg)",
+            background: "var(--app-sheet-bg)",
             borderColor: "var(--app-accent-weak)",
           }}
         >
