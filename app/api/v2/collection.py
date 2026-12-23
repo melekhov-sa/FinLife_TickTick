@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import (
@@ -29,8 +29,7 @@ class CategoryOut(BaseModel):
     item_count: int
     total_value: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CategoryCreate(BaseModel):
@@ -67,8 +66,7 @@ class ItemOut(BaseModel):
     comment: Optional[str]
     sort_order: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ItemCreate(BaseModel):
@@ -134,8 +132,7 @@ class PokemonCardOut(BaseModel):
     image_url_small: Optional[str]
     image_url_large: Optional[str]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CheckMatch(BaseModel):

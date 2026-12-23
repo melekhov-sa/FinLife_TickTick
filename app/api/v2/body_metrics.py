@@ -3,7 +3,7 @@ from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
@@ -21,8 +21,7 @@ class BodyMetricOut(BaseModel):
     recorded_at: date
     note: Optional[str]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class BodyMetricCreate(BaseModel):

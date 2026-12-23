@@ -6,7 +6,7 @@ from urllib.parse import quote
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from app.api.v2.rate_limit import limit
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
@@ -43,8 +43,7 @@ class MediaEntryOut(BaseModel):
     episodes_watched: Optional[int] = None
     last_episode_date: Optional[date] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LookupResult(BaseModel):
