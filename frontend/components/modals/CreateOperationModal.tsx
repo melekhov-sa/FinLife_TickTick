@@ -449,10 +449,12 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       .map((g) => ({ value: String(g.goal_id), label: g.title })),
   ], [goals, selectedIncomeWallet]);
 
-  // Сбрасывать цель при смене кошелька/типа для дохода (валюта может не совпасть)
+  // Сбрасывать цель при смене кошелька/типа для дохода (валюта может не совпасть).
+  // Не при открытии: иначе «Выполнить» у запланированного дохода в цель
+  // теряло переданную цель, и доход уходил в «Без цели».
   useSyncOnChange([opType, walletId], () => {
     if (opType === "INCOME") setToGoalId("");
-  });
+  }, { skipFirst: true });
 
   useSyncOnChange([opType, initialValues?.categoryId], () => {
     if (!initialValues?.categoryId) setCategoryId("");
