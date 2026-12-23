@@ -1,6 +1,6 @@
 """TaskTemplate domain entity - generates events for recurring task template operations"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class TaskTemplate:
@@ -24,12 +24,12 @@ class TaskTemplate:
             "category_id": category_id,
             "active_from": active_from,
             "active_until": active_until,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": now_utc().isoformat()
         }
 
     @staticmethod
     def update(template_id: int, **changes) -> Dict[str, Any]:
-        payload: Dict[str, Any] = {"template_id": template_id, "updated_at": datetime.utcnow().isoformat()}
+        payload: Dict[str, Any] = {"template_id": template_id, "updated_at": now_utc().isoformat()}
         for key in ("title", "note", "active_until", "category_id", "is_archived"):
             if key in changes:
                 payload[key] = changes[key]
@@ -37,4 +37,4 @@ class TaskTemplate:
 
     @staticmethod
     def archive(template_id: int) -> Dict[str, Any]:
-        return {"template_id": template_id, "is_archived": True, "archived_at": datetime.utcnow().isoformat()}
+        return {"template_id": template_id, "is_archived": True, "archived_at": now_utc().isoformat()}

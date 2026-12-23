@@ -1,6 +1,6 @@
 """CalendarEvent domain entity - generates events for calendar event operations"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class CalendarEvent:
@@ -20,12 +20,12 @@ class CalendarEvent:
             "description": description,
             "category_id": category_id,
             "repeat_rule_id": repeat_rule_id,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": now_utc().isoformat(),
         }
 
     @staticmethod
     def update(event_id: int, **changes) -> Dict[str, Any]:
-        payload: Dict[str, Any] = {"event_id": event_id, "updated_at": datetime.utcnow().isoformat()}
+        payload: Dict[str, Any] = {"event_id": event_id, "updated_at": now_utc().isoformat()}
         for key in ("title", "description", "category_id", "is_active", "repeat_rule_id"):
             if key in changes:
                 payload[key] = changes[key]
@@ -36,7 +36,7 @@ class CalendarEvent:
         return {
             "event_id": event_id,
             "is_active": False,
-            "deactivated_at": datetime.utcnow().isoformat(),
+            "deactivated_at": now_utc().isoformat(),
         }
 
     @staticmethod
@@ -44,5 +44,5 @@ class CalendarEvent:
         return {
             "event_id": event_id,
             "is_active": True,
-            "reactivated_at": datetime.utcnow().isoformat(),
+            "reactivated_at": now_utc().isoformat(),
         }

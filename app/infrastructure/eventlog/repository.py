@@ -8,6 +8,7 @@ from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import EventLog
+from app.utils.clock import now_utc
 
 
 class EventLogRepository:
@@ -56,7 +57,7 @@ class EventLogRepository:
             ... )
         """
         if occurred_at is None:
-            occurred_at = datetime.utcnow()
+            occurred_at = now_utc()
 
         event = EventLog(
             account_id=account_id,

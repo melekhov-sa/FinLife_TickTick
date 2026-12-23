@@ -3,8 +3,8 @@ Category domain entity (Event Sourcing)
 
 Статьи (категории) для классификации доходов и расходов
 """
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 # Category types
@@ -73,7 +73,7 @@ class Category:
             "parent_id": parent_id,
             "is_system": is_system,
             "sort_order": sort_order,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -93,7 +93,7 @@ class Category:
         """
         payload = {
             "category_id": category_id,
-            "updated_at": datetime.utcnow().isoformat()
+            "updated_at": now_utc().isoformat()
         }
         payload.update(changes)
         return payload
@@ -112,7 +112,7 @@ class Category:
         return {
             "category_id": category_id,
             "is_archived": True,
-            "archived_at": datetime.utcnow().isoformat()
+            "archived_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -129,7 +129,7 @@ class Category:
         return {
             "category_id": category_id,
             "is_archived": False,
-            "unarchived_at": datetime.utcnow().isoformat()
+            "unarchived_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -145,5 +145,5 @@ class Category:
         """
         return {
             "category_id": category_id,
-            "deleted_at": datetime.utcnow().isoformat()
+            "deleted_at": now_utc().isoformat()
         }

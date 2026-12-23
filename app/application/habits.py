@@ -14,7 +14,7 @@ from app.readmodels.projectors.activity import ActivityProjector
 from app.application.recurrence_rules import CreateRecurrenceRuleUseCase
 from app.application.occurrence_generator import OccurrenceGenerator
 from app.application.id_sequence import next_entity_id
-from app.utils.clock import today_local
+from app.utils.clock import now_utc, today_local
 
 TOGGLE_WINDOW_DAYS = 14
 
@@ -644,7 +644,6 @@ def check_and_emit_milestones(db: Session, account_id: int, habit_id: int,
         if already_has:
             continue
 
-        from datetime import datetime
         event_repo = EventLogRepository(db)
         event_repo.append_event(
             account_id=account_id,
@@ -653,7 +652,7 @@ def check_and_emit_milestones(db: Session, account_id: int, habit_id: int,
                 "habit_id": habit_id,
                 "threshold": threshold,
                 "current_streak": current_streak,
-                "reached_at": datetime.utcnow().isoformat(),
+                "reached_at": now_utc().isoformat(),
             },
             actor_user_id=actor_user_id,
         )

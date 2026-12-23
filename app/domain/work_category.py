@@ -1,6 +1,6 @@
 """WorkCategory domain entity - generates events for work category operations"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class WorkCategory:
@@ -11,12 +11,12 @@ class WorkCategory:
             "account_id": account_id,
             "title": title,
             "emoji": emoji,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": now_utc().isoformat()
         }
 
     @staticmethod
     def update(category_id: int, **changes) -> Dict[str, Any]:
-        payload: Dict[str, Any] = {"category_id": category_id, "updated_at": datetime.utcnow().isoformat()}
+        payload: Dict[str, Any] = {"category_id": category_id, "updated_at": now_utc().isoformat()}
         for key in ("title", "emoji"):
             if key in changes:
                 payload[key] = changes[key]
@@ -24,8 +24,8 @@ class WorkCategory:
 
     @staticmethod
     def archive(category_id: int) -> Dict[str, Any]:
-        return {"category_id": category_id, "archived_at": datetime.utcnow().isoformat()}
+        return {"category_id": category_id, "archived_at": now_utc().isoformat()}
 
     @staticmethod
     def unarchive(category_id: int) -> Dict[str, Any]:
-        return {"category_id": category_id, "unarchived_at": datetime.utcnow().isoformat()}
+        return {"category_id": category_id, "unarchived_at": now_utc().isoformat()}

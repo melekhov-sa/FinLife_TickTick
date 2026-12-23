@@ -14,7 +14,6 @@ and converts the JSON Schema to Zod v4 schema definitions.
 from __future__ import annotations
 
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -126,9 +125,11 @@ def model_to_zod(model_cls: type) -> tuple[str, list[str]]:
 def main() -> None:
     import importlib
 
+    from app.utils.clock import now_local
+
     lines: list[str] = []
     lines.append("/**")
-    lines.append(f" * AUTO-GENERATED from Pydantic models — {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    lines.append(f" * AUTO-GENERATED from Pydantic models — {now_local().strftime('%Y-%m-%d %H:%M')}")
     lines.append(" * Do not edit manually. Regenerate with:")
     lines.append(" *   pnpm gen:api   (or: .venv/Scripts/python.exe scripts/gen_frontend_schemas.py)")
     lines.append(" */")

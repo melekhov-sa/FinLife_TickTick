@@ -1,10 +1,10 @@
 """
 Goal domain entity - generates events for savings goal operations
 """
-from datetime import datetime
 from dataclasses import dataclass
 from typing import Dict, Any, Optional
 from decimal import Decimal
+from app.utils.clock import now_utc
 
 SYSTEM_GOAL_TITLE = "Без цели"
 
@@ -46,7 +46,7 @@ class Goal:
             "currency": currency,
             "target_amount": target_amount,
             "is_system": is_system,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -59,7 +59,7 @@ class Goal:
         """
         payload: Dict[str, Any] = {
             "goal_id": goal_id,
-            "updated_at": datetime.utcnow().isoformat()
+            "updated_at": now_utc().isoformat()
         }
         payload.update(changes)
         return payload
@@ -69,7 +69,7 @@ class Goal:
         """Создать событие goal_archived"""
         return {
             "goal_id": goal_id,
-            "archived_at": datetime.utcnow().isoformat()
+            "archived_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -77,5 +77,5 @@ class Goal:
         """Создать событие goal_unarchived"""
         return {
             "goal_id": goal_id,
-            "unarchived_at": datetime.utcnow().isoformat()
+            "unarchived_at": now_utc().isoformat()
         }

@@ -1,5 +1,5 @@
 """GET/POST/PATCH/DELETE /api/v2/collection — collectibles tracker."""
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Optional
 from sqlalchemy import func
@@ -13,7 +13,7 @@ from app.infrastructure.db.models import (
     PokemonCard, WalletBalance,
 )
 from app.api.v2.deps import get_user_id
-from app.utils.clock import today_local
+from app.utils.clock import now_utc, today_local
 
 router = APIRouter(prefix="/collection", tags=["collection"])
 
@@ -218,7 +218,7 @@ def _sync_wallet_balance(db: Session, account_id: int) -> None:
 
     if wallet:
         wallet.balance = total
-        wallet.updated_at = datetime.utcnow()
+        wallet.updated_at = now_utc()
         db.flush()
 
 

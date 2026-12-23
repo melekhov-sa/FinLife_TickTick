@@ -53,6 +53,16 @@ def today_local() -> date:
     return now_local().date()
 
 
+def as_utc(moment: datetime) -> datetime:
+    """Момент из базы как aware UTC — чтобы сравнивать и вычитать с now_utc().
+
+    naive считаем UTC (SQLite, старые записи), aware переводим в UTC.
+    """
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
 def local_date_of(moment: datetime | None) -> date | None:
     """Календарная дата пользователя для момента из базы.
 

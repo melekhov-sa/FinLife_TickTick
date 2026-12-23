@@ -4,8 +4,8 @@ Budget domain entity (Event Sourcing)
 Generates event payloads for budget plan management.
 Fact is computed from TransactionFeed — no domain events needed for fact.
 """
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class Budget:
@@ -27,7 +27,7 @@ class Budget:
             "year": year,
             "month": month,
             "budget_variant_id": budget_variant_id,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": now_utc().isoformat(),
         }
 
     @staticmethod
@@ -51,5 +51,5 @@ class Budget:
             "kind": kind,
             "plan_amount": plan_amount,
             "note": note,
-            "updated_at": datetime.utcnow().isoformat(),
+            "updated_at": now_utc().isoformat(),
         }

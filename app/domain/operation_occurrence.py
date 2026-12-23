@@ -1,6 +1,6 @@
 """OperationOccurrence domain entity - generates events for planned operation occurrence actions"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class OperationOccurrenceEvent:
@@ -12,7 +12,7 @@ class OperationOccurrenceEvent:
             "scheduled_date": scheduled_date,
             "status": "DONE",
             "transaction_id": transaction_id,
-            "completed_at": datetime.utcnow().isoformat()
+            "completed_at": now_utc().isoformat()
         }
 
     @staticmethod

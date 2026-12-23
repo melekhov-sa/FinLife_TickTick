@@ -1,8 +1,8 @@
 """Task domain entity - generates events for one-off task operations"""
-from datetime import datetime
 from typing import Dict, Any
 
 from app.domain.task_due_spec import validate_due_spec, validate_reminders, normalize_due_spec
+from app.utils.clock import now_utc
 
 
 class Task:
@@ -40,7 +40,7 @@ class Task:
             "requires_expense": requires_expense,
             "suggested_expense_category_id": suggested_expense_category_id,
             "suggested_amount": suggested_amount,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": now_utc().isoformat(),
         }
 
     @staticmethod
@@ -48,7 +48,7 @@ class Task:
         """Generate task_updated event payload (sparse update, only changed fields)."""
         payload: Dict[str, Any] = {
             "task_id": task_id,
-            "updated_at": datetime.utcnow().isoformat(),
+            "updated_at": now_utc().isoformat(),
         }
         allowed_fields = (
             "title", "note", "due_kind", "due_date", "due_time",
@@ -67,21 +67,21 @@ class Task:
         return {
             "task_id": task_id,
             "reminders": reminders,
-            "changed_at": datetime.utcnow().isoformat(),
+            "changed_at": now_utc().isoformat(),
         }
 
     @staticmethod
     def complete(task_id: int) -> Dict[str, Any]:
-        return {"task_id": task_id, "completed_at": datetime.utcnow().isoformat()}
+        return {"task_id": task_id, "completed_at": now_utc().isoformat()}
 
     @staticmethod
     def uncomplete(task_id: int) -> Dict[str, Any]:
-        return {"task_id": task_id, "uncompleted_at": datetime.utcnow().isoformat()}
+        return {"task_id": task_id, "uncompleted_at": now_utc().isoformat()}
 
     @staticmethod
     def archive(task_id: int) -> Dict[str, Any]:
-        return {"task_id": task_id, "archived_at": datetime.utcnow().isoformat()}
+        return {"task_id": task_id, "archived_at": now_utc().isoformat()}
 
     @staticmethod
     def delete(task_id: int) -> Dict[str, Any]:
-        return {"task_id": task_id, "deleted_at": datetime.utcnow().isoformat()}
+        return {"task_id": task_id, "deleted_at": now_utc().isoformat()}

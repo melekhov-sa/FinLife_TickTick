@@ -1,6 +1,6 @@
 """HabitOccurrence domain entity - generates events for habit occurrence actions"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class HabitOccurrenceEvent:
@@ -11,7 +11,7 @@ class HabitOccurrenceEvent:
             "occurrence_id": occurrence_id,
             "scheduled_date": scheduled_date,
             "status": "DONE",
-            "completed_at": datetime.utcnow().isoformat()
+            "completed_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -42,5 +42,5 @@ class HabitOccurrenceEvent:
             "completion_count": new_count,
             "target_count": target_count,
             "status": "DONE" if new_count >= target_count else "ACTIVE",
-            "completed_at": datetime.utcnow().isoformat() if new_count >= target_count else None,
+            "completed_at": now_utc().isoformat() if new_count >= target_count else None,
         }

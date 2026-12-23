@@ -4,6 +4,7 @@ Wallet domain entity - generates events for wallet operations
 from datetime import datetime
 from dataclasses import dataclass
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 # Wallet types (from FinLife OS)
 WALLET_TYPE_REGULAR = "REGULAR"       # Обычный - обычный кошелёк
@@ -63,7 +64,7 @@ class Wallet:
             "currency": currency,
             "wallet_type": wallet_type,
             "initial_balance": initial_balance,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -81,7 +82,7 @@ class Wallet:
         return {
             "wallet_id": wallet_id,
             "title": title,
-            "updated_at": datetime.utcnow().isoformat()
+            "updated_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -97,7 +98,7 @@ class Wallet:
         """
         return {
             "wallet_id": wallet_id,
-            "archived_at": datetime.utcnow().isoformat()
+            "archived_at": now_utc().isoformat()
         }
 
     @staticmethod
@@ -105,5 +106,5 @@ class Wallet:
         """Создать событие wallet_unarchived"""
         return {
             "wallet_id": wallet_id,
-            "unarchived_at": datetime.utcnow().isoformat()
+            "unarchived_at": now_utc().isoformat()
         }

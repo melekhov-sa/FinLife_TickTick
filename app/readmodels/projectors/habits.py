@@ -5,7 +5,7 @@ from app.readmodels.projectors.base import BaseProjector
 from app.infrastructure.db.models import (
     HabitModel, HabitOccurrence, RecurrenceRuleModel, EventLog
 )
-from app.utils.clock import today_local
+from app.utils.clock import now_utc, today_local
 
 STREAK_LOOKBACK_DAYS = 365
 MAX_OCCURRENCES_FOR_STREAK = 500
@@ -108,7 +108,7 @@ class HabitsProjector(BaseProjector):
         if status == "DONE" and payload.get("completed_at"):
             completed_at = datetime.fromisoformat(payload["completed_at"])
         elif status == "DONE":
-            completed_at = datetime.utcnow()
+            completed_at = now_utc()
 
         occ = self.db.query(HabitOccurrence).filter(
             HabitOccurrence.id == occurrence_id
@@ -145,7 +145,7 @@ class HabitsProjector(BaseProjector):
             occ.status = new_status
             if new_status == "DONE":
                 completed_at_str = payload.get("completed_at")
-                occ.completed_at = datetime.fromisoformat(completed_at_str) if completed_at_str else datetime.utcnow()
+                occ.completed_at = datetime.fromisoformat(completed_at_str) if completed_at_str else now_utc()
             elif new_status == "ACTIVE":
                 occ.completed_at = None
 

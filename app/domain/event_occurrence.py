@@ -1,6 +1,7 @@
 """EventOccurrence domain entity - generates events for event occurrence actions"""
 from datetime import datetime, timezone
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class EventOccurrenceEvent:
@@ -24,12 +25,12 @@ class EventOccurrenceEvent:
             "end_date": end_date,
             "end_time": end_time,
             "source": source,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": now_utc().isoformat(),
         }
 
     @staticmethod
     def update(occurrence_id: int, **changes) -> Dict[str, Any]:
-        payload: Dict[str, Any] = {"occurrence_id": occurrence_id, "updated_at": datetime.utcnow().isoformat()}
+        payload: Dict[str, Any] = {"occurrence_id": occurrence_id, "updated_at": now_utc().isoformat()}
         for key in ("start_date", "start_time", "end_date", "end_time"):
             if key in changes:
                 payload[key] = changes[key]
@@ -52,5 +53,5 @@ class EventOccurrenceEvent:
             "event_id": event_id,
             "occurrence_id": occurrence_id,
             "is_cancelled": True,
-            "cancelled_at": datetime.utcnow().isoformat(),
+            "cancelled_at": now_utc().isoformat(),
         }

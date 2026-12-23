@@ -1,6 +1,6 @@
 """Habit domain entity - generates events for habit operations"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class Habit:
@@ -34,12 +34,12 @@ class Habit:
             "habit_type": habit_type,
             "target_count": target_count,
             "unit_label": unit_label,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": now_utc().isoformat()
         }
 
     @staticmethod
     def update(habit_id: int, **changes) -> Dict[str, Any]:
-        payload: Dict[str, Any] = {"habit_id": habit_id, "updated_at": datetime.utcnow().isoformat()}
+        payload: Dict[str, Any] = {"habit_id": habit_id, "updated_at": now_utc().isoformat()}
         for key in ("title", "note", "active_until", "category_id", "is_archived", "level", "reminder_time"):
             if key in changes:
                 payload[key] = changes[key]
@@ -47,8 +47,8 @@ class Habit:
 
     @staticmethod
     def archive(habit_id: int) -> Dict[str, Any]:
-        return {"habit_id": habit_id, "is_archived": True, "archived_at": datetime.utcnow().isoformat()}
+        return {"habit_id": habit_id, "is_archived": True, "archived_at": now_utc().isoformat()}
 
     @staticmethod
     def unarchive(habit_id: int) -> Dict[str, Any]:
-        return {"habit_id": habit_id, "is_archived": False, "unarchived_at": datetime.utcnow().isoformat()}
+        return {"habit_id": habit_id, "is_archived": False, "unarchived_at": now_utc().isoformat()}

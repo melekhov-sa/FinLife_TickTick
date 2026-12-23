@@ -3,6 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from app.readmodels.projectors.base import BaseProjector
 from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, EventLog
+from app.utils.clock import now_utc
 
 
 class OperationTemplatesProjector(BaseProjector):
@@ -98,7 +99,7 @@ class OperationTemplatesProjector(BaseProjector):
         if occ:
             occ.status = payload["status"]
             if payload["status"] == "DONE":
-                occ.completed_at = datetime.fromisoformat(payload["completed_at"]) if payload.get("completed_at") else datetime.utcnow()
+                occ.completed_at = datetime.fromisoformat(payload["completed_at"]) if payload.get("completed_at") else now_utc()
                 occ.transaction_id = payload.get("transaction_id")
             elif payload["status"] == "SKIPPED":
                 occ.completed_at = None

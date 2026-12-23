@@ -1,6 +1,6 @@
 """TaskOccurrence domain entity - generates events for task occurrence actions"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class TaskOccurrenceEvent:
@@ -11,7 +11,7 @@ class TaskOccurrenceEvent:
             "occurrence_id": occurrence_id,
             "scheduled_date": scheduled_date,
             "status": "DONE",
-            "completed_at": datetime.utcnow().isoformat()
+            "completed_at": now_utc().isoformat()
         }
 
     @staticmethod

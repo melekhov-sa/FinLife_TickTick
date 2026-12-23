@@ -1,6 +1,6 @@
 """RecurrenceRule domain entity - generates events for recurrence rule operations"""
-from datetime import datetime
 from typing import Dict, Any
+from app.utils.clock import now_utc
 
 
 class RecurrenceRule:
@@ -36,12 +36,12 @@ class RecurrenceRule:
             "by_monthday_for_year": by_monthday_for_year,
             "dates_json": dates_json,
             "anchor": anchor,
-            "created_at": datetime.utcnow().isoformat()
+            "created_at": now_utc().isoformat()
         }
 
     @staticmethod
     def update(rule_id: int, **changes) -> Dict[str, Any]:
-        payload: Dict[str, Any] = {"rule_id": rule_id, "updated_at": datetime.utcnow().isoformat()}
+        payload: Dict[str, Any] = {"rule_id": rule_id, "updated_at": now_utc().isoformat()}
         allowed = ("freq", "interval", "start_date", "until_date", "count",
                     "by_weekday", "by_monthday", "monthday_clip_to_last_day",
                     "by_month", "by_monthday_for_year", "dates_json", "anchor")

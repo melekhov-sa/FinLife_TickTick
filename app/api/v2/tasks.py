@@ -8,7 +8,7 @@ POST /api/v2/tasks/{id}/board-status     — move task to kanban column
 GET  /api/v2/task-presets                — list user task presets
 GET  /api/v2/reminder-presets            — list user reminder time presets
 """
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
 from pydantic import BaseModel, field_serializer
@@ -20,9 +20,12 @@ from app.api.v2.deps import get_user_id
 from app.domain.recurrence import CHAINABLE_FREQ
 from app.infrastructure.db.models import TaskModel, WorkCategory, TaskTemplateModel, TaskOccurrence, RecurrenceRuleModel, TaskProjectTagModel
 from app.application.occurrence_dates import TASK_OCC_DATE, effective_date
-from app.utils.clock import today_local
+from app.utils.clock import as_utc, today_local
 
 router = APIRouter()
+
+# Самое раннее время, aware — ключ сортировки для дат без значения.
+_EPOCH = datetime.min.replace(tzinfo=timezone.utc)
 
 
 class TaskItem(BaseModel):
@@ -167,7 +170,11 @@ def list_tasks(
     # Merge: sort by due_date asc (None last) for ACTIVE, by completed_at desc for DONE
     all_items = regular_items + occ_items
     if status == "DONE":
-        all_items.sort(key=lambda x: x.completed_at or datetime.min, reverse=True)
+        # Без даты выполнения — в конец; время приводим к aware UTC, иначе
+        # naive datetime.min не сравнить с aware из Postgres.
+        all_items.sort(key=lambda x: (x.completed_at is not None,
+                                      as_utc(x.completed_at) if x.completed_at else _EPOCH),
+                       reverse=True)
     else:
         all_items.sort(key=lambda x: (x.due_date is None, x.due_date or date.max))
 

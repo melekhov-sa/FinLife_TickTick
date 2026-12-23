@@ -17,7 +17,7 @@ from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import WalletBalance, CategoryInfo, TransactionFeed, MandatoryCategory
 from app.application.category_suggest import rank_categories
 from app.application.wallet_usage import wallet_usage_counts
-from app.utils.clock import now_utc, today_local
+from app.utils.clock import as_utc, now_utc, today_local
 
 router = APIRouter()
 
@@ -234,14 +234,9 @@ def suggest_fin_categories(
     )
     rows = [r for r in rows if r[0] not in system_ids]
 
-    # occurred ниже приводится к naive UTC — и now тоже naive UTC
-    now = now_utc().replace(tzinfo=None)
+    now = now_utc()
     prepared = [
-        (
-            cid,
-            amt,
-            max(0.0, (now - (occurred.replace(tzinfo=None) if occurred.tzinfo else occurred)).days),
-        )
+        (cid, amt, max(0.0, (now - as_utc(occurred)).days))
         for cid, amt, occurred in rows
     ]
     return rank_categories(prepared, target_amount=target, limit=limit)
@@ -896,7 +891,7 @@ def suggest_category(
     db: Session = Depends(get_db),
 ):
     user_id = get_user_id(request, db)
-    since = datetime.utcnow() - timedelta(days=_LOOKBACK_DAYS)
+    since = now_utc() - timedelta(days=_LOOKBACK_DAYS)
 
     rows = (
         db.query(
@@ -1030,7 +1025,7 @@ def suggest_category(
             )]
 
     # ── Уровень 3: похожие суммы (weighted k-NN) + категорийные факторы ─────
-    now = datetime.utcnow()
+    now = now_utc()
     target_weekend = _is_weekend(target_date)
 
     # Пер-категорийная статистика всей истории: типичность суммы, круглость,
@@ -1070,7 +1065,7 @@ def suggest_category(
             time_factor = 1.0
 
         if row.occurred_at:
-            age_days = max(0.0, (now - row.occurred_at).total_seconds() / 86400.0)
+            age_days = max(0.0, (now - as_utc(row.occurred_at)).total_seconds() / 86400.0)
             recency = max(0.6, 1.0 - (age_days / _LOOKBACK_DAYS) * 0.4)
         else:
             recency = 0.8

@@ -44,6 +44,32 @@ def db_session(db_engine) -> Session:
 
 
 @pytest.fixture
+def pg_like_datetimes(monkeypatch):
+    """SQLite отдаёт время с поясом UTC — как Postgres для timestamptz.
+
+    Обычно SQLite возвращает naive, и код, который смешивает naive и aware
+    (`utcnow() - occurred_at`, `completed_at or datetime.min`), в тестах
+    проходит, а на проде падает с TypeError. Подключать до создания движка.
+    """
+    from datetime import timezone
+    from sqlalchemy.dialects.sqlite import DATETIME
+
+    original = DATETIME.result_processor
+
+    def result_processor(self, dialect, coltype):
+        inner = original(self, dialect, coltype)
+
+        def process(value):
+            value = inner(value) if inner else value
+            if value is not None and value.tzinfo is None:
+                value = value.replace(tzinfo=timezone.utc)
+            return value
+        return process
+
+    monkeypatch.setattr(DATETIME, "result_processor", result_processor)
+
+
+@pytest.fixture
 def sample_account_id():
     """Sample account ID for tests"""
     return 1

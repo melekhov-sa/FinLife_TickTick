@@ -10,18 +10,18 @@ Usage:
     python scripts/cleanup_future_event_tasks.py --apply
 """
 import sys
-from datetime import date
 
 sys.path.insert(0, ".")
 
 from app.infrastructure.db.session import get_session_factory
 from app.infrastructure.db.models import EventOccurrenceTask, TaskModel
+from app.utils.clock import today_local
 
 DRY_RUN = "--apply" not in sys.argv
 
 
 def main():
-    today = date.today()
+    today = today_local()
     db = get_session_factory()()
     try:
         # Find all future dedup records

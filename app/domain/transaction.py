@@ -5,6 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from dataclasses import dataclass
 from typing import Dict, Any, Optional
+from app.utils.clock import now_utc
 
 
 @dataclass
@@ -181,7 +182,7 @@ class Transaction:
         payload: Dict[str, Any] = {
             "transaction_id": transaction_id,
             "account_id": account_id,
-            "updated_at": datetime.utcnow().isoformat(),
+            "updated_at": now_utc().isoformat(),
             # Old values for balance reversal by projectors
             "old_operation_type": old_snapshot["operation_type"],
             "old_amount": old_snapshot["amount"],

@@ -11,9 +11,15 @@ extend-exclude = ["migrations", "frontend"]
 #   F   — pyflakes: неиспользуемые импорты/переменные, опечатки в именах,
 #         дубли определений (так прятался дубль теста в test_subscriptions).
 #   E9  — синтаксические ошибки.
-select = ["F", "E9"]
+#   DTZ — время без часового пояса (23.12): utcnow(), now() без tz,
+#         date.today(), fromtimestamp без tz, datetime.min/max. Время —
+#         только через app/utils/clock.py. DTZ001 (datetime(...) без tz)
+#         и DTZ007 (strptime) пока нет: это границы месяцев в бюджете и
+#         аналитике, их правит шаг 2б (docs: блок 2).
+select = ["F", "E9", "DTZ003", "DTZ004", "DTZ005", "DTZ006", "DTZ011", "DTZ012", "DTZ901"]
 
 [tool.ruff.lint.per-file-ignores]
 # Фикстуры pytest импортируются в модуль и приходят параметром с тем же
 # именем — для pyflakes это «переопределение», для pytest — норма.
-"tests/**" = ["F811"]
+# Тесты нарочно строят naive-время (так его отдаёт SQLite) — DTZ им не указ.
+"tests/**" = ["F811", "DTZ"]
