@@ -63,6 +63,18 @@ def as_utc(moment: datetime) -> datetime:
     return moment.astimezone(timezone.utc)
 
 
+def from_user_input(moment: datetime) -> datetime:
+    """Время, которое ввёл человек («19:28» в форме), как aware.
+
+    Без пояса — это часы пользователя (пояс приложения), а не UTC: иначе
+    операция встаёт на 3 часа позже, а 31.12 в 23:30 уезжает в январь.
+    С поясом — как есть. Не путать с as_utc: там naive — из базы, это UTC.
+    """
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=app_tz())
+    return moment
+
+
 def local_date_of(moment: datetime | None) -> date | None:
     """Календарная дата пользователя для момента из базы.
 

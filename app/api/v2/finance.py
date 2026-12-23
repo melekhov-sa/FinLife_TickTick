@@ -17,7 +17,7 @@ from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import WalletBalance, CategoryInfo, TransactionFeed, MandatoryCategory
 from app.application.category_suggest import rank_categories
 from app.application.wallet_usage import wallet_usage_counts
-from app.utils.clock import as_utc, now_utc, today_local
+from app.utils.clock import as_utc, from_user_input, now_utc, today_local
 
 router = APIRouter()
 
@@ -1242,7 +1242,8 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
     tx_occurred_at = None
     if body.occurred_at:
         try:
-            tx_occurred_at = datetime.fromisoformat(body.occurred_at)
+            # Форма шлёт «2026-12-23T19:28» без пояса — это московские часы.
+            tx_occurred_at = from_user_input(datetime.fromisoformat(body.occurred_at))
         except ValueError:
             raise HTTPException(status_code=400, detail="Некорректный формат даты occurred_at")
 

@@ -6,6 +6,18 @@ from datetime import datetime
 
 from app.readmodels.projectors.base import BaseProjector
 from app.infrastructure.db.models import TransactionFeed, EventLog
+from app.utils.clock import as_utc
+
+
+def _moment(iso: str) -> datetime:
+    """Момент операции из события — в UTC.
+
+    Postgres и так хранит момент, а SQLite (тесты) отбрасывает пояс без
+    перевода: 19:28+03:00 лёг бы как 19:28. Старые события без пояса —
+    как и раньше, UTC (так их понимала база; ручное время среди них
+    правит отдельная миграция).
+    """
+    return as_utc(datetime.fromisoformat(iso))
 
 
 class TransactionsFeedProjector(BaseProjector):
@@ -56,7 +68,7 @@ class TransactionsFeedProjector(BaseProjector):
         if "description" in payload:
             tx.description = payload["description"]
         if "occurred_at" in payload:
-            tx.occurred_at = datetime.fromisoformat(payload["occurred_at"])
+            tx.occurred_at = _moment(payload["occurred_at"])
         if "from_goal_id" in payload:
             tx.from_goal_id = payload["from_goal_id"]
         if "to_goal_id" in payload:
@@ -88,7 +100,7 @@ class TransactionsFeedProjector(BaseProjector):
             to_goal_id=payload.get("to_goal_id"),
             task_id=payload.get("task_id"),
             description=payload.get("description", ""),
-            occurred_at=datetime.fromisoformat(payload["occurred_at"])
+            occurred_at=_moment(payload["occurred_at"])
         )
         self.db.add(transaction)
 

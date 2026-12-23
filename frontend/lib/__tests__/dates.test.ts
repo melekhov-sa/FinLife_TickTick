@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dateToISO, pluralizeYears, todayISO, utcDateToISO } from "@/lib/utils";
+import { dateToISO, localDayOf, pluralizeYears, todayISO, utcDateToISO } from "@/lib/utils";
 
 afterEach(() => vi.useRealTimers());
 
@@ -18,6 +18,18 @@ describe("todayISO / dateToISO", () => {
 
   it("utcDateToISO читает UTC-поля", () => {
     expect(utcDateToISO(new Date(Date.UTC(2026, 1, 28)))).toBe("2026-02-28");
+  });
+});
+
+describe("localDayOf", () => {
+  it("момент из базы (UTC) → день по Москве: 00:22 23.12 — это 23-е, а не 22-е", () => {
+    expect(localDayOf("2026-12-22T21:22:22.237740+00:00")).toBe("2026-12-23");
+    expect(localDayOf("2026-12-22T20:59:00+00:00")).toBe("2026-12-22"); // 23:59 22.12
+  });
+
+  it("время с московским поясом и одна дата — как есть", () => {
+    expect(localDayOf("2026-12-23T10:00:00+03:00")).toBe("2026-12-23");
+    expect(localDayOf("2026-12-23")).toBe("2026-12-23");
   });
 });
 

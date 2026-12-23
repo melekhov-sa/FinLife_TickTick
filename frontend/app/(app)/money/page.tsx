@@ -17,6 +17,7 @@ import type { WalletItem, FinCategoryItem } from "@/types/api";
 import { api } from "@/lib/api";
 import { sortWalletsByUsage } from "@/lib/walletOrder";
 import { budgetMonthOptions, budgetMonthDiffers, budgetMonthShort } from "@/lib/budgetMonth";
+import { localDayOf } from "@/lib/utils";
 import { buildCategoryColorMap } from "@/lib/categoryColor";
 import { getCategoryEmoji } from "@/lib/categoryEmoji";
 import { SwipeRow } from "@/components/primitives/SwipeRow";
@@ -238,9 +239,9 @@ function formatAmount(amount: string, type: string, currency: string) {
   return `${sign}${num.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ${curr}`;
 }
 
-function dayKey(iso: string): string {
-  return iso.slice(0, 10);
-}
+// День операции по Москве: время приходит в UTC, и iso.slice(0, 10)
+// отправлял операции с 00:00 до 03:00 во «вчера».
+const dayKey = localDayOf;
 
 function dayLabel(key: string): string {
   const today = new Date();

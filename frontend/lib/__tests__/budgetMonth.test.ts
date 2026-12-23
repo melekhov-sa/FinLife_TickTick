@@ -40,6 +40,11 @@ describe("budgetMonthDiffers", () => {
     expect(budgetMonthDiffers("2026-02-01", "2026-01-31T10:00:00")).toBe(true);
     expect(budgetMonthDiffers("2026-01-01", "2026-01-31T10:00:00")).toBe(false);
   });
+  it("месяц операции — по Москве: 00:30 1 января (21:30 UTC 31.12) — это январь", () => {
+    // Сервер отдаёт время в UTC; первые 7 символов строки — месяц по UTC.
+    expect(budgetMonthDiffers("2027-01-01", "2026-12-31T21:30:00+00:00")).toBe(false);
+    expect(budgetMonthDiffers("2026-12-01", "2026-12-31T21:30:00+00:00")).toBe(true);
+  });
 });
 
 describe("budgetMonthOptions", () => {

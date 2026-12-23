@@ -1,3 +1,5 @@
+import { localDayOf } from "@/lib/utils";
+
 /**
  * Бюджетный месяц операции: по умолчанию месяц берётся из даты операции,
  * но можно переопределить (зарплата 31 января «по смыслу» — февральская).
@@ -33,13 +35,13 @@ export function budgetMonthShort(ym: string): string {
   return MONTH_SHORT_RU[Number(ym.slice(5, 7)) - 1] ?? ym;
 }
 
-/** Отличается ли бюджетный месяц от месяца даты операции. */
+/** Отличается ли бюджетный месяц от месяца даты операции (по Москве, не по UTC). */
 export function budgetMonthDiffers(
   budgetMonth: string | null | undefined,
   occurredAt: string,
 ): boolean {
   if (!budgetMonth) return false;
-  return budgetMonth.slice(0, 7) !== occurredAt.slice(0, 7);
+  return budgetMonth.slice(0, 7) !== localDayOf(occurredAt).slice(0, 7);
 }
 
 /** Насколько далеко вперёд и назад можно отнести операцию. */
