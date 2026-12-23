@@ -6,7 +6,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")  # tests override vi
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-prod-" + "x" * 32)
 
 import pytest
-from sqlalchemy import create_engine, event, JSON
+from sqlalchemy import Boolean, DefaultClause, JSON, create_engine, event, text
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.pool import StaticPool
@@ -42,6 +42,20 @@ def _pg_engine():
     engine.dispose()
 
 
+def _sqlite_bool_default(col) -> None:
+    """server_default="false"/"true" у логической колонки — как в Postgres.
+
+    Postgres читает DEFAULT 'false' как ложь, а SQLite сохраняет строку, и
+    при чтении непустая строка 'false' становится True: созданный через
+    ручку счётчик оказывался в архиве, пользователь — админом. Таких
+    колонок в моделях больше полусотни.
+    """
+    default = col.server_default
+    arg = getattr(default, "arg", None)
+    if isinstance(col.type, Boolean) and isinstance(arg, str) and arg.lower() in ("false", "true"):
+        col.server_default = DefaultClause(text("1" if arg.lower() == "true" else "0"))
+
+
 @pytest.fixture
 def db_engine(request):
     """In-memory SQLite (JSONB→JSON) — или Postgres при TEST_DATABASE_URL."""
@@ -66,6 +80,7 @@ def db_engine(request):
         for col in table.columns:
             if isinstance(col.type, JSONB):
                 col.type = JSON()
+            _sqlite_bool_default(col)
     Base.metadata.create_all(engine)
     yield engine
     engine.dispose()
