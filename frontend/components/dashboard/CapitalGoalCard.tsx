@@ -177,16 +177,16 @@ export function CapitalGoalCard() {
         </button>
       </div>
 
-      <p className="neon-num neon-accent neon-hero text-[15px] md:text-[17px] font-bold tabular-nums mb-0.5" style={{ color: "var(--t-primary)" }}>
+      <p className="text-[15px] md:text-[17px] font-bold tabular-nums mb-0.5" style={{ color: "var(--t-primary)" }}>
         {fmt(goal.target_amount)} ₽
       </p>
       <p className="text-[11px] md:text-[12px] mb-2.5" style={{ color: "var(--t-faint)" }}>
         к {fmtDate(goal.target_date)}
       </p>
 
-      <div className="neon-track h-1.5 rounded-full overflow-hidden bg-slate-200 dark:bg-white/[0.07] mb-2">
+      <div className="h-1.5 rounded-full overflow-hidden bg-slate-200 dark:bg-white/[0.07] mb-2">
         <div
-          className="neon-bar h-full rounded-full transition-all duration-500"
+          className="h-full rounded-full transition-all duration-500"
           style={{ width: `${Math.min(100, Math.max(0, progress))}%`, background: barColor }}
         />
       </div>

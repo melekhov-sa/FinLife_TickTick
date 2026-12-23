@@ -32,6 +32,11 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_BOOT =
+  'try{var k="finlife_color_theme",t=localStorage.getItem(k);' +
+  'if(t==="neon"){t="emerald";localStorage.setItem(k,t)}' +
+  'if(t)document.documentElement.setAttribute("data-color-theme",t)}catch(e){}';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -39,6 +44,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ru" suppressHydrationWarning>
+      <head>
+        {/* Цветовая тема — до первой отрисовки. Раньше её ставил эффект в
+            оболочке приложения, и при каждом открытии сначала мелькал
+            тёмно-синий фон темы по умолчанию. «Неон» удалён — у кого он
+            был сохранён, тот получает Emerald. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className="antialiased">
         <Providers>{children}</Providers>
       </body>

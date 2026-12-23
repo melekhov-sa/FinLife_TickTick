@@ -248,16 +248,6 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
         className="fixed inset-0 flex"
         style={{ background: "var(--app-bg)" }}
       >
-        {/* Сияние темы «Неон»: дрейфующий туман позади всего контента.
-            В остальных темах скрыто CSS-ом (display: none). z-index: -1
-            внутри fixed-контейнера кладёт слой сразу над его фоном, под
-            сайдбаром и колонкой. */}
-        <div aria-hidden className="neon-aurora">
-          <span className="neon-aurora__blob neon-aurora__blob--a" />
-          <span className="neon-aurora__blob neon-aurora__blob--b" />
-          <span className="neon-aurora__blob neon-aurora__blob--c" />
-        </div>
-
         {/* Desktop sidebar */}
         <div className="hidden md:flex">
           <AppSidebar
@@ -269,7 +259,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
         {/* Main column */}
         <main
           className="relative flex-1 flex flex-col min-w-0 min-h-0"
-          style={{ background: "var(--app-main-bg, var(--app-bg))" }}
+          style={{ background: "var(--app-bg)" }}
         >
           {/* Свечение по времени суток — на всё приложение, не только на
               главную. Лежит в колонке, а не в прокручиваемой области,

@@ -767,7 +767,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
 {showOpModal && <CreateOperationModal onClose={() => setShowOpModal(false)} />}
 
       <div
-        className={clsx("rounded-2xl border p-3.5 md:p-5 relative", justClosed && "day-closed-glow", !today.vacation && "neon-today-hero")}
+        className={clsx("rounded-2xl border p-3.5 md:p-5 relative", justClosed && "day-closed-glow")}
         style={
           today.vacation
             ? {
@@ -787,7 +787,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline flex-wrap gap-x-2">
-                <h2 className="neon-title text-[18px] md:text-[20px] font-bold tracking-tight" style={{ color: "var(--t-primary)" }}>
+                <h2 className="text-[18px] md:text-[20px] font-bold tracking-tight" style={{ color: "var(--t-primary)" }}>
                   Сегодня
                 </h2>
                 <span className="text-[12px] md:text-[13px] font-medium" style={{ color: "var(--t-faint)" }}>
@@ -858,9 +858,9 @@ export function TodayBlock({ today, plannedOps }: Props) {
 
           {/* Progress bar — full width, below the header row */}
           {progress.total > 0 && (
-            <div className="neon-track mt-2 h-[6px] rounded-full overflow-hidden" style={{ background: "rgba(99,102,241,0.12)" }}>
+            <div className="mt-2 h-[6px] rounded-full overflow-hidden" style={{ background: "rgba(99,102,241,0.12)" }}>
               <div
-                className="neon-bar h-full rounded-full transition-all duration-700 ease-out"
+                className="h-full rounded-full transition-all duration-700 ease-out"
                 style={{
                   width: `${progressPct}%`,
                   background: progressPct === 100

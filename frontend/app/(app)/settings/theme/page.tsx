@@ -23,18 +23,10 @@ interface ThemeDef {
   name: string;
   desc: string;
   mode: "dark" | "light";
-  /** glow — ореол вокруг точки акцента в превью (для неоновой темы) */
-  preview: { bg: string; sidebar: string; accent: string; card: string; glow?: string };
+  preview: { bg: string; sidebar: string; accent: string; card: string };
 }
 
 const THEMES: ThemeDef[] = [
-  {
-    id: "neon",
-    name: "Неон",
-    desc: "Почти чёрный фон, светящиеся цифры, фиолет и аквамарин.",
-    mode: "dark",
-    preview: { bg: "#06040E", sidebar: "#0B0818", accent: "#C77DFF", card: "#151029", glow: "0 0 8px #D946EF, 0 0 2px #fff" },
-  },
   {
     id: "vivid",
     name: "Живой",
@@ -138,7 +130,7 @@ export default function ThemeSettingsPage() {
                     {/* Card area */}
                     <div className="absolute right-1.5 top-1.5 w-7 h-4 rounded-sm" style={{ background: theme.preview.card }} />
                     {/* Accent dot */}
-                    <div className="absolute right-2 bottom-2 w-2.5 h-2.5 rounded-full" style={{ background: theme.preview.accent, boxShadow: theme.preview.glow }} />
+                    <div className="absolute right-2 bottom-2 w-2.5 h-2.5 rounded-full" style={{ background: theme.preview.accent }} />
                     {/* Mode icon */}
                     <div className="absolute left-[14px] bottom-1.5">
                       {theme.mode === "dark" ? <Moon size={8} className="text-slate-400 dark:text-white/40" /> : <Sun size={8} className="text-black/40" />}
