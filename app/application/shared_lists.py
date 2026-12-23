@@ -24,9 +24,27 @@ def _parse_date(value) -> date_type | None:
     return date_type.fromisoformat(value)
 
 
+class SharedListValidationError(ValueError):
+    """Ошибка правил списков — 400 с этим текстом."""
+
+
 class SharedListService:
     def __init__(self, db: Session):
         self.db = db
+
+    def _check_group(self, list_id: int, group_id: int | None) -> None:
+        """Группа — из этого же списка: чужой или несуществующий номер — 400.
+
+        Внешний ключ проверяет только, что группа есть где-то в базе, —
+        так можно было положить пункт в группу чужого списка.
+        """
+        if group_id is None:
+            return
+        found = self.db.query(SharedListGroup.id).filter(
+            SharedListGroup.id == group_id, SharedListGroup.list_id == list_id,
+        ).first()
+        if not found:
+            raise SharedListValidationError("Группа не найдена в этом списке")
 
     # ── Lists ─────────────────────────────────────────────────────────────
 
@@ -170,6 +188,7 @@ class SharedListService:
         lst = self._get_list(account_id, list_id)
         if not lst:
             return None
+        self._check_group(list_id, kwargs.get("group_id"))
 
         max_sort = self.db.query(SharedListItem).filter(
             SharedListItem.list_id == list_id
@@ -198,6 +217,8 @@ class SharedListService:
             return None
         if not self._get_list(account_id, item.list_id):
             return None
+        if "group_id" in kwargs:
+            self._check_group(item.list_id, kwargs["group_id"])
 
         for key in ("title", "note", "url", "image_url", "group_id", "sort_order", "currency"):
             if key in kwargs:

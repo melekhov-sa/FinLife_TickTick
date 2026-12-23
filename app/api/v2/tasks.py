@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.api.v2.parsing import parse_date, parse_time
+from app.application.id_sequence import next_entity_id
 from app.domain.recurrence import CHAINABLE_FREQ
 from app.infrastructure.db.models import TaskModel, WorkCategory, TaskTemplateModel, TaskOccurrence, RecurrenceRuleModel, TaskProjectTagModel
 from app.application.occurrence_dates import TASK_OCC_DATE, effective_date
@@ -212,6 +213,11 @@ def _seed_system_work_categories(db: Session, user_id: int) -> None:
         if not exists:
             try:
                 cat = WorkCategory(
+                    # Не последовательностью Postgres: она не знает номеров из
+                    # журнала, столкновение молча съедалось rollback'ом ниже.
+                    category_id=next_entity_id(db, event_type="work_category_created",
+                                               payload_key="category_id",
+                                               column=WorkCategory.category_id),
                     account_id=user_id,
                     title=title,
                     emoji=emoji,

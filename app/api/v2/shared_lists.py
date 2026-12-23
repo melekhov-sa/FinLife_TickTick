@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.api.v2.parsing import parse_date
-from app.application.shared_lists import SharedListService
+from app.application.shared_lists import SharedListService, SharedListValidationError
 from app.infrastructure.db.models import User
 
 router = APIRouter()
@@ -216,7 +216,10 @@ def create_item(list_id: int, body: CreateItemRequest, request: Request, db: Ses
     user_id = get_user_id(request, db)
     parse_date(body.want_by, "хочу к")
     svc = SharedListService(db)
-    result = svc.create_item(user_id, list_id, body.title, **body.model_dump(exclude={"title"}))
+    try:
+        result = svc.create_item(user_id, list_id, body.title, **body.model_dump(exclude={"title"}))
+    except SharedListValidationError as e:
+        raise HTTPException(400, str(e))
     if not result:
         raise HTTPException(404, "List not found")
     return result
@@ -228,7 +231,10 @@ def update_item(item_id: int, body: UpdateItemRequest, request: Request, db: Ses
     parse_date(body.want_by, "хочу к")
     svc = SharedListService(db)
     updates = body.model_dump(exclude_unset=True)
-    result = svc.update_item(user_id, item_id, **updates)
+    try:
+        result = svc.update_item(user_id, item_id, **updates)
+    except SharedListValidationError as e:
+        raise HTTPException(400, str(e))
     if not result:
         raise HTTPException(404, "Item not found")
     return result

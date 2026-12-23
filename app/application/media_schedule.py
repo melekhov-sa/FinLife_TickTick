@@ -17,6 +17,7 @@ from datetime import date as date_type, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.application.id_sequence import next_entity_id
 from app.infrastructure.db.models import (
     CalendarEventModel, EventDefaultReminderModel, EventOccurrenceModel,
     EventReminderModel, MediaEntryModel, RecurrenceRuleModel, WorkCategory,
@@ -63,6 +64,10 @@ def get_or_create_cinema_category(db: Session, account_id: int) -> int:
         return cat.category_id
 
     cat = WorkCategory(
+        # Номер — тем же генератором, что у категорий из журнала: последовательность
+        # Postgres о них не знает и выдала бы уже занятый номер (500 на премьере).
+        category_id=next_entity_id(db, event_type="work_category_created",
+                                   payload_key="category_id", column=WorkCategory.category_id),
         account_id=account_id,
         title=CINEMA_TITLE,
         emoji=CINEMA_EMOJI,
