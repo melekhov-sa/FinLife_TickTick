@@ -58,7 +58,6 @@ function kindIcon(kind: string, emoji?: string | null): string {
     case "task_occ": return "▢";
     case "planned_op": return "💰";
     case "habit": return "🌱";
-    case "wish": return "⭐";
     default: return "•";
   }
 }

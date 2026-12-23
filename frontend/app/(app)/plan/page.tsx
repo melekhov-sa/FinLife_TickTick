@@ -899,13 +899,13 @@ export default function PlanPage() {
     return spans;
   }, [calendarRaw, data]);
 
-  // Filter wishes + hidden groups, then fill in empty days within the range
+  // Filter hidden groups, then fill in empty days within the range
   const filteredData = useMemo(() => {
     if (!data) return undefined;
 
     const populated = data.day_groups.map(g => ({
       ...g,
-      entries: g.entries.filter(e => e.kind !== "wish" && keepKind(e)),
+      entries: g.entries.filter(keepKind),
     }));
 
     // Compute vacation spans from list data so empty days get the flag too
@@ -963,7 +963,7 @@ export default function PlanPage() {
     return {
       ...data,
       day_groups: allDays,
-      done_today: data.done_today.filter(e => e.kind !== "wish" && keepKind(e)),
+      done_today: data.done_today.filter(keepKind),
     };
   }, [data, tab, keepKind]);
 
@@ -1000,7 +1000,7 @@ export default function PlanPage() {
           entries={
             // Окно дня тоже слушается отбора по типу: открыть день из
             // календаря и увидеть там скрытое — значит не доверять фильтру.
-            (calendarData ?? filteredData)?.day_groups.find((g) => g.date === dayModalDate)?.entries.filter((e) => e.kind !== "wish") ?? []
+            (calendarData ?? filteredData)?.day_groups.find((g) => g.date === dayModalDate)?.entries ?? []
           }
           holiday={getHolidayRU(dayModalDate)}
           vacation={calendarVacationSpans.some((s) => s.start <= dayModalDate && dayModalDate <= s.end)}
