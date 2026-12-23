@@ -87,6 +87,7 @@ test("операция: создать в форме — видна в День�
 
   await page.goto("/money");
   await page.getByRole("button", { name: "+ Операция" }).click();
+  await expect(page.getByLabel("Сумма")).toBeFocused(); // курсор сразу в сумме
   await page.getByLabel("Сумма").fill("1234");
   await page.getByRole("button", { name: "— выберите кошелёк —" }).click();
   // Варианты кошелька — кнопки «Название · баланс»
@@ -109,4 +110,25 @@ test("задача: быстро добавить на сегодня — вид
 
   await page.goto("/plan");
   await expect(page.getByText(title).filter({ visible: true }).first()).toBeVisible();
+});
+
+// Телефон: «+» внизу → пункт меню. Форма должна сразу ставить курсор в
+// главное поле. Невидимое поле, которое открывает клавиатуру iOS в момент
+// нажатия (lib/primeKeyboard), должно отдать фокус форме и исчезнуть.
+test.describe("телефон", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  for (const [item, field] of [
+    ["Новая операция", "Сумма"],
+    ["Новая задача", "Название задачи"],
+  ] as const) {
+    test(`«+» → «${item}»: курсор сразу в поле «${field}»`, async ({ page }) => {
+      await page.goto("/dashboard");
+      await page.getByRole("button", { name: "Создать", exact: true }).tap();
+      await page.getByRole("button", { name: item, exact: true }).tap();
+
+      await expect(page.getByLabel(field)).toBeFocused();
+      await expect(page.locator("[data-keyboard-primer]")).toHaveCount(0);
+    });
+  }
 });

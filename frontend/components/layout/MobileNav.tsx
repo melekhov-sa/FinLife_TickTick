@@ -9,6 +9,7 @@ import { NAV_ITEMS } from "./AppSidebar";
 import { useKeyboardVisible } from "@/lib/useKeyboardVisible";
 import { useRotationGuard } from "@/lib/useRotationGuard";
 import { hapticTick } from "@/lib/native";
+import { primeKeyboard } from "@/lib/primeKeyboard";
 import { QuickExpenseSheet } from "@/components/modals/QuickExpenseSheet";
 
 interface MobileNavProps {
@@ -270,6 +271,9 @@ export function MobileNav({
               className="w-full text-left px-3 py-3 rounded-xl nav-hover text-[14px] font-medium"
               style={{ color: "var(--t-primary)" }}
               onClick={() => {
+                // Клавиатура — сразу по нажатию: форма может появиться на миг
+                // позже, и тогда iOS курсор поставит, а клавиатуру не откроет
+                primeKeyboard();
                 setCreateMenuOpen(false);
                 onCreateTask?.();
               }}
@@ -281,6 +285,7 @@ export function MobileNav({
               className="w-full text-left px-3 py-3 rounded-xl nav-hover text-[14px] font-medium"
               style={{ color: "var(--t-primary)" }}
               onClick={() => {
+                primeKeyboard("decimal"); // сумма — цифровая клавиатура
                 setCreateMenuOpen(false);
                 onCreateOperation?.();
               }}
