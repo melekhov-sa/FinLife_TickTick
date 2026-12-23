@@ -149,6 +149,10 @@ tests/                      # pytest
 - После изменений фронта — `npx tsc --noEmit` в `frontend/` (должно быть 0 ошибок).
   Логику без интерфейса (даты, деньги, разбор ошибок) — покрывать в
   `frontend/lib/__tests__/*.test.ts` и гонять `npm test`.
+  Несколько тестов бэкенда читают файлы фронта (страж часов
+  `test_no_server_clock.py` запрещает `toISOString().slice(0,10)` везде,
+  включая тесты фронта) — после правок фронта прогнать и их:
+  `py -m pytest -q tests/test_domain/test_no_server_clock.py tests/test_error_journal.py tests/test_events_api.py`.
 - И `npm run lint` в `frontend/`: 0 ошибок; предупреждений не больше потолка
   в CI (`--max-warnings` в `.github/workflows/tests.yml`). Форму из пропсов
   сбрасывать не эффектом с setState, а в рендере по смене id
