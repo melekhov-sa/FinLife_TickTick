@@ -92,6 +92,19 @@ tests/                      # pytest
   В `models.py` импорт `from datetime import date as date_type, time as time_type` —
   использовать алиасы `date_type`/`time_type`. Таймстемпы — `TIMESTAMP(timezone=True)`.
 - **Новый роутер** обязательно регистрировать в `app/api/v2/__init__.py` (импорт + `include_router`).
+- **Кривой ввод — 400 с понятным текстом, не 500** (дата, сумма из строки).
+  `except Exception` с `str(e)` в ответ не отдавать: ловить ошибки правил
+  (`ValueError` и наследники — `SubscriptionValidationError`,
+  `TransactionValidationError`…), остальное пусть будет обычной 500.
+- **Списки — без запроса на каждый элемент**: данные для строк грузить пачкой
+  (`.in_(ids)`, `GROUP BY`), не запросом в цикле. Страж —
+  `tests/test_api/test_screen_query_counts.py` (число запросов не растёт с
+  числом записей); новый тяжёлый экран — добавить туда.
+- **Тесты ручек**: `TestClient(app)` + `app.dependency_overrides[get_db]` на
+  `db_session`; если ручка зовёт `get_user_id(request, db)` внутри, ещё
+  `patch("app.api.v2.<модуль>.get_user_id", return_value=ACCT)` (пример —
+  `tests/test_api/test_subscriptions_api.py`). Строки из базы в тестах
+  сравнивать после `order_by`: Postgres без него отдаёт их в любом порядке.
 - **Время и даты — только через `app/utils/clock.py`.** Сервер живёт в UTC, а
   «сегодня» у пользователя — по Москве (настройка `TIMEZONE`). Поэтому:
   - «сегодня» → `today_local()`, «сейчас» для показа/логики дня → `now_local()`,
@@ -131,6 +144,8 @@ tests/                      # pytest
   - 204 / пустой ответ → `undefined`. Auth-заголовок (Supabase Bearer) добавляется сам.
 - **Данные**: `@tanstack/react-query` v5 (`useQuery`/`useMutation`, `queryKey`-массивы,
   `invalidateQueries` для обновления).
+- **Ошибка сервера в форме** — `errorMessage(err, "запасной текст")` из
+  `lib/formErrors.ts`: пользователь видит, почему сервер отказал, а не «Не удалось».
 - **Типы**: основной паттерн — **ручные TS-интерфейсы** (в `types/api.ts` или inline).
   Codegen (`api.generated.ts`) частичный — только request-схемы для форм с zod-валидацией.
   `gen:api` запускать **по необходимости**, когда подключаешь форму к сгенерированной схеме.
@@ -163,12 +178,15 @@ tests/                      # pytest
 - И `npm run lint` в `frontend/`: 0 ошибок; предупреждений не больше потолка
   в CI (`--max-warnings` в `.github/workflows/tests.yml`). Форму из пропсов
   сбрасывать не эффектом с setState, а в рендере по смене id
-  (`if (formFor !== id) { setFormFor(id); setX(...) }`).
+  (`if (formFor !== id) { setFormFor(id); setX(...) }`) или хуком
+  `useSyncOnChange(deps, adjust, { skipFirst? })` из `hooks/useSyncOnChange.ts`.
 - После изменений Python (роутеры, модели, **скрипты/сиды**) — компиляция:
   `py -m py_compile <файл>` (локальный `.venv` битый, но launcher `py` работает).
   Это ловит синтаксис до деплоя — особенно строки с кавычками/«ёлочками».
-- Корректность бэка проверяется на деплое (alembic + старт). Перед коммитом сверять
-  имена импортов/зависимостей с уже существующими роутерами (не выдумывать API).
+  Затем `ruff check .` (правила F, E9, B, DTZ — в `pyproject.toml`) и тесты
+  бэкенда; CI повторяет их на каждый push, в том числе на Postgres.
+- Перед коммитом сверять имена импортов/зависимостей с уже существующими
+  роутерами (не выдумывать API). Красный CI на main = прод не обновится.
 
 ## Как работать (поведение)
 
