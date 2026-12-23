@@ -52,6 +52,8 @@ tests/                      # pytest
 | Lint фронта | `cd frontend; npm run lint` |
 | Юнит-тесты фронта | `cd frontend; npm test` (Vitest, `lib/__tests__`, пояс Москвы). На Windows запускать из `C:\...` с заглавной буквой диска — из `c:\...` Vitest падает с «reading 'config'» |
 | Тесты backend | `py -m pytest -q -p no:cacheprovider` (SQLite в памяти, ~5 мин; CI гоняет на каждый push) |
+| Тесты на Postgres | только CI (джоб «Тесты бэкенда на Postgres»): схема из миграций, `TEST_DATABASE_URL`; идут тесты с фикстурой `db_session`. Новые тесты с базой писать на `db_session`, а не на своём SQLite-движке |
+| Сквозная проверка в браузере | CI (джоб «Сквозная проверка (браузер)»): Postgres + бэкенд + прод-сборка фронта, вход через подставной Supabase (`scripts/ci_fake_supabase.py`); сценарии — `frontend/e2e/smoke`, `npm run test:smoke` с `SMOKE_BASE_URL` (только 127.0.0.1/localhost: сценарии создают данные). Поменял текст кнопки или подписи поля — поправь и сценарий |
 | Codegen типов | `cd frontend; npm run gen:api` → `frontend/schemas/api.generated.ts` |
 | Деплой (на сервере) | `cd /opt/centricore; ./deploy_prod.sh` |
 | Откат (на сервере) | `./rollback_prod.sh` (на прошлую версию), `--list` — что есть |

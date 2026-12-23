@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:smoke": "playwright test -c playwright.smoke.config.ts",
     "gen:api": "..\\scripts\\gen_frontend_schemas.cmd",
     "test:visual": "dotenv -e e2e/.env.test.local -- playwright test",
     "test:visual:update": "dotenv -e e2e/.env.test.local -- playwright test --update-snapshots",

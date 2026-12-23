@@ -2,6 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  // Смоук — отдельный конфиг и только локально: он создаёт данные, а этот
+  // конфиг по умолчанию смотрит на прод.
+  testIgnore: "**/smoke/**",
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

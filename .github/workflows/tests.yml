@@ -154,6 +154,103 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
         run: npm run build
 
+  # Сквозная проверка в браузере: вход → дашборд → новая операция в форме →
+  # задача на сегодня видна в Плане (frontend/e2e/smoke). Всё локально:
+  # Postgres со схемой из миграций, настоящий бэкенд, прод-сборка фронта.
+  # Вход проверяется по-настоящему, но против подставного Supabase
+  # (scripts/ci_fake_supabase.py) — в коде приложения обходов нет.
+  smoke:
+    name: Сквозная проверка (браузер)
+    # Не ubuntu-latest: он уже 26.04, а Playwright 1.60 её не знает
+    # («does not support chromium on ubuntu26.04»). Вернуть на latest,
+    # когда Playwright её поддержит.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: finlife
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: finlife_smoke
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U finlife -d finlife_smoke"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://finlife:ci-only-password@localhost:5432/finlife_smoke
+      SECRET_KEY: ci-only-secret-key-not-for-prod-xxxxxxxxxxxxxxxxxxxxxxxx
+      SUPABASE_URL: http://localhost:54321
+      SUPABASE_ANON_KEY: ci-dummy-anon-key
+      ALLOW_SIGNUP: "true"          # smoke-пользователь заводится при первом входе
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
+      BACKEND_URL: http://127.0.0.1:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Зависимости
+        run: |
+          pip install -r requirements.txt
+          npm ci --prefix frontend
+
+      - name: Схема из миграций
+        run: alembic upgrade head
+
+      - name: Подставной Supabase и бэкенд
+        run: |
+          nohup python scripts/ci_fake_supabase.py > fake-supabase.log 2>&1 &
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > backend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/ready > /dev/null && exit 0; sleep 1; done
+          echo "бэкенд не поднялся"; exit 1
+
+      - name: Сборка и запуск фронта
+        working-directory: frontend
+        run: |
+          npm run build
+          # Как в проде (frontend/Dockerfile): output standalone → server.js
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+          HOSTNAME=127.0.0.1 PORT=3000 nohup node .next/standalone/server.js > ../frontend.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/login > /dev/null && exit 0; sleep 1; done
+          echo "фронт не поднялся"; exit 1
+
+      - name: Браузер
+        working-directory: frontend
+        run: |
+          set -o pipefail   # без явного shell: bash шаг идёт без pipefail — tee скрыл бы падение
+          grep PRETTY_NAME /etc/os-release > ../playwright-install.log
+          npx playwright install --with-deps chromium 2>&1 | tee -a ../playwright-install.log
+
+      - name: Сценарии
+        working-directory: frontend
+        env:
+          CI: "true"
+          SMOKE_BASE_URL: http://127.0.0.1:3000
+        run: npm run test:smoke
+
+      - name: Упавшие сценарии и логи — в аннотации
+        if: failure()
+        run: |
+          if [ -f frontend/smoke-report.xml ]; then
+            python scripts/ci_junit_annotations.py frontend/smoke-report.xml "Смоук"
+          fi
+          python scripts/ci_junit_annotations.py --log playwright-install.log "Установка браузера"
+          python scripts/ci_junit_annotations.py --log backend.log "backend.log"
+          python scripts/ci_junit_annotations.py --log frontend.log "frontend.log"
+
   # Репетиция деплоя: образы собираются тем же docker-compose.prod.yml, что
   # на сервере, бэкенд стартует на чистом Postgres 16 (все миграции с нуля),
   # фронт отвечает через свой прокси к бэкенду. Раньше Dockerfile, compose
