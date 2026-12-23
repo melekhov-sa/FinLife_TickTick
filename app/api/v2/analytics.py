@@ -617,6 +617,37 @@ def activity_feed(
 
 # ── Tasks overview (progress page) ───────────────────────────────────────────
 
+def _habit_weekly_rates(db: Session, habit_ids: list[int], today: date) -> dict[int, list[int]]:
+    """% выполнения каждой привычки по 4 последним неделям, старые — первыми.
+
+    Неделя 0 — последние 7 дней, включая сегодня.
+    """
+    if not habit_ids:
+        return {}
+    # Одним запросом за 28 дней: раньше было по 8 запросов на привычку.
+    rows = db.query(
+        HabitOccurrence.habit_id, HabitOccurrence.scheduled_date, HabitOccurrence.status,
+    ).filter(
+        HabitOccurrence.habit_id.in_(habit_ids),
+        HabitOccurrence.scheduled_date >= today - timedelta(days=27),
+        HabitOccurrence.scheduled_date <= today,
+    ).all()
+    total = {hid: [0] * 4 for hid in habit_ids}
+    done = {hid: [0] * 4 for hid in habit_ids}
+    for hid, day, status in rows:
+        w = (today - day).days // 7
+        total[hid][w] += 1
+        if status == "DONE":
+            done[hid][w] += 1
+    return {
+        hid: [  # старые недели — первыми
+            round(done[hid][w] / total[hid][w] * 100) if total[hid][w] else 0
+            for w in reversed(range(4))
+        ]
+        for hid in habit_ids
+    }
+
+
 @router.get("/tasks-overview")
 def tasks_overview(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
@@ -823,27 +854,10 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
     )
 
     # Weekly completion rates for each habit over last 4 weeks
+    weekly_by_habit = _habit_weekly_rates(db, [h.habit_id for h in habits], today)
     habits_out = []
     for h in habits:
-        # Per-week done/total for last 4 weeks
-        weekly = []
-        for w in range(4):
-            wend = today - timedelta(weeks=w)
-            wstart = wend - timedelta(days=6)
-            total_w = db.query(func.count()).select_from(HabitOccurrence).filter(
-                HabitOccurrence.habit_id == h.habit_id,
-                HabitOccurrence.scheduled_date >= wstart,
-                HabitOccurrence.scheduled_date <= wend,
-            ).scalar() or 0
-            done_w = db.query(func.count()).select_from(HabitOccurrence).filter(
-                HabitOccurrence.habit_id == h.habit_id,
-                HabitOccurrence.scheduled_date >= wstart,
-                HabitOccurrence.scheduled_date <= wend,
-                HabitOccurrence.status == "DONE",
-            ).scalar() or 0
-            weekly.append(round(done_w / total_w * 100) if total_w else 0)
-        weekly.reverse()  # oldest first
-
+        weekly = weekly_by_habit[h.habit_id]
         habits_out.append({
             "habit_id": h.habit_id,
             "title": h.title,

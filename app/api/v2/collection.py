@@ -230,18 +230,25 @@ def list_categories(user_id: int = Depends(get_user_id), db: Session = Depends(g
         CollectionCategory.account_id == user_id
     ).order_by(CollectionCategory.sort_order, CollectionCategory.id).all()
 
+    # Число и стоимость предметов — одним запросом на все категории.
+    stats = {
+        cat_id: (cnt, total)
+        for cat_id, cnt, total in db.query(
+            CollectionItem.category_id,
+            func.count(CollectionItem.id),
+            func.coalesce(func.sum(CollectionItem.current_value), 0),
+        ).filter(
+            CollectionItem.category_id.in_([c.id for c in cats]),
+        ).group_by(CollectionItem.category_id).all()
+    } if cats else {}
+
     result = []
     for cat in cats:
-        count = db.query(func.count(CollectionItem.id)).filter(
-            CollectionItem.category_id == cat.id
-        ).scalar() or 0
-        total = db.query(func.coalesce(func.sum(CollectionItem.current_value), 0)).filter(
-            CollectionItem.category_id == cat.id
-        ).scalar() or 0
+        count, total = stats.get(cat.id, (0, 0))
         result.append(CategoryOut(
             id=cat.id, name=cat.name, emoji=cat.emoji,
             tracking_type=cat.tracking_type, sort_order=cat.sort_order,
-            item_count=count, total_value=int(total),
+            item_count=count or 0, total_value=int(total or 0),
         ))
     return result
 
@@ -429,11 +436,18 @@ def actualize_prices(body: ActualizeRequest,
     valued_at = body.valued_at or today_local()
     updated = 0
 
-    for entry in body.items:
-        item = db.query(CollectionItem).filter(
-            CollectionItem.id == entry.item_id,
+    # Все предметы — одним запросом, чужие сюда не попадут.
+    ids = {entry.item_id for entry in body.items}
+    items = {
+        it.id: it
+        for it in db.query(CollectionItem).filter(
+            CollectionItem.id.in_(ids),
             CollectionItem.account_id == user_id,
-        ).first()
+        ).all()
+    } if ids else {}
+
+    for entry in body.items:
+        item = items.get(entry.item_id)
         if not item:
             continue
 

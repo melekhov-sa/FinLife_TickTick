@@ -1,0 +1,188 @@
+"""
+Экраны, где число запросов к базе росло вместе с данными (N+1).
+
+- Аналитика → продуктивность: по 8 запросов на каждую привычку
+  (4 недели × «всего» и «выполнено»).
+- Коллекция → категории: по 2 запроса на категорию.
+- Коллекция → «Актуализировать цены»: по запросу на каждую карточку.
+
+Проверяем, что число SELECT не зависит от числа записей, и что цифры
+остались прежними.
+"""
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import event
+
+from app.api.v2 import analytics, collection
+from app.infrastructure.db.models import (
+    CollectionCategory, CollectionItem, CollectionPriceHistory,
+    HabitModel, HabitOccurrence, RecurrenceRuleModel,
+)
+from app.utils.clock import today_local
+
+ACCT = 1
+OTHER = 2
+_NOW = datetime(2026, 1, 1)
+
+
+def _selects(db, fn):
+    """Сколько SELECT ушло в базу за вызов fn (INSERT/UPDATE не в счёт)."""
+    n = 0
+
+    def before(_conn, _cursor, statement, *_a, **_kw):
+        nonlocal n
+        if statement.lstrip().upper().startswith("SELECT"):
+            n += 1
+
+    engine = db.get_bind()
+    event.listen(engine, "before_cursor_execute", before)
+    try:
+        result = fn()
+    finally:
+        event.remove(engine, "before_cursor_execute", before)
+    return n, result
+
+
+# ── Аналитика: привычки по неделям ────────────────────────────────────────
+
+@pytest.fixture
+def rule(db_session):
+    r = RecurrenceRuleModel(account_id=ACCT, freq="DAILY", interval=1,
+                            start_date=today_local() - timedelta(days=60))
+    db_session.add(r)
+    db_session.flush()
+    return r.rule_id
+
+
+def _habit(db, hid, rule_id, title=None):
+    db.add(HabitModel(
+        habit_id=hid, account_id=ACCT, title=title or f"H{hid}", rule_id=rule_id,
+        active_from=today_local() - timedelta(days=60), is_archived=False, level=1,
+        current_streak=0, best_streak=0, done_count_30d=0,
+    ))
+    db.flush()
+
+
+def _occ(db, hid, days_ago, done):
+    db.add(HabitOccurrence(
+        account_id=ACCT, habit_id=hid,
+        scheduled_date=today_local() - timedelta(days=days_ago),
+        status="DONE" if done else "ACTIVE",
+    ))
+
+
+def _habits_with_month(db, ids, rule_id):
+    for hid in ids:
+        _habit(db, hid, rule_id)
+        for d in range(28):
+            _occ(db, hid, d, done=d % 2 == 0)
+    db.flush()
+
+
+def _rates(db, ids):
+    return analytics._habit_weekly_rates(db, list(ids), today_local())
+
+
+class TestHabitWeeklyRates:
+    """Вынесено из tasks_overview: сама ручка на SQLite не идёт (date_trunc)."""
+
+    def test_query_count_does_not_grow_with_habits(self, db_session, rule):
+        _habits_with_month(db_session, range(1, 4), rule)
+        with_3, _ = _selects(db_session, lambda: _rates(db_session, range(1, 4)))
+        _habits_with_month(db_session, range(4, 16), rule)
+        with_15, _ = _selects(db_session, lambda: _rates(db_session, range(1, 16)))
+        assert with_15 == with_3, f"запросов стало {with_15} вместо {with_3}"
+
+    def test_weekly_rates_oldest_first(self, db_session, rule):
+        """Неделя 0 — последние 7 дней, включая сегодня."""
+        _habit(db_session, 1, rule)
+        _habit(db_session, 2, rule)   # без вхождений — нули
+        for d in range(7):            # эта неделя: 7 из 7
+            _occ(db_session, 1, d, done=True)
+        for d in range(7, 14):        # прошлая: 3 из 7
+            _occ(db_session, 1, d, done=d < 10)
+        for d in range(14, 21):       # позапрошлая: 0 из 7
+            _occ(db_session, 1, d, done=False)
+        _occ(db_session, 1, 40, done=True)   # вне окна — не в счёт
+        db_session.flush()
+
+        assert _rates(db_session, [1, 2]) == {1: [0, 0, 43, 100], 2: [0, 0, 0, 0]}
+
+
+# ── Коллекция ─────────────────────────────────────────────────────────────
+
+def _cat(db, cid, account_id=ACCT):
+    db.add(CollectionCategory(
+        id=cid, account_id=account_id, name=f"К{cid}", tracking_type="name",
+        sort_order=cid, created_at=_NOW,
+    ))
+    db.flush()
+
+
+def _item(db, iid, cat_id, value="100", account_id=ACCT):
+    db.add(CollectionItem(
+        id=iid, account_id=account_id, category_id=cat_id,
+        acquisition_price=Decimal("50"), current_value=Decimal(value),
+        created_at=_NOW, updated_at=_NOW, sort_order=iid,
+    ))
+    db.flush()
+
+
+class TestCollectionCategories:
+    def test_query_count_does_not_grow_with_categories(self, db_session):
+        for cid in (1, 2):
+            _cat(db_session, cid)
+            _item(db_session, cid * 100, cid)
+        with_2, _ = _selects(db_session, lambda: collection.list_categories(user_id=ACCT, db=db_session))
+        for cid in range(3, 9):
+            _cat(db_session, cid)
+            _item(db_session, cid * 100, cid)
+        with_8, _ = _selects(db_session, lambda: collection.list_categories(user_id=ACCT, db=db_session))
+        assert with_8 == with_2, f"запросов стало {with_8} вместо {with_2}"
+
+    def test_counts_and_totals(self, db_session):
+        _cat(db_session, 1)
+        _cat(db_session, 2)
+        _item(db_session, 10, 1, value="100")
+        _item(db_session, 11, 1, value="250")
+
+        out = {c.id: c for c in collection.list_categories(user_id=ACCT, db=db_session)}
+
+        assert (out[1].item_count, out[1].total_value) == (2, 350)
+        assert (out[2].item_count, out[2].total_value) == (0, 0)
+
+
+class TestActualizePrices:
+    def _body(self, pairs):
+        return collection.ActualizeRequest(
+            items=[collection.ActualizeItem(item_id=i, new_value=v) for i, v in pairs],
+        )
+
+    def test_query_count_does_not_grow_with_items(self, db_session):
+        _cat(db_session, 1)
+        for iid in range(1, 31):
+            _item(db_session, iid, 1)
+        few, _ = _selects(db_session, lambda: collection.actualize_prices(
+            self._body([(i, 200) for i in range(1, 4)]), user_id=ACCT, db=db_session))
+        many, _ = _selects(db_session, lambda: collection.actualize_prices(
+            self._body([(i, 300) for i in range(1, 31)]), user_id=ACCT, db=db_session))
+        assert many == few, f"запросов стало {many} вместо {few}"
+
+    def test_updates_only_own_and_changed(self, db_session):
+        _cat(db_session, 1)
+        _cat(db_session, 2, account_id=OTHER)
+        _item(db_session, 1, 1, value="100")
+        _item(db_session, 2, 1, value="100")
+        _item(db_session, 3, 2, value="100", account_id=OTHER)
+
+        res = collection.actualize_prices(
+            self._body([(1, 150), (2, 100), (3, 999), (404, 1)]), user_id=ACCT, db=db_session)
+
+        assert res == {"updated": 1}
+        db_session.expire_all()
+        values = {i.id: int(i.current_value) for i in db_session.query(CollectionItem).all()}
+        assert values == {1: 150, 2: 100, 3: 100}
+        hist = db_session.query(CollectionPriceHistory).all()
+        assert [(h.item_id, int(h.value)) for h in hist] == [(1, 150)]
