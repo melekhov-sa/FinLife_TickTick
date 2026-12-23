@@ -11,18 +11,19 @@ extend-exclude = ["migrations", "frontend"]
 #   F   — pyflakes: неиспользуемые импорты/переменные, опечатки в именах,
 #         дубли определений (так прятался дубль теста в test_subscriptions).
 #   E9  — синтаксические ошибки.
-#   DTZ — время без часового пояса (23.12): utcnow(), now() без tz,
-#         date.today(), fromtimestamp без tz, datetime.min/max. Время —
-#         только через app/utils/clock.py. DTZ001 (datetime(...) без tz)
-#         и DTZ007 (strptime) пока нет: это границы месяцев в бюджете и
-#         аналитике, их правит шаг 2б (docs: блок 2).
+#   DTZ — время без часового пояса: utcnow(), now() без tz, date.today(),
+#         fromtimestamp без tz, datetime.min/max (23.12), а с шага 2б и
+#         datetime(...) / strptime() без пояса: граница «1 января» без пояса
+#         для базы — полночь UTC, то есть 03:00 по Москве. Границы периодов —
+#         local_midnight(), «бюджетный день» — BUDGET_DAY. Время — только
+#         через app/utils/clock.py.
 #   B   — bugbear: типичные ошибки (изменяемые значения по умолчанию,
 #         замыкания на переменную цикла, сравнение без assert в тесте,
 #         pytest.raises(Exception)). Включено 23.12; нашло дайджест, где
 #         категория задачи не читалась, и тест без assert.
 #         B904 (raise в except без from) — не включаем: исходная ошибка и
 #         так видна в трейсбеке, а 70 правок ради формы не окупаются.
-select = ["F", "E9", "DTZ003", "DTZ004", "DTZ005", "DTZ006", "DTZ011", "DTZ012", "DTZ901", "B"]
+select = ["F", "E9", "DTZ", "B"]
 ignore = ["B904"]
 
 [tool.ruff.lint.flake8-bugbear]

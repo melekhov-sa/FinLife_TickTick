@@ -2,12 +2,11 @@
 from __future__ import annotations
 from datetime import date, datetime, timezone, timedelta
 from typing import Sequence
-from zoneinfo import ZoneInfo
 
 from app.infrastructure.db.models import TaskModel, TaskReminderModel
+from app.utils.clock import app_tz
 
 PRODID = "-//FinLife//CalDAV//EN"
-_DEFAULT_TZ = ZoneInfo("Europe/Moscow")
 
 
 # ── Generation ─────────────────────────────────────────────────────────────
@@ -119,8 +118,11 @@ def _parse_due(value: str, params: dict, result: dict) -> None:
             pass
     else:
         try:
-            clean = value.rstrip("Z")[:15]
-            dt = datetime.strptime(clean, "%Y%m%dT%H%M%S")
+            # «…Z» — время UTC (RFC 5545), иначе — часы пользователя
+            # (TZID или «плавающее»). Срок хранится в часах пользователя.
+            zone = timezone.utc if value.endswith("Z") else app_tz()
+            dt = datetime.strptime(value.rstrip("Z")[:15], "%Y%m%dT%H%M%S").replace(tzinfo=zone)
+            dt = dt.astimezone(app_tz())
             result["due_date"] = dt.date()
             result["due_time"] = dt.time()
             result["due_kind"] = "DATETIME"
@@ -144,7 +146,7 @@ def _reminder_to_valarm(task: TaskModel, reminder: TaskReminderModel) -> list[st
             ]
         elif task.due_date and mins < 0:
             # Date-only task: absolute trigger at local midnight of due date minus |offset|
-            due_midnight = datetime.combine(task.due_date, datetime.min.time()).replace(tzinfo=_DEFAULT_TZ)
+            due_midnight = datetime.combine(task.due_date, datetime.min.time()).replace(tzinfo=app_tz())
             ts = (due_midnight - timedelta(minutes=abs_mins)).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
             return [
                 "BEGIN:VALARM",
@@ -155,7 +157,7 @@ def _reminder_to_valarm(task: TaskModel, reminder: TaskReminderModel) -> list[st
             ]
     elif reminder.reminder_kind == "FIXED_TIME" and reminder.fixed_time and task.due_date:
         # Interpret fixed_time as local time (Europe/Moscow)
-        trigger_dt = datetime.combine(task.due_date, reminder.fixed_time).replace(tzinfo=_DEFAULT_TZ)
+        trigger_dt = datetime.combine(task.due_date, reminder.fixed_time).replace(tzinfo=app_tz())
         ts = trigger_dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         return [
             "BEGIN:VALARM",

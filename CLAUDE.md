@@ -111,7 +111,17 @@ tests/                      # pytest
     момент для записи в БД → `now_utc()`;
   - день момента из БД → `local_date_of(dt)`; фильтр «за этот день» →
     `on_local_day(col, day)` или границы `local_day_bounds(day)`;
-    группировка по дням в SQL → `local_date(col)`.
+    группировка по дням в SQL → `local_date(col)`; неделя, месяц, день
+    недели — от `local_date(col)` (не `date_trunc`/`extract` по самой колонке:
+    они берут UTC и не идут на SQLite).
+  - граница периода по timestamptz-колонке («с 1 января») →
+    `local_midnight(day)`, не `datetime(y, m, d)`: время без пояса база читает
+    как UTC, и месяц начинался бы в 03:00 по Москве.
+  - бюджет (к какому дню/месяцу относится операция) → `BUDGET_DAY` из
+    `app/application/budget_day.py`: выбранный месяц бюджета или день
+    операции по Москве. Это дата — сравнивать с датами.
+  - время, которое ввёл человек (строка без пояса из формы) →
+    `from_user_input(dt)`: это часы пользователя, не UTC.
   - ⛔ Нельзя: `date.today()`, голый `datetime.now()`, `datetime.now(ZoneInfo(...))`,
     зашитый `+3`, `func.date(col)`. Это ловит тест-страж
     `tests/test_domain/test_no_server_clock.py` (и `toISOString().slice(0,10)` на фронте —
@@ -121,7 +131,8 @@ tests/                      # pytest
     Postgres отдаёт его с поясом, SQLite в тестах — без, и смешение даёт
     TypeError только на проде. Проверять такой код тестом с фикстурой
     `pg_like_datetimes` (SQLite отдаёт время с поясом, как Postgres).
-    Ruff (правила DTZ) не пропустит `utcnow()`, `now()` без пояса, `date.today()`.
+    Ruff (правила DTZ) не пропустит `utcnow()`, `now()` без пояса, `date.today()`,
+    `datetime(...)` и `strptime()` без пояса.
 - **Вход — только Supabase.** Пароли, сессии и регистрация — в Supabase
   (`supabase.auth.*` на фронте). Регистрация новых пользователей выключена
   (`ALLOW_SIGNUP=false`). Пользователей несколько: владелец (админ) и

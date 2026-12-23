@@ -31,7 +31,9 @@ from app.infrastructure.db.models import (
 )
 from app.application.budget_day import BUDGET_DAY
 from app.application.occurrence_dates import OP_OCC_DATE
-from app.utils.clock import local_date, local_date_of, local_day_bounds, local_midnight, today_local
+from app.utils.clock import (
+    local_date, local_date_of, local_day_bounds, local_midnight, now_utc, today_local,
+)
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -68,6 +70,36 @@ def analytics_category_breakdown(
 
 # ── Productivity analytics (tasks + habits) ──────────────────────────────────
 
+def _done_per_day(db: Session, user_id: int, since: date) -> dict[date, int]:
+    """Сколько задач закрыто в каждый день (по Москве), начиная с since.
+
+    Недели, месяцы и дни недели считаются из этого в Python: date_trunc и
+    extract по completed_at брали их по UTC — задача, закрытая в 00:30
+    понедельника по Москве, оказывалась воскресной.
+    """
+    day = local_date(TaskModel.completed_at)
+    rows = (
+        db.query(day.label("day"), func.count().label("cnt"))
+        .filter(
+            TaskModel.account_id == user_id,
+            TaskModel.status == "DONE",
+            TaskModel.completed_at >= local_midnight(since),
+        )
+        .group_by(day)
+        .all()
+    )
+    return {date.fromisoformat(str(r.day)): r.cnt for r in rows if r.day}
+
+
+def _per_week(per_day: dict[date, int]) -> dict[date, int]:
+    """Те же счётчики по неделям; ключ — понедельник."""
+    weeks: dict[date, int] = {}
+    for d, cnt in per_day.items():
+        monday = d - timedelta(days=d.weekday())
+        weeks[monday] = weeks.get(monday, 0) + cnt
+    return weeks
+
+
 @router.get("/productivity")
 def analytics_productivity(
     request: Request,
@@ -92,11 +124,11 @@ def _analytics_productivity_impl(request: Request, db: Session):
     total_active = task_base.filter(TaskModel.status == "ACTIVE").count()
     total_done_30d = task_base.filter(
         TaskModel.status == "DONE",
-        TaskModel.completed_at >= d30,
+        TaskModel.completed_at >= local_midnight(d30),
     ).count()
     total_done_7d = task_base.filter(
         TaskModel.status == "DONE",
-        TaskModel.completed_at >= d7,
+        TaskModel.completed_at >= local_midnight(d7),
     ).count()
     overdue = task_base.filter(
         TaskModel.status == "ACTIVE",
@@ -104,31 +136,17 @@ def _analytics_productivity_impl(request: Request, db: Session):
         TaskModel.due_date < today,
     ).count()
 
-    # Tasks completed per week (last 12 weeks)
+    # Tasks completed per week (last 12 weeks), неделя — по Москве
     w12 = today - timedelta(weeks=12)
-    weekly_tasks_raw = (
-        db.query(
-            func.date_trunc("week", TaskModel.completed_at).label("week"),
-            func.count().label("cnt"),
-        )
-        .filter(
-            TaskModel.account_id == user_id,
-            TaskModel.status == "DONE",
-            TaskModel.completed_at >= w12,
-        )
-        .group_by("week")
-        .order_by("week")
-        .all()
-    )
     weekly_tasks = [
-        {"week": r.week.strftime("%d.%m") if r.week else "", "count": r.cnt}
-        for r in weekly_tasks_raw
+        {"week": monday.strftime("%d.%m"), "count": cnt}
+        for monday, cnt in sorted(_per_week(_done_per_day(db, user_id, w12)).items())
     ]
 
     # ── Habits stats ──
     habit_ids = [
-        h.id for h in
-        db.query(HabitModel.id).filter(
+        h.habit_id for h in
+        db.query(HabitModel.habit_id).filter(
             HabitModel.account_id == user_id,
             HabitModel.is_archived == False,
         ).all()
@@ -214,7 +232,7 @@ def _analytics_productivity_impl(request: Request, db: Session):
 
         best_streak = (
             db.query(func.max(HabitModel.best_streak))
-            .filter(HabitModel.id.in_(habit_ids))
+            .filter(HabitModel.habit_id.in_(habit_ids))
             .scalar() or 0
         )
 
@@ -245,7 +263,7 @@ def _analytics_productivity_impl(request: Request, db: Session):
     if habit_ids:
         rows = (
             db.query(HabitModel.title, HabitModel.current_streak, HabitModel.best_streak, HabitModel.done_count_30d)
-            .filter(HabitModel.id.in_(habit_ids))
+            .filter(HabitModel.habit_id.in_(habit_ids))
             .order_by(HabitModel.current_streak.desc())
             .limit(5)
             .all()
@@ -436,8 +454,8 @@ def activity_feed(
     db: Session = Depends(get_db),
 ):
     user_id = get_user_id(request, db)
-    since_dt = datetime.now(timezone.utc) - timedelta(days=days)
-    since_date = since_dt.date()
+    since_dt = now_utc() - timedelta(days=days)
+    since_date = today_local() - timedelta(days=days)
     items = []
 
     # Recent income/expense transactions with category name
@@ -488,7 +506,7 @@ def activity_feed(
     # Completed habits
     habit_occs = (
         db.query(HabitOccurrence, HabitModel)
-        .join(HabitModel, HabitOccurrence.habit_id == HabitModel.id)
+        .join(HabitModel, HabitOccurrence.habit_id == HabitModel.habit_id)
         .filter(
             HabitOccurrence.account_id == user_id,
             HabitOccurrence.status == "DONE",
@@ -557,14 +575,15 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
     task_q = db.query(TaskModel).filter(TaskModel.account_id == user_id)
 
     # ── KPI: current month ───────────────────────────────────────────────────
+    # Границы — полночь по Москве (дата без пояса — это 03:00 по Москве)
     done_cur = task_q.filter(
         TaskModel.status == "DONE",
-        TaskModel.completed_at >= cur_start,
+        TaskModel.completed_at >= local_midnight(cur_start),
     ).count()
     done_prev = task_q.filter(
         TaskModel.status == "DONE",
-        TaskModel.completed_at >= prev_start,
-        TaskModel.completed_at < cur_start,
+        TaskModel.completed_at >= local_midnight(prev_start),
+        TaskModel.completed_at < local_midnight(cur_start),
     ).count()
 
     days_elapsed = max((today - cur_start).days + 1, 1)
@@ -573,7 +592,7 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
     # On-time rate: tasks with due_date completed on or before due_date
     with_due = task_q.filter(
         TaskModel.status == "DONE",
-        TaskModel.completed_at >= d30,
+        TaskModel.completed_at >= local_midnight(d30),
         TaskModel.due_date != None,
     ).all()
     on_time = sum(
@@ -616,55 +635,28 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
         cnt = heatmap_map.get(d.isoformat(), 0)
         heatmap.append({"date": d.isoformat(), "count": cnt})
 
-    # ── Heatmap: 52 weeks ────────────────────────────────────────────────────
+    # ── Heatmap: 52 weeks and 24 months — из закрытых по дням (Москва) ──────
     w52_anchor = today - timedelta(weeks=51)
     w52_monday = w52_anchor - timedelta(days=w52_anchor.weekday())
-    w52_start_dt = datetime(w52_monday.year, w52_monday.month, w52_monday.day)
-    _week_expr = func.date_trunc("week", TaskModel.completed_at)
-    weekly_raw = (
-        db.query(_week_expr.label("week"), func.count().label("cnt"))
-        .filter(
-            TaskModel.account_id == user_id,
-            TaskModel.status == "DONE",
-            TaskModel.completed_at >= w52_start_dt,
-        )
-        .group_by(_week_expr)
-        .all()
-    )
-    weekly_map: dict = {}
-    for r in weekly_raw:
-        if r.week:
-            wdate = r.week.date() if hasattr(r.week, "date") else r.week
-            weekly_map[wdate.isoformat()] = r.cnt
+    m24_month = today.month - 23
+    m24_year = today.year
+    while m24_month <= 0:
+        m24_month += 12
+        m24_year -= 1
+    # 24 месяца назад — раньше и 52 недель, и 90 дней: один запрос на всё
+    per_day = _done_per_day(db, user_id, min(date(m24_year, m24_month, 1), w52_monday, d90))
+
+    weekly_map = {monday.isoformat(): cnt for monday, cnt in _per_week(per_day).items()}
     heatmap_weekly = []
     cur_w = w52_monday
     for _ in range(52):
         heatmap_weekly.append({"date": cur_w.isoformat(), "count": weekly_map.get(cur_w.isoformat(), 0)})
         cur_w += timedelta(weeks=1)
 
-    # ── Heatmap: 24 months ───────────────────────────────────────────────────
-    m24_month = today.month - 23
-    m24_year = today.year
-    while m24_month <= 0:
-        m24_month += 12
-        m24_year -= 1
-    m24_start_dt = datetime(m24_year, m24_month, 1)
-    _month_expr = func.date_trunc("month", TaskModel.completed_at)
-    monthly_raw = (
-        db.query(_month_expr.label("month"), func.count().label("cnt"))
-        .filter(
-            TaskModel.account_id == user_id,
-            TaskModel.status == "DONE",
-            TaskModel.completed_at >= m24_start_dt,
-        )
-        .group_by(_month_expr)
-        .all()
-    )
-    monthly_map: dict = {}
-    for r in monthly_raw:
-        if r.month:
-            mdate = r.month.date() if hasattr(r.month, "date") else r.month
-            monthly_map[mdate.isoformat()] = r.cnt
+    monthly_map: dict[str, int] = {}
+    for d, cnt in per_day.items():
+        key = d.replace(day=1).isoformat()
+        monthly_map[key] = monthly_map.get(key, 0) + cnt
     heatmap_monthly = []
     my, mm = m24_year, m24_month
     for _ in range(24):
@@ -684,7 +676,7 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
         .filter(
             TaskModel.account_id == user_id,
             TaskModel.status == "DONE",
-            TaskModel.completed_at >= d30,
+            TaskModel.completed_at >= local_midnight(d30),
         )
         .group_by(TaskModel.category_id)
         .order_by(func.count().desc())
@@ -708,22 +700,12 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
         })
 
     # ── Weekday rhythm: last 90 days ─────────────────────────────────────────
-    _dow_expr = extract("dow", TaskModel.completed_at)
-    wd_raw = (
-        db.query(
-            _dow_expr.label("dow"),
-            func.count().label("cnt"),
-        )
-        .filter(
-            TaskModel.account_id == user_id,
-            TaskModel.status == "DONE",
-            TaskModel.completed_at >= d90,
-        )
-        .group_by(_dow_expr)
-        .all()
-    )
     WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
-    wd_map = {int(r.dow): r.cnt for r in wd_raw}
+    wd_map: dict[int, int] = {}
+    for d, cnt in per_day.items():
+        if d >= d90:
+            dow = (d.weekday() + 1) % 7  # 0 = воскресенье, как в WEEKDAYS
+            wd_map[dow] = wd_map.get(dow, 0) + cnt
     # Count of each weekday in the 90-day window to get average
     weekday_counts = [0] * 7
     for i in range(90):
