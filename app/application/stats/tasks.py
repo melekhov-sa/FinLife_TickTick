@@ -277,7 +277,8 @@ def task_stats(db: Session, account_id: int, period: Period) -> dict:
         word = "больше" if ch > 0 else "меньше"
         ins.add("good" if ch > 0 else "bad", f"Выполнено на {abs(ch):.0f} % {word}, {cmp}", 90)
     elif done and not prev_done:
-        ins.add("good", f"Выполнено {done} {plural(done, 'задача', 'задачи', 'задач')}", 60)
+        verb = "Выполнена" if done % 10 == 1 and done % 100 != 11 else "Выполнено"
+        ins.add("good", f"{verb} {done} {plural(done, 'задача', 'задачи', 'задач')}", 60)
     if on_time_rate is not None and due_cur >= 3:
         if on_time_rate >= 80:
             ins.add("good", f"{on_time_rate:.0f} % задач со сроком закрыты вовремя", 70)

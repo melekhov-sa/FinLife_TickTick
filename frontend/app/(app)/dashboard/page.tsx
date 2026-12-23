@@ -3,7 +3,7 @@
 import { useSetPageTitle } from "@/contexts/PageTitle";
 import { TodayBlock } from "@/components/dashboard/TodayBlock";
 import { FinanceBlock } from "@/components/dashboard/FinanceBlock";
-import { CapitalGoalCard } from "@/components/dashboard/CapitalGoalCard";
+import { NetWorthKpiCard } from "@/components/dashboard/NetWorthKpiCard";
 import { UpcomingPayments } from "@/components/dashboard/UpcomingPayments";
 import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import { WeekEventsCard } from "@/components/dashboard/WeekEventsCard";
@@ -36,6 +36,7 @@ export default function DashboardPage() {
             Promise.all([
               qc.invalidateQueries({ queryKey: ["dashboard"] }),
               qc.invalidateQueries({ queryKey: ["wallets"] }),
+              qc.invalidateQueries({ queryKey: ["capital-goal"] }),
             ])
           }
         >
@@ -68,7 +69,6 @@ export default function DashboardPage() {
                   finState={data.fin_state}
                   financialSummary={data.financial_summary}
                 />
-                <CapitalGoalCard />
                 {data.shopping_list_id && data.shopping_items.length > 0 && (
                   <ShoppingWidget listId={data.shopping_list_id} items={data.shopping_items} />
                 )}
@@ -77,6 +77,8 @@ export default function DashboardPage() {
 
               {/* Center */}
               <div className="space-y-4 min-w-0 overflow-hidden">
+                {/* Главный показатель — чистый капитал */}
+                <NetWorthKpiCard />
                 <TodayBlock
                   today={data.today}
                   plannedOps={data.upcoming_payments.filter((p) => p.days_until === 0)}
@@ -94,6 +96,8 @@ export default function DashboardPage() {
 
             {/* < xl: single column */}
             <div className="xl:hidden space-y-3 md:space-y-4 min-w-0">
+              {/* Главный показатель — чистый капитал */}
+              <NetWorthKpiCard />
               <TodayBlock
                 today={data.today}
                 plannedOps={data.upcoming_payments.filter((p) => p.days_until === 0)}
@@ -102,7 +106,6 @@ export default function DashboardPage() {
                 finState={data.fin_state}
                 financialSummary={data.financial_summary}
               />
-              <CapitalGoalCard />
               {data.shopping_list_id && data.shopping_items.length > 0 && (
                 <ShoppingWidget listId={data.shopping_list_id} items={data.shopping_items} />
               )}

@@ -8,11 +8,26 @@ export interface CapitalGoal {
   start_date: string;
 }
 
+export interface CapitalPoint {
+  date: string;
+  value: number;
+}
+
 export interface CapitalGoalState {
   goal: CapitalGoal | null;
   current_capital: number;
+  // Динамика капитала (есть и без цели). В старом кэше браузера их может не быть.
+  delta_day?: number | null;
+  delta_week?: number | null;
+  delta_month?: number | null;
+  history?: CapitalPoint[];
   remaining: number | null;
+  /** Доля пути от старта к цели, %, без обрезки (бывает < 0 и > 100). */
+  progress?: number | null;
   progress_pct: number | null;
+  delta_day_pp?: number | null;
+  delta_week_pp?: number | null;
+  delta_month_pp?: number | null;
   days_left: number | null;
   months_left: number | null;
   need_per_month: number | null;
@@ -35,7 +50,7 @@ export function useCapitalGoal() {
 export function useSetCapitalGoal() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { target_amount: number; target_date: string }) =>
+    mutationFn: (body: { target_amount: number; target_date: string; restart?: boolean }) =>
       api.put<CapitalGoalState>("/api/v2/capital-goal", body),
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   });

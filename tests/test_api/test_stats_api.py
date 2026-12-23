@@ -330,3 +330,13 @@ class TestHabits:
         t = client.get("/api/v2/stats/habits?period=month").json()["totals"]
         # 10, 12 (у «Чтения» осознанный пропуск), 14, 15–19 декабря
         assert t["perfect_days"] == 8
+
+
+def test_no_category_growth_claims_without_a_previous_period(client, db_session):
+    # В ноябре трат не было — «выросли траты на …» было бы про каждую статью.
+    _cat(db_session, 10, "Еда")
+    _op(db_session, "EXPENSE", 5_000, date(2026, 12, 5), 10)
+    db_session.flush()
+    texts = [i["text"] for i in client.get("/api/v2/stats/money?period=month").json()["insights"]]
+    assert not any("выросли" in t for t in texts)
+    assert "Главная статья — «Еда»: 100 % расходов" in texts

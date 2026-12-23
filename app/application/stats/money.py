@@ -272,9 +272,11 @@ def money_stats(db: Session, account_id: int, period: Period) -> dict:
     elif expense > 0:
         ins.add("neutral", "Доходов за период пока нет", 40)
 
+    # Сравнивать статьи есть смысл, только если в прошлом периоде траты были:
+    # иначе «выросли» бы все статьи разом.
     material = max(1000.0, expense * 0.05)
-    grew = [c for c in categories if c["change"] >= material]
-    fell = [c for c in categories if c["change"] <= -material]
+    grew = [c for c in categories if c["change"] >= material] if prev_expense > 0 else []
+    fell = [c for c in categories if c["change"] <= -material] if prev_expense > 0 else []
     if grew:
         c = max(grew, key=lambda x: x["change"])
         ins.add("bad", f"Больше всего выросли траты на «{c['title']}»: +{fmt_rub(c['change'])}", 80)

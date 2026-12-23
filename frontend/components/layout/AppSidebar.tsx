@@ -9,9 +9,7 @@ import {
   PieChart,
   Heart,
   ListChecks,
-  Sparkles,
   BarChart3,
-  TrendingUp,
   Layers,
   Clapperboard,
   Gem,
@@ -53,9 +51,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "trackers",  label: "Трекеры", href: "/trackers",   icon: Layers           },
   { id: "media",      label: "Медиалог",   href: "/media",      icon: Clapperboard },
   { id: "collection",  label: "Коллекция",   href: "/collection",  icon: Gem      },
-  { id: "progress",   label: "Прогресс",   href: "/progress",  icon: TrendingUp },
-  { id: "digest",    label: "Итоги",      href: "/digest",    icon: Sparkles   },
-  { id: "analytics", label: "Аналитика", href: "/analytics", icon: BarChart3  },
+  // Прогресс, Итоги и Аналитика собраны в «Статистике»; их страницы живы
+  // (на «Итоги» ведёт карточка дашборда), но в меню их больше нет.
+  { id: "stats",     label: "Статистика", href: "/stats",     icon: BarChart3  },
 ];
 
 // Some sections group several routes under one sidebar entry.

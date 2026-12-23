@@ -9,12 +9,13 @@ import { cn } from "@/lib/utils";
  * Используется внутри слота `period` у PageHeader.
  */
 
-export type PeriodScope = "day" | "week" | "month" | "year";
+export type PeriodScope = "day" | "week" | "month" | "quarter" | "year";
 
 const SCOPE_LABELS: Record<PeriodScope, string> = {
   day: "День",
   week: "Неделя",
   month: "Месяц",
+  quarter: "Квартал",
   year: "Год",
 };
 
@@ -26,6 +27,8 @@ export interface PeriodSwitcherProps {
   onScopeChange?: (s: PeriodScope) => void;
   onPrev?: () => void;
   onNext?: () => void;
+  /** Вперёд нельзя (текущий период — последний). */
+  nextDisabled?: boolean;
   className?: string;
 }
 
@@ -36,10 +39,11 @@ export function PeriodSwitcher({
   onScopeChange,
   onPrev,
   onNext,
+  nextDisabled = false,
   className,
 }: PeriodSwitcherProps) {
   return (
-    <div className={cn("inline-flex items-center gap-1.5", className)}>
+    <div className={cn("inline-flex flex-wrap items-center gap-1.5", className)}>
       {/* scope segmented */}
       <div
         className="inline-flex gap-0.5"
@@ -111,8 +115,9 @@ export function PeriodSwitcher({
         <button
           type="button"
           onClick={onNext}
+          disabled={nextDisabled}
           aria-label="Вперёд"
-          className="inline-flex items-center justify-center transition-colors hover:bg-[var(--app-accent-weak)]"
+          className="inline-flex items-center justify-center transition-colors hover:bg-[var(--app-accent-weak)] disabled:opacity-30 disabled:hover:bg-transparent"
           style={{ width: 28, height: 28, borderRadius: 6, color: "var(--t-secondary)" }}
         >
           <ChevronRight size={14} strokeWidth={1.75} />

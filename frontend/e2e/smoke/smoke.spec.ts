@@ -112,6 +112,23 @@ test("задача: быстро добавить на сегодня — вид
   await expect(page.getByText(title).filter({ visible: true }).first()).toBeVisible();
 });
 
+test("статистика: капитал на главной и все вкладки открываются", async ({ page, request }) => {
+  await ensureRefs(request);
+
+  await page.goto("/dashboard");
+  await expect(page.getByText("Чистый капитал").filter({ visible: true }).first()).toBeVisible();
+
+  await page.goto("/stats");
+  for (const tab of ["Деньги", "Задачи", "События", "Привычки"]) {
+    await page.getByRole("button", { name: tab, exact: true }).first().click();
+    await expect(page.getByRole("heading", { name: "Главное" })).toBeVisible();
+  }
+  // Другой период и шаг назад — та же страница без ошибок
+  await page.getByRole("button", { name: "Год", exact: true }).click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Главное" })).toBeVisible();
+});
+
 // Телефон: «+» внизу → пункт меню. Форма должна сразу ставить курсор в
 // главное поле. Невидимое поле, которое открывает клавиатуру iOS в момент
 // нажатия (lib/primeKeyboard), должно отдать фокус форме и исчезнуть.
