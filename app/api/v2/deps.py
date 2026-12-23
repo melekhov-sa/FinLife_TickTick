@@ -8,6 +8,7 @@ import threading
 import base64
 import json
 
+import jwt
 from fastapi import HTTPException, Request, Depends
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -19,9 +20,10 @@ from app.infrastructure.db.session import get_db
 
 _TOKEN_CACHE: dict[str, tuple[str, float]] = {}  # sha256(token) -> (email, expires_at)
 _CACHE_LOCK = threading.Lock()
-# Проверка токена — сетевой запрос в Supabase. Кэшируем результат на 5 минут
-# (но не дольше срока жизни самого JWT): при активной работе раз в минуту
-# один запрос ждал Supabase. Цена — отозванная сессия живёт до 5 минут.
+# Проверка симметричного токена — сетевой запрос в Supabase. Кэшируем результат
+# на 5 минут (но не дольше срока жизни самого JWT): при активной работе раз в
+# минуту один запрос ждал Supabase. Цена — отозванная сессия живёт до 5 минут.
+# Асимметричные токены проверяются локально (см. _email_from_signed_token).
 _CACHE_TTL_SEC = 300
 
 
@@ -54,13 +56,84 @@ def _get_token(request: Request) -> str:
     return auth[7:]
 
 
+def _invalid_token() -> HTTPException:
+    return HTTPException(status_code=401, detail="Invalid or expired token")
+
+
+# ── Локальная проверка по открытым ключам Supabase (JWKS) ───────────────
+# Если в Supabase включены асимметричные ключи подписи (JWT Signing Keys),
+# токен подписан ES256/RS256 и проверяется здесь же: подпись, срок, аудитория,
+# издатель. Без запроса в Supabase — быстрее и не зависит от его доступности.
+# Старые симметричные токены (HS256) локально проверить нечем — их, как и
+# раньше, проверяет Supabase. Цена локальной проверки: выход на другом
+# устройстве действует, когда истечёт срок токена (по умолчанию час).
+_ASYMMETRIC_ALGS = ("ES256", "RS256")
+_JWKS_CLIENT: jwt.PyJWKClient | None = None
+_JWKS_LOCK = threading.Lock()
+
+
+def _signing_key(token: str):
+    """Открытый ключ из JWKS проекта под kid токена. Ключи кэшируются;
+    незнакомый kid (ротация) — PyJWKClient сам перечитывает набор."""
+    global _JWKS_CLIENT
+    with _JWKS_LOCK:
+        if _JWKS_CLIENT is None:
+            settings = get_settings()
+            headers = {"User-Agent": "centricore-backend"}
+            if settings.SUPABASE_ANON_KEY:
+                headers["apikey"] = settings.SUPABASE_ANON_KEY
+            _JWKS_CLIENT = jwt.PyJWKClient(
+                settings.SUPABASE_URL.rstrip("/") + "/auth/v1/.well-known/jwks.json",
+                cache_keys=True, lifespan=600, timeout=5, headers=headers,
+            )
+    return _JWKS_CLIENT.get_signing_key_from_jwt(token).key
+
+
+def _email_from_signed_token(token: str) -> str | None:
+    """Email из асимметрично подписанного токена, проверенного локально.
+    None — проверить на месте нельзя (HS256 или JWKS недоступен), нужен
+    запрос в Supabase. Любой другой брак токена — 401 сразу."""
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.PyJWTError:
+        raise _invalid_token()
+    alg = header.get("alg")
+    if alg == "HS256":
+        return None
+    if alg not in _ASYMMETRIC_ALGS or not header.get("kid"):
+        raise _invalid_token()
+
+    try:
+        key = _signing_key(token)
+    except jwt.PyJWKClientConnectionError:
+        return None
+    except jwt.PyJWTError:
+        raise _invalid_token()
+
+    issuer = get_settings().SUPABASE_URL.rstrip("/") + "/auth/v1"
+    try:
+        claims = jwt.decode(
+            token, key, algorithms=[alg], audience="authenticated", issuer=issuer,
+            leeway=30, options={"require": ["exp", "sub", "aud", "iss"]},
+        )
+    except jwt.PyJWTError:
+        raise _invalid_token()
+    email = claims.get("email")
+    if not email:
+        raise _invalid_token()
+    return email
+
+
 def _get_email_from_token_uncached(token: str) -> str:
     """Validate Supabase JWT and return the user's email."""
+    email = _email_from_signed_token(token)
+    if email:
+        return email
     try:
         response = get_supabase().auth.get_user(token)
         return response.user.email
     except Exception:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+        raise _invalid_token()
 
 
 def _get_email_from_token(token: str) -> str:

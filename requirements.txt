@@ -43,6 +43,7 @@ SQLAlchemy==2.0.46
 supabase==2.28.3
 supabase-auth==2.28.3
 supabase-functions==2.28.3
+PyJWT==2.15.1  # локальная проверка JWT (app/api/v2/deps.py); уже тянется supabase-auth
 postgrest==2.28.3
 realtime==2.28.3
 storage3==2.28.3
