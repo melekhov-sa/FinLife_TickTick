@@ -13,6 +13,10 @@ from app.infrastructure.db.session import check_db_connection
 from app.api.v2 import router as v2_router
 
 logging.basicConfig(level=logging.INFO)
+# httpx на INFO пишет полный адрес запроса, а у Telegram Bot API в адресе
+# токен бота (/bot<токен>/getUpdates, опрос каждые 30 с) — в логи не пускаем.
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
