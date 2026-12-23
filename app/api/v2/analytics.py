@@ -32,7 +32,7 @@ from app.infrastructure.db.models import (
 from app.application.budget_day import BUDGET_DAY
 from app.application.occurrence_dates import OP_OCC_DATE
 from app.utils.clock import (
-    local_date, local_date_of, local_day_bounds, local_midnight, now_utc, today_local,
+    as_utc, local_date, local_date_of, local_day_bounds, local_midnight, now_utc, today_local,
 )
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -1268,7 +1268,7 @@ def savings_report(
         ops_iter = iter(w_ops)  # уже отсортированы по occurred_at desc
         op_cur = next(ops_iter, None)
         for boundary in reversed(boundaries):  # от новых к старым
-            while op_cur is not None and op_cur.occurred_at >= boundary:
+            while op_cur is not None and as_utc(op_cur.occurred_at) >= boundary:
                 running -= wallet_delta(op_cur, wid)
                 op_cur = next(ops_iter, None)
             month_end_balances.append(running)
@@ -1397,24 +1397,23 @@ def net_worth_report(
         .all()
     )
 
-    now = datetime.now(timezone.utc)
+    # Дни и месяцы — московские: граница точки — полночь по Москве
+    today = today_local()
     month_labels: list[str] = []
     boundaries: list[datetime] = []
     if months <= 6:
         # Короткие окна: точка на каждый день (метка YYYY-MM-DD)
         days = months * 30
-        today = now.date()
         for i in range(days):
             d = today - timedelta(days=days - 1 - i)
             month_labels.append(d.isoformat())
-            nd = d + timedelta(days=1)
-            boundaries.append(datetime(nd.year, nd.month, nd.day, tzinfo=timezone.utc))
+            boundaries.append(local_midnight(d + timedelta(days=1)))
     else:
-        y, m = now.year, now.month
+        y, m = today.year, today.month
         for _ in range(months):
             month_labels.append(f"{y:04d}-{m:02d}")
             ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
-            boundaries.append(datetime(ny, nm, 1, tzinfo=timezone.utc))
+            boundaries.append(local_midnight(date(ny, nm, 1)))
             y, m = (y - 1, 12) if m == 1 else (y, m - 1)
         month_labels.reverse()
         boundaries.reverse()
@@ -1446,7 +1445,7 @@ def net_worth_report(
         ops_iter = iter(w_ops)
         op_cur = next(ops_iter, None)
         for boundary in reversed(boundaries):
-            while op_cur is not None and op_cur.occurred_at >= boundary:
+            while op_cur is not None and as_utc(op_cur.occurred_at) >= boundary:
                 running -= wallet_delta(op_cur, wid)
                 op_cur = next(ops_iter, None)
             series.append(running)
@@ -1470,14 +1469,14 @@ def net_worth_report(
 
     def _debt_totals_at(boundary) -> tuple[Decimal, Decimal]:
         """(мне должны, я должен) на момент границы (начало след. периода)."""
-        b_date = boundary.date()
+        b_date = local_date_of(boundary)  # день, с которого начинается следующий период
         lent = Decimal("0")
         borrowed = Decimal("0")
         for d in p_debts:
             if d.opened_date >= b_date:
                 continue
             # Прощённый/закрытый вручную долг после закрытия не считается
-            if d.closed_at and d.closed_at.date() < b_date:
+            if d.closed_at and local_date_of(d.closed_at) < b_date:
                 continue
             paid = sum(
                 (Decimal(str(pp.amount)) for pp in p_payments.get(d.debt_id, [])

@@ -72,3 +72,26 @@ def test_balance_trend_months_are_moscow_months(client, db_session):
         {"month": "2026-12", "balance": 10700.0},
         {"month": "2027-01", "balance": 10000.0},
     ]
+
+
+def test_net_worth_month_points_are_moscow_months(client, db_session):
+    """Капитал на конец месяца: граница — полночь по Москве, не по UTC.
+
+    Заодно: время из базы сравнивалось с границей без as_utc — на SQLite
+    (время без пояса) ручка падала с TypeError.
+    """
+    db_session.add(WalletBalance(
+        wallet_id=1, account_id=ACCT, title="Карта", currency="RUB",
+        wallet_type="REGULAR", balance=Decimal("10000"), is_archived=False,
+        created_at=datetime(2026, 1, 1),
+    ))
+    _tx(db_session, 1, DEC_31_2330, "300")
+    _tx(db_session, 2, JAN_01_0030, "700")
+
+    r = client.get("/api/v2/analytics/net-worth?months=12")
+
+    assert r.status_code == 200, r.text
+    money = {p["month"]: p["money"] for p in r.json()["months"]}
+    # Январь — нынешние 10 000; декабрь — до январских (по Москве) 700
+    assert money["2027-01"] == 10000.0
+    assert money["2026-12"] == 10700.0

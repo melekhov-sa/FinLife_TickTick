@@ -1,13 +1,13 @@
 """
 XpService — query XP profile and rebuild XP projection.
 """
-from datetime import datetime, timezone
 
-from sqlalchemy import func, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import UserXpState, XpEvent
 from app.readmodels.projectors.xp import XpProjector
+from app.utils.clock import local_date, local_midnight, today_local
 
 
 class XpService:
@@ -32,8 +32,8 @@ class XpService:
             if xp_to_next_level > 0 else 0.0
         )
 
-        now = datetime.now(timezone.utc)
-        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        # Месяц — московский: с 1-го числа 00:00 по Москве, не по UTC
+        month_start = local_midnight(today_local().replace(day=1))
 
         xp_this_month = (
             self.db.query(func.sum(XpEvent.xp_amount))
@@ -54,20 +54,15 @@ class XpService:
         }
 
     def _xp_record_month(self, user_id: int) -> int:
-        """Return maximum XP earned in a single calendar month."""
-        result = self.db.execute(
-            text("""
-                SELECT COALESCE(MAX(monthly_xp), 0)
-                FROM (
-                    SELECT DATE_TRUNC('month', created_at) AS month,
-                           SUM(xp_amount) AS monthly_xp
-                    FROM xp_events
-                    WHERE user_id = :uid
-                    GROUP BY DATE_TRUNC('month', created_at)
-                ) t
-            """),
-            {"uid": user_id},
-        ).scalar()
+        """Наибольший XP за один календарный месяц (по Москве)."""
+        day = local_date(XpEvent.created_at)
+        monthly = (
+            select(func.sum(XpEvent.xp_amount).label("xp"))
+            .where(XpEvent.user_id == user_id)
+            .group_by(func.extract("year", day), func.extract("month", day))
+            .subquery()
+        )
+        result = self.db.execute(select(func.coalesce(func.max(monthly.c.xp), 0))).scalar()
         return int(result or 0)
 
     def rebuild(self, user_id: int) -> int:
