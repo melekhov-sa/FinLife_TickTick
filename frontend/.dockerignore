@@ -1,0 +1,11 @@
+# Не копировать в контекст сборки фронта. node_modules ставит сам образ
+# (npm ci под Linux); чужие с хоста перетёрли бы их на шаге COPY . .
+node_modules
+.next
+.turbo
+out
+playwright-report
+test-results
+e2e/.auth
+tsconfig.tsbuildinfo
+npm-debug.log*

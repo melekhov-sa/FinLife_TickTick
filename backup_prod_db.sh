@@ -16,6 +16,7 @@ set -euo pipefail
 PROJECT_DIR="/opt/centricore"
 BACKUP_DIR="$PROJECT_DIR/backups"
 KEEP=14            # сколько дампов держать на сервере
+KEEP_UPLOADS=3     # сколько архивов загрузок держать на Я.Диске (они крупнее)
 
 cd "$PROJECT_DIR"
 
@@ -82,16 +83,16 @@ ya_upload() {  # $1 = путь к файлу
   esac
 }
 
-ya_rotate() {  # $1 = регулярка имён; оставить на Диске только последние $KEEP
+ya_rotate() {  # $1 = регулярка имён, $2 = сколько оставить (по умолчанию $KEEP)
   _ya_ok || return 0
-  local pattern="$1" listing names old
+  local pattern="$1" keep="${2:-$KEEP}" listing names old
   listing="$(_ya_curl -X PROPFIND -H 'Depth: 1' \
                "${YADISK_BASE}/${YADISK_DIR}/" 2>/dev/null || true)"
   # Имена содержат метку времени YYYYmmdd-HHMMSS, поэтому лексикографический
   # порядок совпадает с хронологическим и достаточно sort.
   names="$(printf '%s' "$listing" | grep -oE "$pattern" | sort -u || true)"
   [ -n "$names" ] || return 0
-  old="$(printf '%s\n' "$names" | sort -r | tail -n +"$((KEEP+1))")"
+  old="$(printf '%s\n' "$names" | sort -r | tail -n +"$((keep+1))")"
   [ -n "$old" ] || return 0
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -130,6 +131,24 @@ ya_upload_config() {
   esac
 }
 
+# Загруженные файлы (вложения задач, картинки списков) — в базе только
+# ссылки на них, сами файлы лежат в uploads/ на сервере. Без этого архива
+# восстановление из бэкапа вернуло бы задачи с «битыми» вложениями.
+ya_upload_uploads() {
+  _ya_ok || return 1
+  [ -d "$PROJECT_DIR/uploads" ] || return 1
+  [ -n "$(find "$PROJECT_DIR/uploads" -type f -print -quit)" ] || return 1   # пусто — нечего слать
+  local tmp="/tmp/finlife-uploads-${TS}.tar.gz" code
+  tar -czf "$tmp" -C "$PROJECT_DIR" uploads 2>/dev/null || { rm -f "$tmp"; return 1; }
+  code="$(_ya_curl -o /dev/null -w '%{http_code}' -T "$tmp" \
+            "${YADISK_BASE}/${YADISK_DIR}/uploads_${TS}.tar.gz" 2>/dev/null || echo 000)"
+  rm -f "$tmp"
+  case "$code" in
+    201|204) return 0 ;;
+    *) echo "!! Яндекс.Диск: загрузки вернули HTTP $code" >&2; return 1 ;;
+  esac
+}
+
 on_err() {
   echo "!! backup failed at line $1" >&2
   tg_msg "❌ <b>Бэкап FinLife не удался</b>
@@ -159,6 +178,11 @@ if _ya_ok; then
     CFG_SENT=1
     ya_rotate 'config_[0-9]{8}-[0-9]{6}\.tar\.gz'
   fi
+  # Загруженные файлы — третьим архивом (если они есть)
+  if ya_upload_uploads; then
+    echo "==> Яндекс.Диск: загрузки отправлены"
+    ya_rotate 'uploads_[0-9]{8}-[0-9]{6}\.tar\.gz' "$KEEP_UPLOADS"
+  fi
 else
   echo "==> Яндекс.Диск не настроен (нет YADISK_USER/YADISK_TOKEN) — только локальный дамп"
 fi
@@ -174,7 +198,9 @@ GIT_STATE=""
 if [ -n "${BACKUP_GIT_DIR:-}" ] && [ -d "$BACKUP_GIT_DIR/.git" ]; then
   # Страховка: orphan-пуш ПЕРЕЗАПИСЫВАЕТ историю. Это должен быть ОТДЕЛЬНЫЙ
   # бэкап-репо. Если внутри есть что-то кроме бэкапов (код!) — не трогаем.
-  if ls -A "$BACKUP_GIT_DIR" | grep -qvE '^(prod_[0-9-]+\.sql\.gz|\.git|\.gitignore|README\.md)$'; then
+  _extra="$(find "$BACKUP_GIT_DIR" -mindepth 1 -maxdepth 1 -printf '%f\n' \
+              | grep -vE '^(prod_[0-9-]+\.sql\.gz|\.git|\.gitignore|README\.md)$' || true)"
+  if [ -n "$_extra" ]; then
     GIT_STATE=" · git ПРОПУЩЕН (посторонние файлы)"
     tg_msg "⚠️ git-бэкап пропущен: в $BACKUP_GIT_DIR есть посторонние файлы. Нужен ОТДЕЛЬНЫЙ приватный репо только для бэкапов."
   elif (

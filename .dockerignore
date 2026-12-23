@@ -1,0 +1,35 @@
+# Что НЕ попадает в образ бэкенда (контекст сборки — корень репозитория).
+# Раньше этого файла не было, и в образ копировалось всё подряд: .env
+# с ключами, дампы базы из backups/, исходники фронта, .git.
+
+# Секреты и данные. Окружение контейнер получает от compose (env_file),
+# загрузки — через том ./uploads, дампы образу не нужны вовсе.
+.env
+.env.*
+!.env.example
+backups/
+uploads/
+cookies.txt
+crontab.snapshot
+Caddyfile
+xray/
+
+# Части проекта со своей сборкой или не нужные для работы сервера
+frontend/
+mobile/
+docs/
+tests/
+supabase/
+
+# Служебное
+.git/
+.github/
+.claude/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.venv/
+*.log
+test_output.txt

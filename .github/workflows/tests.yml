@@ -32,6 +32,17 @@ jobs:
       - name: ruff check
         run: ruff check --output-format=github .
 
+  # Серверные скрипты (деплой, откат, бэкап) запускаются только на проде —
+  # опечатку в них иначе находишь в момент аварии.
+  lint-shell:
+    name: ShellCheck (скрипты сервера)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning $(git ls-files '*.sh')
+
   backend:
     name: Тесты бэкенда
     runs-on: ubuntu-latest
@@ -88,3 +99,89 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
         run: npm run build
+
+  # Репетиция деплоя: образы собираются тем же docker-compose.prod.yml, что
+  # на сервере, бэкенд стартует на чистом Postgres 16 (все миграции с нуля),
+  # фронт отвечает через свой прокси к бэкенду. Раньше Dockerfile, compose
+  # и миграции на настоящем Postgres впервые проверялись при деплое — на проде.
+  docker:
+    name: Репетиция деплоя (Docker + Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP_VERSION: ci-${{ github.run_id }}
+      COMPOSE: docker compose -f docker-compose.prod.yml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Окружение как на сервере (ключи ненастоящие)
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_PASSWORD=ci-password
+          DATABASE_URL=postgresql://finlife:ci-password@db:5432/finlife
+          SECRET_KEY=ci-secret-key-not-for-prod-0123456789abcdef
+          SUPABASE_URL=https://example.supabase.co
+          SUPABASE_ANON_KEY=ci-dummy-anon-key
+          DISABLE_NOTIFICATIONS=true
+          EOF
+          docker network create centricore_shared
+          $COMPOSE config -q
+
+      - name: Сборка образов
+        run: $COMPOSE build app frontend
+
+      - name: Старт на чистой базе (все миграции с нуля)
+        run: |
+          $COMPOSE up -d app frontend
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:8000/ready && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+          v="$(curl -fsS http://127.0.0.1:8000/api/v2/system/version)"
+          echo "$v"
+          [[ "$v" == *"\"version\":\"$APP_VERSION\""* ]]
+
+      - name: Фронт отвечает и видит бэкенд (как проверка в deploy_prod.sh)
+        run: |
+          for i in $(seq 1 30); do
+            $COMPOSE exec -T frontend wget -qO /dev/null http://127.0.0.1:3000/login && break
+            sleep 2
+          done
+          $COMPOSE exec -T frontend wget -qO /dev/null http://127.0.0.1:3000/login
+          v="$($COMPOSE exec -T frontend wget -qO- http://127.0.0.1:3000/api/v2/system/version)"
+          [[ "$v" == *"$APP_VERSION"* ]]
+
+      - name: Повторный старт (миграции уже применены)
+        run: |
+          $COMPOSE restart app
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:8000/ready && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+
+      # Откат кода после миграции: база знает ревизию, которой нет в коде.
+      # Приложение обязано стартовать (migrate.py пропускает миграции).
+      - name: Откат — база новее кода
+        run: |
+          $COMPOSE exec -T db psql -U finlife -d finlife -c \
+            "UPDATE alembic_version SET version_num = 'zz_future_from_ci'"
+          $COMPOSE restart app
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:8000/ready && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+          $COMPOSE logs app > app.log
+          grep -q "База новее кода" app.log
+
+      - name: Логи контейнеров
+        if: always()
+        run: |
+          $COMPOSE ps -a || true
+          $COMPOSE logs --tail 150 app || true
+          $COMPOSE logs --tail 50 frontend || true

@@ -16,7 +16,19 @@ services:
       retries: 20
 
   app:
-    build: .
+    # Образ с постоянным именем: deploy_prod.sh после сборки ставит ему ещё
+    # и тег версии (коммит), а rollback_prod.sh возвращает старый тег на место
+    # :current — откат за минуту, без пересборки. pull_policy: never — такой
+    # образ есть только локально, тянуть его из Docker Hub нельзя.
+    image: centricore-app:current
+    pull_policy: never
+    build:
+      context: .
+      args:
+        # Версия сборки — задаёт deploy_prod.sh (коммит и время), видна в
+        # Настройках. Зашита в образ (см. Dockerfile), а не в окружение.
+        APP_VERSION: ${APP_VERSION:-dev}
+        APP_BUILD_TIME: ${APP_BUILD_TIME:-}
     container_name: centricore_app
     restart: unless-stopped
     env_file:
@@ -29,21 +41,31 @@ services:
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_MAILTO=${VAPID_MAILTO:-mailto:admin@finlife.app}
       - TELEGRAM_PROXY=${TELEGRAM_PROXY:-}
-      # Версия сборки — задаёт deploy_prod.sh (коммит и время), видна в Настройках
-      - APP_VERSION=${APP_VERSION:-dev}
-      - APP_BUILD_TIME=${APP_BUILD_TIME:-}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
+    # Вложения задач и картинки списков. Без тома они жили внутри контейнера
+    # и пропадали при каждом деплое (контейнер пересоздаётся). На сервере это
+    # /opt/centricore/uploads — его же забирает бэкап.
+    volumes:
+      - ./uploads:/app/uploads
+    # Миграции — через обёртку: при откате кода на версию старше базы она
+    # пропускает их, а не роняет старт (см. app/infrastructure/db/migrate.py).
+    # В образах до 12.2026 обёртки нет — для отката на них остаётся голый
+    # alembic. exec — чтобы uvicorn получал SIGTERM и завершался сразу,
+    # а не ждал 10 с убийства вместе с sh.
     command: >
-      sh -lc "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+      sh -lc "if [ -f app/infrastructure/db/migrate.py ]; then python -m app.infrastructure.db.migrate; else alembic upgrade head; fi
+      && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
     networks:
       - shared
       - default
 
   frontend:
+    image: centricore-frontend:current   # теги версий — как у app
+    pull_policy: never
     build:
       context: ./frontend
       dockerfile: Dockerfile

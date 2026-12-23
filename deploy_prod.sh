@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+# Выкладка прода: только «зелёный» коммит → бэкап → сборка → проверка.
+# Если что-то пошло не так — ./rollback_prod.sh (без пересборки, за минуту).
+#
+# Весь сценарий — в функции main, вызов в последней строке: так bash
+# прочитает файл целиком до начала работы. Скрипт сам делает git merge и
+# может обновить себя посреди выполнения — без этого bash дочитывал бы
+# уже новую версию файла с середины.
 set -euo pipefail
 
 PROJECT_DIR="/opt/centricore"
@@ -7,31 +14,52 @@ HEALTH_URL="http://127.0.0.1:8000/ready"
 VERSION_URL="http://127.0.0.1:8000/api/v2/system/version"
 CI_WORKFLOW=".github/workflows/tests.yml"   # «Тесты и сборка»
 CI_WAIT_MAX=24                              # × 30 с = до 12 минут ожидания CI
+HISTORY="$PROJECT_DIR/deploy_history.log"   # журнал: время, версия, итог
+KEEP_IMAGES=5                               # сколько прошлых версий хранить для отката
+APP_REPO="centricore-app"                   # имена образов — как в docker-compose.prod.yml
+FRONT_REPO="centricore-frontend"
 
 # --skip-ci — выложить без проверки CI. Только для аварий (GitHub лежит,
 # а прод надо срочно чинить): тесты в этом случае никто не проверял.
 SKIP_CI=0
-for arg in "$@"; do
-  case "$arg" in
-    --skip-ci) SKIP_CI=1 ;;
-    *) echo "Неизвестный параметр: $arg (есть только --skip-ci)"; exit 2 ;;
-  esac
-done
 
-cd "$PROJECT_DIR"
+# ── Вспомогательное ──────────────────────────────────────────────────────
 
-echo "==> 0) Current git"
-git rev-parse --short HEAD || true
-git status -sb || true
+log_history() {  # $1 версия, $2 итог (ok|failed|baseline|rollback), $3 пояснение
+  printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:-}" >> "$HISTORY"
+}
 
-# ── Деплой только «зелёного» коммита ────────────────────────────────────
-# Выкладываем ровно тот коммит, для которого CI прошёл: сначала узнаём,
-# какой коммит на origin/main, проверяем его CI и потом переходим именно
-# на него (а не на то, что окажется в main к моменту pull).
-echo "==> 1) Fetch и проверка CI"
-git fetch --all --prune
-TARGET="$(git rev-parse origin/main)"
-echo "    Кандидат: $(git log -1 --format='%h %s' "$TARGET")"
+running_version() {  # версия, которую отдаёт работающий бэкенд (пусто — не отвечает)
+  curl -fsS --max-time 5 "$VERSION_URL" 2>/dev/null \
+    | sed -nE 's/.*"version":"([^"]*)".*/\1/p' || true
+}
+
+tag_running() {  # $1 контейнер, $2 репозиторий образа, $3 тег
+  local img
+  img="$(docker inspect -f '{{.Image}}' "$1" 2>/dev/null || true)"
+  [[ -n "$img" ]] && docker tag "$img" "$2:$3"
+}
+
+in_history_as_good() {  # $1 версия: была ли она когда-то рабочей
+  [[ -f "$HISTORY" ]] && awk -F'\t' -v v="$1" \
+    '$2 == v && $3 != "failed" { found = 1 } END { exit !found }' "$HISTORY"
+}
+
+prune_images() {  # $1 репозиторий, $2 тег, который нельзя удалять (работающий)
+  # docker images выдаёт теги от новых к старым; :current — рабочий указатель.
+  docker images "$1" --format '{{.Tag}}' \
+    | grep -vxE "current|<none>|$2" \
+    | tail -n +"$((KEEP_IMAGES + 1))" \
+    | while read -r tag; do docker rmi "$1:$tag" >/dev/null 2>&1 || true; done \
+    || true
+}
+
+smoke_frontend() {  # фронт поднялся и через свой прокси видит новый бэкенд
+  local dc=(docker compose -f "$COMPOSE_FILE" exec -T frontend) out
+  "${dc[@]}" wget -qO /dev/null http://127.0.0.1:3000/login 2>/dev/null || return 1
+  out="$("${dc[@]}" wget -qO- http://127.0.0.1:3000/api/v2/system/version 2>/dev/null)" || return 1
+  [[ "$out" == *"\"version\":\"$APP_VERSION\""* ]]
+}
 
 ci_status() {
   # Печатает: success | failure | pending | none | error
@@ -58,100 +86,194 @@ else:
 ' "$CI_WORKFLOW" || echo "error"
 }
 
-if [[ "$SKIP_CI" == "1" ]]; then
-  echo "    ⚠️  Проверка CI пропущена (--skip-ci)."
-else
-  for i in $(seq 1 "$CI_WAIT_MAX"); do
-    status="$(ci_status "$TARGET")"
-    case "$status" in
-      success)
-        echo "    ✅ CI зелёный"; break ;;
-      pending)
-        echo "    … CI ещё идёт, жду ($i/$CI_WAIT_MAX)"; sleep 30 ;;
-      failure)
-        echo "    ❌ CI для этого коммита упал — выкладывать нельзя."
-        echo "       Подробности: GitHub → Actions. Прод не тронут."
-        exit 1 ;;
-      none)
-        echo "    ❌ Для коммита нет запуска CI (может, ещё не стартовал?)."
-        echo "       Подожди минуту и повтори. Прод не тронут."
-        exit 1 ;;
-      *)
-        echo "    ❌ Не удалось узнать статус CI (сеть / лимит GitHub API / нет python3)."
-        echo "       Повтори позже. В крайнем случае: ./deploy_prod.sh --skip-ci"
-        exit 1 ;;
+# ── Сценарий ─────────────────────────────────────────────────────────────
+
+main() {
+  for arg in "$@"; do
+    case "$arg" in
+      --skip-ci) SKIP_CI=1 ;;
+      *) echo "Неизвестный параметр: $arg (есть только --skip-ci)"; exit 2 ;;
     esac
   done
-  if [[ "$status" != "success" ]]; then
-    echo "    ❌ CI не закончился за $((CI_WAIT_MAX / 2)) мин. Прод не тронут — повтори позже."
+
+  cd "$PROJECT_DIR"
+
+  echo "==> 0) Сейчас"
+  git rev-parse --short HEAD || true
+  git status -sb || true
+
+  # ── Деплой только «зелёного» коммита ──────────────────────────────────
+  # Выкладываем ровно тот коммит, для которого CI прошёл: сначала узнаём,
+  # какой коммит на origin/main, проверяем его CI и потом переходим именно
+  # на него (а не на то, что окажется в main к моменту pull).
+  echo "==> 1) Fetch и проверка CI"
+  git fetch --all --prune
+  local TARGET status=""
+  TARGET="$(git rev-parse origin/main)"
+  echo "    Кандидат: $(git log -1 --format='%h %s' "$TARGET")"
+
+  if [[ "$SKIP_CI" == "1" ]]; then
+    echo "    ⚠️  Проверка CI пропущена (--skip-ci)."
+  else
+    for i in $(seq 1 "$CI_WAIT_MAX"); do
+      status="$(ci_status "$TARGET")"
+      case "$status" in
+        success)
+          echo "    ✅ CI зелёный"; break ;;
+        pending)
+          echo "    … CI ещё идёт, жду ($i/$CI_WAIT_MAX)"; sleep 30 ;;
+        failure)
+          echo "    ❌ CI для этого коммита упал — выкладывать нельзя."
+          echo "       Подробности: GitHub → Actions. Прод не тронут."
+          exit 1 ;;
+        none)
+          echo "    ❌ Для коммита нет запуска CI (может, ещё не стартовал?)."
+          echo "       Подожди минуту и повтори. Прод не тронут."
+          exit 1 ;;
+        *)
+          echo "    ❌ Не удалось узнать статус CI (сеть / лимит GitHub API / нет python3)."
+          echo "       Повтори позже. В крайнем случае: ./deploy_prod.sh --skip-ci"
+          exit 1 ;;
+      esac
+    done
+    if [[ "$status" != "success" ]]; then
+      echo "    ❌ CI не закончился за $((CI_WAIT_MAX / 2)) мин. Прод не тронут — повтори позже."
+      exit 1
+    fi
+  fi
+
+  echo "==> 2) Backup PROD DB"
+  if [[ -x "/opt/centricore/backup_prod_db.sh" ]]; then
+    /opt/centricore/backup_prod_db.sh
+  else
+    echo "ERROR: /opt/centricore/backup_prod_db.sh not found or not executable"
     exit 1
   fi
-fi
 
-echo "==> 2) Backup PROD DB"
-if [[ -x "/opt/centricore/backup_prod_db.sh" ]]; then
-  /opt/centricore/backup_prod_db.sh
-else
-  echo "ERROR: /opt/centricore/backup_prod_db.sh not found or not executable"
-  exit 1
-fi
-
-echo "==> 3) Переход на проверенный коммит"
-# Запоминаем, где были, чтобы при провале было куда вернуться одной командой.
-PREV_COMMIT="$(git rev-parse HEAD)"
-git merge --ff-only "$TARGET"
-
-echo "==> 4) Build & restart"
-# Версия сборки: коммит и время. Попадает в бэкенд и в интерфейс (Настройки
-# → «О приложении») и проверяется ниже — что отвечает именно новый контейнер.
-export APP_VERSION="$(git rev-parse --short HEAD)"
-export APP_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-echo "    версия $APP_VERSION, сборка $APP_BUILD_TIME"
-docker compose -f "$COMPOSE_FILE" up -d --build
-
-echo "==> 5) Wait health: $HEALTH_URL (+ версия $APP_VERSION)"
-for i in {1..30}; do
-  code="$(curl -sS -o /dev/null -w "%{http_code}" "$HEALTH_URL" || true)"
-  if [[ "$code" == "200" ]]; then
-    # 200 мог ответить и старый контейнер, пока новый поднимается.
-    running="$(curl -sS "$VERSION_URL" || true)"
-    if [[ "$running" == *"\"version\":\"$APP_VERSION\""* ]]; then
-      echo "==> OK: healthy (200), работает версия $APP_VERSION"
-      exit 0
-    fi
-    echo "==> 200, но отвечает другая версия ($running), retry $i/30..."
-  else
-    echo "==> not ready yet (code=$code), retry $i/30..."
+  # ── Точка отката ──────────────────────────────────────────────────────
+  # Образы работающей версии получают тег её версии — к ним откатывается
+  # rollback_prod.sh. Обычно тег уже стоит с прошлого деплоя; здесь он
+  # гарантирован и для версий, выложенных до появления отката.
+  echo "==> 3) Точка отката"
+  local PREV_COMMIT PREV_VERSION
+  PREV_COMMIT="$(git rev-parse HEAD)"
+  PREV_VERSION="$(running_version)"
+  if [[ -z "$PREV_VERSION" || "$PREV_VERSION" == "dev" ]]; then
+    PREV_VERSION="$(git rev-parse --short HEAD)"
   fi
-  sleep 2
-done
+  if tag_running centricore_app "$APP_REPO" "$PREV_VERSION" \
+     && tag_running centricore_frontend "$FRONT_REPO" "$PREV_VERSION"; then
+    if curl -fsS -o /dev/null --max-time 5 "$HEALTH_URL" && ! in_history_as_good "$PREV_VERSION"; then
+      log_history "$PREV_VERSION" baseline "работала до деплоя"
+    fi
+    echo "    Текущая версия $PREV_VERSION сохранена — к ней можно откатиться"
+  else
+    echo "    ⚠️  Контейнеры не запущены — откатываться будет не на что"
+  fi
 
-echo "==> ERROR: health check failed"
-echo "==> Last logs (app):"
-docker compose -f "$COMPOSE_FILE" logs --tail 200 app || true
+  # Загрузки раньше жили внутри контейнера (тома не было) и терялись при
+  # пересоздании. Пока работает контейнер старой схемы — забираем файлы.
+  mkdir -p uploads
+  local mounts
+  mounts="$(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' centricore_app 2>/dev/null || echo none)"
+  if [[ "$mounts" != "none" && "$mounts" != *"/app/uploads"* ]]; then
+    echo "    Файлы загрузок внутри контейнера — переношу в ./uploads"
+    docker cp centricore_app:/app/uploads/. ./uploads/ || echo "    ⚠️  Не удалось скопировать загрузки"
+  fi
 
-# Откат НЕ делается автоматически, и это осознанно:
-#   • миграции уже применились, а откатить их автоматически нельзя;
-#   • Caddyfile изменён локально и не закоммичен — неаккуратный reset
-#     уничтожил бы настройки сторонних сервисов.
-# Поэтому даём готовую команду: ночью в панике не надо ничего вспоминать.
-cat <<EOF
+  echo "==> 4) Переход на проверенный коммит"
+  git merge --ff-only "$TARGET"
+
+  echo "==> 5) Сборка и перезапуск"
+  # Версия сборки: коммит и время. Зашивается в образы (Настройки → «О
+  # приложении») и проверяется ниже — что отвечает именно новый контейнер.
+  export APP_VERSION APP_BUILD_TIME
+  APP_VERSION="$(git rev-parse --short HEAD)"
+  APP_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "    версия $APP_VERSION, сборка $APP_BUILD_TIME"
+  echo "    Что входит:"
+  if [[ "$PREV_COMMIT" == "$(git rev-parse HEAD)" ]]; then
+    echo "      (тот же коммит — пересборка)"
+  else
+    git log --no-merges --format='      • %s' "$PREV_COMMIT..HEAD" | head -40
+  fi
+
+  if ! docker compose -f "$COMPOSE_FILE" up -d --build; then
+    log_history "$APP_VERSION" failed "сборка или запуск"
+    echo "==> ERROR: сборка или запуск не удались"
+    echo "    Если сайт не работает — ./rollback_prod.sh (вернёт $PREV_VERSION)"
+    exit 1
+  fi
+  docker tag "$APP_REPO:current" "$APP_REPO:$APP_VERSION"
+  docker tag "$FRONT_REPO:current" "$FRONT_REPO:$APP_VERSION"
+
+  echo "==> 6) Проверка: бэкенд $HEALTH_URL (+ версия $APP_VERSION)"
+  local ok_backend=0 ok_front=0 code running
+  for i in {1..30}; do
+    code="$(curl -sS -o /dev/null -w "%{http_code}" "$HEALTH_URL" || true)"
+    if [[ "$code" == "200" ]]; then
+      # 200 мог ответить и старый контейнер, пока новый поднимается.
+      running="$(curl -sS "$VERSION_URL" || true)"
+      if [[ "$running" == *"\"version\":\"$APP_VERSION\""* ]]; then
+        echo "    ✅ бэкенд: 200, версия $APP_VERSION"
+        ok_backend=1
+        break
+      fi
+      echo "    200, но отвечает другая версия ($running), retry $i/30..."
+    else
+      echo "    not ready yet (code=$code), retry $i/30..."
+    fi
+    sleep 2
+  done
+
+  if [[ "$ok_backend" == "1" ]]; then
+    echo "==> 7) Проверка: фронт (страница входа и прокси к API)"
+    for i in {1..15}; do
+      if smoke_frontend; then
+        echo "    ✅ фронт отвечает и видит бэкенд $APP_VERSION"
+        ok_front=1
+        break
+      fi
+      echo "    фронт ещё не готов, retry $i/15..."
+      sleep 2
+    done
+  fi
+
+  if [[ "$ok_backend" == "1" && "$ok_front" == "1" ]]; then
+    log_history "$APP_VERSION" ok
+    prune_images "$APP_REPO" "$APP_VERSION"
+    prune_images "$FRONT_REPO" "$APP_VERSION"
+    echo "==> OK: работает версия $APP_VERSION. Откат при необходимости: ./rollback_prod.sh"
+    exit 0
+  fi
+
+  log_history "$APP_VERSION" failed "проверка после запуска"
+  echo "==> ERROR: проверка после запуска не прошла"
+  echo "==> Последние логи (app):"
+  docker compose -f "$COMPOSE_FILE" logs --tail 100 app || true
+  echo "==> Последние логи (frontend):"
+  docker compose -f "$COMPOSE_FILE" logs --tail 50 frontend || true
+
+  # Откат НЕ делается автоматически, и это осознанно: сбой бывает и
+  # временным (медленный старт), а решение «вернуть старое» лучше принять
+  # глазами. Но команда — одна.
+  cat <<EOF
 
 ────────────────────────────────────────────────────────────────────
-ОТКАТ на предыдущую версию (скопировать и вставить):
+ОТКАТ на предыдущую версию ($PREV_VERSION) — одна команда, без пересборки:
 
-  cd $PROJECT_DIR
-  git checkout $PREV_COMMIT
-  APP_VERSION=\$(git rev-parse --short HEAD) APP_BUILD_TIME=\$(date -u +%Y-%m-%dT%H:%M:%SZ) \\
-    docker compose -f $COMPOSE_FILE up -d --build
-
-Потом вернуться на ветку: git checkout main
+  cd $PROJECT_DIR && ./rollback_prod.sh
 
 Что учесть:
-  • Схема базы останется новой. Добавляющие миграции старому коду не
-    мешают; если же миграция меняла существующее — восстанови дамп,
-    он снят в начале этого запуска (backups/, и копия на Я.Диске).
-  • Локальные правки Caddyfile сохранятся: эта команда их не трогает.
+  • База останется новой. Старый код при старте пропустит неизвестные
+    ему миграции; если миграция что-то удаляла или переименовывала —
+    восстанови дамп, он снят в начале этого запуска (backups/ и Я.Диск).
+  • Код в git останется новым: следующий ./deploy_prod.sh снова выложит
+    main — сначала исправь ошибку.
 ────────────────────────────────────────────────────────────────────
 EOF
-exit 1
+  exit 1
+}
+
+main "$@"
+exit
