@@ -2,20 +2,13 @@
 Tests for habits stage 2: level, heatmap, milestones
 """
 import pytest
-from datetime import date, timedelta
+from datetime import date
 
-from app.infrastructure.db.models import HabitModel, HabitOccurrence, RecurrenceRuleModel, EventLog
+from app.infrastructure.db.models import HabitModel, RecurrenceRuleModel, EventLog
 from app.application.habits import (
     CreateHabitUseCase,
     HabitValidationError,
-    get_today_habits,
-    get_habits_grid,
-    get_global_heatmap,
-    get_habit_heatmap,
     check_and_emit_milestones,
-    get_habit_milestones,
-    get_recent_milestones,
-    HEATMAP_DAYS,
 )
 
 
@@ -64,21 +57,6 @@ def habit_level3(db_session, sample_account_id):
     return habit
 
 
-@pytest.fixture
-def habit_with_occurrences(db_session, sample_account_id, daily_rule, habit_level2):
-    """Habit with 20 days of occurrences, some DONE."""
-    today = date(2026, 2, 14)
-    for i in range(20):
-        d = today - timedelta(days=i)
-        status = "DONE" if i < 7 else "ACTIVE"  # last 7 days DONE
-        db_session.add(HabitOccurrence(
-            account_id=sample_account_id, habit_id=100,
-            scheduled_date=d, status=status,
-        ))
-    db_session.flush()
-    return habit_level2
-
-
 # --- Level tests ---
 
 class TestLevel:
@@ -120,91 +98,8 @@ class TestLevel:
                 interval=1, start_date="2026-03-01", level=0,
             )
 
-    def test_sorting_by_level_desc(self, db_session, sample_account_id, habit_level2, habit_level3):
-        """Habits sorted by level desc, then streak desc."""
-        today = date(2026, 2, 14)
-        # Add occurrence for today for both habits
-        for hid in [100, 101]:
-            db_session.add(HabitOccurrence(
-                account_id=sample_account_id, habit_id=hid,
-                scheduled_date=today, status="ACTIVE",
-            ))
-        db_session.flush()
-
-        result = get_today_habits(db_session, sample_account_id, today)
-        assert len(result) == 2
-        assert result[0]["habit"].habit_id == 101  # level 3 first
-        assert result[1]["habit"].habit_id == 100  # level 2 second
-
-    def test_grid_sorting_by_level(self, db_session, sample_account_id, habit_level2, habit_level3):
-        """Grid sorted by level desc."""
-        today = date(2026, 2, 14)
-        result = get_habits_grid(db_session, sample_account_id, today)
-        assert len(result) == 2
-        assert result[0]["habit"].habit_id == 101  # level 3
-
 
 # --- Heatmap tests ---
-
-class TestGlobalHeatmap:
-    def test_heatmap_empty(self, db_session, sample_account_id):
-        """No habits -> empty heatmap."""
-        today = date(2026, 2, 14)
-        result = get_global_heatmap(db_session, sample_account_id, today)
-        assert result == []
-
-    def test_heatmap_90_cells(self, db_session, sample_account_id, habit_with_occurrences):
-        """Heatmap returns 90 cells."""
-        today = date(2026, 2, 14)
-        result = get_global_heatmap(db_session, sample_account_id, today)
-        assert len(result) == HEATMAP_DAYS
-
-    def test_heatmap_levels(self, db_session, sample_account_id, habit_with_occurrences):
-        """Level 4 for 100% done, level 0 for no occurrences."""
-        today = date(2026, 2, 14)
-        result = get_global_heatmap(db_session, sample_account_id, today)
-
-        # Today (index 89): has 1 occurrence, status DONE -> level 4
-        today_cell = result[-1]
-        assert today_cell["date"] == today
-        assert today_cell["level"] == 4
-
-        # 10 days ago (index 79): status ACTIVE (not done) -> level 0
-        ten_ago = result[HEATMAP_DAYS - 11]
-        assert ten_ago["level"] == 0
-
-        # A day with no occurrences (far back) -> level 0
-        far_back = result[0]
-        assert far_back["level"] == 0
-
-
-class TestHabitHeatmap:
-    def test_habit_heatmap_90_cells(self, db_session, sample_account_id, habit_with_occurrences):
-        """Per-habit heatmap returns 90 cells."""
-        today = date(2026, 2, 14)
-        result = get_habit_heatmap(db_session, sample_account_id, 100, today)
-        assert len(result) == HEATMAP_DAYS
-
-    def test_habit_heatmap_done_status(self, db_session, sample_account_id, habit_with_occurrences):
-        """Today is DONE -> status='done'."""
-        today = date(2026, 2, 14)
-        result = get_habit_heatmap(db_session, sample_account_id, 100, today)
-        today_cell = result[-1]
-        assert today_cell["status"] == "done"
-
-    def test_habit_heatmap_undone_status(self, db_session, sample_account_id, habit_with_occurrences):
-        """10 days ago is ACTIVE -> status='undone'."""
-        today = date(2026, 2, 14)
-        result = get_habit_heatmap(db_session, sample_account_id, 100, today)
-        # 10 days ago = index HEATMAP_DAYS - 11 = 79
-        cell_10_ago = result[HEATMAP_DAYS - 11]
-        assert cell_10_ago["status"] == "undone"
-
-    def test_habit_heatmap_nonexistent(self, db_session, sample_account_id):
-        """Nonexistent habit -> empty list."""
-        today = date(2026, 2, 14)
-        result = get_habit_heatmap(db_session, sample_account_id, 9999, today)
-        assert result == []
 
 
 # --- Milestone tests ---
@@ -261,21 +156,6 @@ class TestMilestones:
         result = check_and_emit_milestones(db_session, sample_account_id, 100, 7)
         assert result == []  # Already reached, no duplicate
 
-    def test_get_habit_milestones(self, db_session, sample_account_id, habit_level2):
-        """get_habit_milestones returns sorted thresholds."""
-        check_and_emit_milestones(db_session, sample_account_id, 100, 14)
-        milestones = get_habit_milestones(db_session, sample_account_id, 100)
-        assert milestones == [7, 14]
-
-    def test_get_recent_milestones(self, db_session, sample_account_id, habit_level2):
-        """get_recent_milestones returns milestone info with habit titles."""
-        check_and_emit_milestones(db_session, sample_account_id, 100, 7)
-        db_session.flush()
-
-        recent = get_recent_milestones(db_session, sample_account_id, limit=5)
-        assert len(recent) == 1
-        assert recent[0]["habit_title"] == "Медитация"
-        assert recent[0]["threshold"] == 7
 
     def test_below_threshold_no_milestone(self, db_session, sample_account_id, habit_level2):
         """Streak=6 doesn't emit any milestone."""

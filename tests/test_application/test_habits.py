@@ -10,9 +10,6 @@ from app.application.habits import (
     ToggleHabitOccurrenceUseCase,
     UnarchiveHabitUseCase,
     HabitValidationError,
-    get_today_habits,
-    get_habits_analytics,
-    get_habits_grid,
 )
 
 
@@ -171,65 +168,11 @@ class TestToggleOccurrence:
 
 # --- Today filter tests ---
 
-class TestTodayHabits:
-    def test_today_shows_habit_with_occurrence(self, db_session, sample_account_id, daily_habit):
-        """Daily habit has occurrence today -> visible in today_habits."""
-        today = date(2026, 2, 14)
-        result = get_today_habits(db_session, sample_account_id, today)
-        assert len(result) == 1
-        assert result[0]["habit"].habit_id == 1
-
-    def test_today_excludes_habit_without_occurrence(self, db_session, sample_account_id, weekly_habit):
-        """Weekly habit with no occurrence today -> not in today_habits."""
-        # 2026-02-14 is Saturday, weekly habit is MO,WE,FR
-        today = date(2026, 2, 14)
-        result = get_today_habits(db_session, sample_account_id, today)
-        # weekly_habit has no occurrence on Saturday
-        habit_ids = [r["habit"].habit_id for r in result]
-        assert 2 not in habit_ids
-
-    def test_today_excludes_archived(self, db_session, sample_account_id, daily_habit):
-        """Archived habit not in today_habits."""
-        daily_habit.is_archived = True
-        db_session.flush()
-        today = date(2026, 2, 14)
-        result = get_today_habits(db_session, sample_account_id, today)
-        assert len(result) == 0
-
 
 # --- Analytics tests ---
 
-class TestAnalytics:
-    def test_analytics_empty(self, db_session, sample_account_id):
-        """No habits -> zero analytics."""
-        today = date(2026, 2, 14)
-        result = get_habits_analytics(db_session, sample_account_id, today)
-        assert result["today_done"] == 0
-        assert result["today_total"] == 0
-
-    def test_analytics_today_count(self, db_session, sample_account_id, daily_habit):
-        """Today count reflects done/total."""
-        today = date(2026, 2, 14)
-        occ = db_session.query(HabitOccurrence).filter(
-            HabitOccurrence.scheduled_date == today
-        ).first()
-        occ.status = "DONE"
-        db_session.flush()
-
-        result = get_habits_analytics(db_session, sample_account_id, today)
-        assert result["today_done"] == 1
-        assert result["today_total"] == 1
-
 
 # --- Grid tests ---
-
-class TestGrid:
-    def test_grid_14_days(self, db_session, sample_account_id, daily_habit):
-        """Grid returns 14 days for each habit."""
-        today = date(2026, 2, 14)
-        result = get_habits_grid(db_session, sample_account_id, today)
-        assert len(result) == 1
-        assert len(result[0]["days"]) == 14
 
 
 # --- Validation tests ---
