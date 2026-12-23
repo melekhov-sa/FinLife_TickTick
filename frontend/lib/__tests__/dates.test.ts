@@ -8,7 +8,7 @@ describe("todayISO / dateToISO", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-22T21:30:00Z")); // 00:30 23.12 по Москве
     expect(todayISO()).toBe("2026-12-23");
-    expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-22"); // ловушка, от которой ушли
+    expect(utcDateToISO(new Date())).toBe("2026-12-22"); // дата по UTC — ловушка, от которой ушли
   });
 
   it("местная полночь не съезжает на сутки назад", () => {
