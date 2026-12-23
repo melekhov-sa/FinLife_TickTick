@@ -7,6 +7,7 @@ import { Home, ClipboardList, Plus, Wallet, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./AppSidebar";
 import { useKeyboardVisible } from "@/lib/useKeyboardVisible";
+import { useRotationGuard } from "@/lib/useRotationGuard";
 import { hapticTick } from "@/lib/native";
 import { QuickExpenseSheet } from "@/components/modals/QuickExpenseSheet";
 
@@ -27,6 +28,7 @@ export function MobileNav({
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [quickExpenseOpen, setQuickExpenseOpen] = useState(false);
   const keyboardOpen = useKeyboardVisible();
+  useRotationGuard('nav[aria-label="Основная навигация"]');
 
   // Свайп от левой кромки экрана открывает меню «Ещё» (как в TickTick)
   const drawerOpenRef = useRef(drawerOpen);
@@ -111,13 +113,33 @@ export function MobileNav({
       tracking = false;
       engaged = false;
     };
+    // Касание отменено (поворот экрана, системный жест) — откатить протяжку,
+    // ничего не открывая и не уходя назад.
+    const onCancel = () => {
+      if (engaged) {
+        if (mode === "drawer") {
+          setDragX(null);
+        } else {
+          const el = document.getElementById("app-scroll");
+          if (el) {
+            el.style.transition = "";
+            el.style.transform = "";
+            el.style.opacity = "";
+          }
+        }
+      }
+      tracking = false;
+      engaged = false;
+    };
     document.addEventListener("touchstart", onStart, { passive: true });
     document.addEventListener("touchmove", onMove, { passive: true });
     document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onCancel, { passive: true });
     return () => {
       document.removeEventListener("touchstart", onStart);
       document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onCancel);
     };
   }, []);
 
