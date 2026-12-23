@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import create_engine, event, JSON
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.pool import StaticPool
 from app.infrastructure.db.session import Base
 
 
@@ -47,7 +48,14 @@ def db_engine(request):
     if PG_URL:
         yield request.getfixturevalue("_pg_engine")
         return
-    engine = create_engine("sqlite:///:memory:")
+    # StaticPool + check_same_thread=False: одна база на тест и для ручек
+    # через TestClient — они работают в другом потоке, а у SQLite в памяти
+    # на каждое новое соединение своя пустая база.
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     # SQLite doesn't support JSONB — remap to JSON for tests
     @event.listens_for(engine, "connect")
     def _set_sqlite_pragma(dbapi_conn, connection_record):

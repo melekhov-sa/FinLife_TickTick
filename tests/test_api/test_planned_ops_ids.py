@@ -18,10 +18,6 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import JSON, create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.infrastructure.db.models import (
     CategoryInfo,
@@ -29,7 +25,7 @@ from app.infrastructure.db.models import (
     RecurrenceRuleModel,
     WalletBalance,
 )
-from app.infrastructure.db.session import Base, get_db
+from app.infrastructure.db.session import get_db
 from app.main import app
 
 ACCT = 1
@@ -37,28 +33,9 @@ _NOW = datetime(2026, 1, 1)
 
 
 @pytest.fixture()
-def engine():
-    eng = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    for table in Base.metadata.tables.values():
-        for col in table.columns:
-            if isinstance(col.type, JSONB):
-                col.type = JSON()
-    Base.metadata.create_all(eng)
-    yield eng
-    eng.dispose()
-
-
-@pytest.fixture()
-def db(engine):
-    SessionLocal = sessionmaker(bind=engine)
-    session = SessionLocal()
-    yield session
-    session.rollback()
-    session.close()
+def db(db_session):
+    # Общая база тестов (tests/conftest.py): SQLite в памяти, в CI — Postgres.
+    return db_session
 
 
 @pytest.fixture()

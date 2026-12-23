@@ -4,13 +4,10 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, JSON
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.dialects.postgresql import JSONB
 from unittest.mock import patch
 
 from app.main import app
-from app.infrastructure.db.session import Base, get_db
+from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import (
     WalletBalance, CategoryInfo, OperationTemplateModel, OperationOccurrence,
     RecurrenceRuleModel,
@@ -21,25 +18,10 @@ OTHER_ACCT = 2
 _NOW = datetime(2026, 1, 1)
 
 
-@pytest.fixture(scope="module")
-def engine():
-    eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
-    for table in Base.metadata.tables.values():
-        for col in table.columns:
-            if isinstance(col.type, JSONB):
-                col.type = JSON()
-    Base.metadata.create_all(eng)
-    yield eng
-    eng.dispose()
-
-
 @pytest.fixture()
-def db(engine):
-    SessionLocal = sessionmaker(bind=engine)
-    session = SessionLocal()
-    yield session
-    session.rollback()
-    session.close()
+def db(db_session):
+    # Общая база тестов (tests/conftest.py): SQLite в памяти, в CI — Postgres.
+    return db_session
 
 
 @pytest.fixture()

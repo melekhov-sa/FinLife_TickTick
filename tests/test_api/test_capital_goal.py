@@ -9,13 +9,9 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import JSON, create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.infrastructure.db.models import CapitalGoalModel, TransactionFeed, WalletBalance
-from app.infrastructure.db.session import Base, get_db
+from app.infrastructure.db.session import get_db
 from app.main import app
 from app.utils.clock import today_local
 
@@ -24,28 +20,9 @@ TODAY = today_local()
 
 
 @pytest.fixture()
-def engine():
-    eng = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    for table in Base.metadata.tables.values():
-        for col in table.columns:
-            if isinstance(col.type, JSONB):
-                col.type = JSON()
-    Base.metadata.create_all(eng)
-    yield eng
-    eng.dispose()
-
-
-@pytest.fixture()
-def db(engine):
-    SessionLocal = sessionmaker(bind=engine)
-    session = SessionLocal()
-    yield session
-    session.rollback()
-    session.close()
+def db(db_session):
+    # Общая база тестов (tests/conftest.py): SQLite в памяти, в CI — Postgres.
+    return db_session
 
 
 @pytest.fixture()

@@ -8,16 +8,11 @@
 from datetime import datetime, time, timezone
 
 import pytest
-from sqlalchemy import JSON, create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.application.plan import build_plan_view
 from app.infrastructure.db.models import (
     CalendarEventModel, EventOccurrenceModel, WorkCategory,
 )
-from app.infrastructure.db.session import Base
 from app.utils.clock import today_local
 
 ACCT = 1
@@ -26,21 +21,9 @@ _NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 @pytest.fixture()
-def db():
-    eng = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    for table in Base.metadata.tables.values():
-        for col in table.columns:
-            if isinstance(col.type, JSONB):
-                col.type = JSON()
-    Base.metadata.create_all(eng)
-    session = sessionmaker(bind=eng)()
-    yield session
-    session.close()
-    eng.dispose()
+def db(db_session):
+    # Общая база тестов (tests/conftest.py): SQLite в памяти, в CI — Postgres.
+    return db_session
 
 
 def _event_with_occurrence(db, *, description="Текст", birth_year=1985):

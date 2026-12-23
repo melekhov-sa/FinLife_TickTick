@@ -10,13 +10,9 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import JSON, create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.infrastructure.db.models import GoalInfo, GoalSavingPlan
-from app.infrastructure.db.session import Base, get_db
+from app.infrastructure.db.session import get_db
 from app.main import app
 
 ACCT = 1
@@ -33,35 +29,9 @@ FROZEN_MONTH = "2026-06"
 
 
 @pytest.fixture()
-def engine():
-    # StaticPool — одно соединение на весь движок. Иначе ручка делает
-    # commit, соединение уходит в пул, а следующий запрос получает другое
-    # и вместе с ним другую пустую базу в памяти.
-    #
-    # Движок на каждый тест, а не на модуль: ручки коммитят, и rollback
-    # в teardown сессии уже ничего не откатит — данные протекали бы
-    # между тестами.
-    eng = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    for table in Base.metadata.tables.values():
-        for col in table.columns:
-            if isinstance(col.type, JSONB):
-                col.type = JSON()
-    Base.metadata.create_all(eng)
-    yield eng
-    eng.dispose()
-
-
-@pytest.fixture()
-def db(engine):
-    SessionLocal = sessionmaker(bind=engine)
-    session = SessionLocal()
-    yield session
-    session.rollback()
-    session.close()
+def db(db_session):
+    # Общая база тестов (tests/conftest.py): SQLite в памяти, в CI — Postgres.
+    return db_session
 
 
 @pytest.fixture()
