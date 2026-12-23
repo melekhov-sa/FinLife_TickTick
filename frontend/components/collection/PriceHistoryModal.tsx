@@ -51,7 +51,7 @@ export function PriceHistoryModal({ item, onClose }: Props) {
 
               return (
                 <div key={entry.id}
-                  className="flex items-center justify-between rounded-xl border border-[var(--bdr)] bg-[var(--card-bg)] px-4 py-3"
+                  className="flex items-center justify-between rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-3"
                 >
                   <div>
                     <p className="text-sm font-semibold tabular-nums text-[var(--t-primary)]">{fmt(entry.value)} ₽</p>

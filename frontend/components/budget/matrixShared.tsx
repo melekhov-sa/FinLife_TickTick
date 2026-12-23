@@ -198,17 +198,53 @@ export function avgHint(avgFact?: number, monthsUsed?: number): string | null {
     : base;
 }
 
-export function sectionTint(label: string): string {
+type SectionKind = "pos" | "neg" | "warn" | "save" | "plain";
+
+function sectionKind(label: string): SectionKind {
   const l = label.toLowerCase();
   // Долги раньше были одним блоком, и по строке нельзя было понять, это
   // я должен или мне должны. Теперь их два, и цвет говорит направление.
-  if (l.includes("возвращение долг")) return "color-mix(in srgb, var(--c-success-ink) 9%, var(--bgt-section-bg))";
-  if (l.includes("долг")) return "color-mix(in srgb, var(--c-danger-ink) 7%, var(--bgt-section-bg))";
-  if (l.includes("доход")) return "color-mix(in srgb, var(--c-success-ink) 9%, var(--bgt-section-bg))";
-  if (l.includes("расход")) return "color-mix(in srgb, var(--c-danger-ink) 7%, var(--bgt-section-bg))";
-  if (l.includes("отложен") || l.includes("взять")) return "color-mix(in srgb, var(--c-warning-ink) 9%, var(--bgt-section-bg))";
-  if (l.includes("накоплен") || l.includes("цел")) return "color-mix(in srgb, var(--app-accent) 10%, var(--bgt-section-bg))";
-  return "var(--bgt-section-bg)";
+  if (l.includes("возвращение долг")) return "pos";
+  if (l.includes("долг")) return "neg";
+  if (l.includes("доход")) return "pos";
+  if (l.includes("расход")) return "neg";
+  if (l.includes("отложен") || l.includes("взять")) return "warn";
+  if (l.includes("накоплен") || l.includes("цел")) return "save";
+  return "plain";
+}
+
+// Подложка раздела. Тема может задать свою через --bgt-sec-*: в Emerald
+// полупрозрачные красный и янтарный поверх зелёного фона давали грязные
+// коричневый и оливковый, там подложка ровная, а цвет — в кромке слева.
+const SECTION_TINT: Record<SectionKind, string> = {
+  pos:   "var(--bgt-sec-pos, color-mix(in srgb, var(--c-success-ink) 9%, var(--bgt-section-bg)))",
+  neg:   "var(--bgt-sec-neg, color-mix(in srgb, var(--c-danger-ink) 7%, var(--bgt-section-bg)))",
+  warn:  "var(--bgt-sec-warn, color-mix(in srgb, var(--c-warning-ink) 9%, var(--bgt-section-bg)))",
+  save:  "var(--bgt-sec-save, color-mix(in srgb, var(--app-accent) 10%, var(--bgt-section-bg)))",
+  plain: "var(--bgt-section-bg)",
+};
+
+export function sectionTint(label: string): string {
+  return SECTION_TINT[sectionKind(label)];
+}
+
+/** Цветная кромка слева у заголовка раздела (inset-тень). По умолчанию её
+ *  нет — тема включает её переменными --bgt-sec-edge-*. */
+export function sectionEdge(label: string): string {
+  const k = sectionKind(label);
+  if (k === "plain") return "none";
+  return `inset 3px 0 0 var(--bgt-sec-edge-${k}, transparent)`;
+}
+
+const SHORT_MONTHS = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
+
+/** Подпись месяца в матрице: «Дек '26». Раньше к подписи бэкенда, где год
+ *  уже есть («Дек 26»), при диапазоне через Новый год дописывался ещё один —
+ *  выходило «Дек 26 '26». */
+export function periodShortLabel(p: BudgetPeriod): string {
+  const m = SHORT_MONTHS[p.month - 1];
+  if (!m) return p.short_label;
+  return `${m} '${String(p.year).slice(2)}`;
 }
 
 export function sectionEmoji(label: string): string {

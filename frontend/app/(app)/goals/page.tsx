@@ -212,8 +212,10 @@ function GoalCard({
           <div className="flex-1 min-w-0">
             {/* Title row */}
             <div className="flex items-start justify-between gap-2 mb-1.5">
+              {/* Две строки, а не обрезка: справа место держат кнопки, видимые
+                  по наведению, и в узкой карточке от названия оставалось «Нов…» */}
               <h3
-                className="text-[15px] font-semibold leading-snug truncate"
+                className="flex-1 min-w-0 text-[15px] font-semibold leading-snug line-clamp-2 break-words"
                 style={{ color: goal.is_archived ? "var(--t-faint)" : "var(--t-primary)", letterSpacing: "-0.01em" }}
               >
                 {goal.title}

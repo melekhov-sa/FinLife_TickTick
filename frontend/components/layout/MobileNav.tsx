@@ -223,7 +223,9 @@ export function MobileNav({
             style={{
               bottom:
                 "calc(max(12px, env(safe-area-inset-bottom, 12px)) + 84px)",
-              background: "var(--app-card-bg)",
+              // Не --app-card-bg: в тёмных темах он почти прозрачный, и пункты
+              // меню ложились прямо поверх дел на дашборде
+              background: "var(--app-sheet-bg)",
               border: "1px solid var(--app-border)",
               boxShadow:
                 "0 1px 2px rgba(16,24,40,.1), 0 16px 40px -8px rgba(16,24,40,.3)",

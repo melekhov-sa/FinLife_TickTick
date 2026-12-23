@@ -109,7 +109,7 @@ export default function CollectionPage() {
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Поиск по коллекции..."
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-[var(--bdr)] bg-[var(--app-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] focus:ring-opacity-30"
+            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] focus:ring-opacity-30"
           />
         </div>
 
@@ -200,7 +200,7 @@ export default function CollectionPage() {
 
 function SummaryCard({ label, value, accent, color }: { label: string; value: string; accent?: boolean; color?: string }) {
   return (
-    <div className="rounded-xl border border-[var(--bdr)] bg-[var(--card-bg)] p-4">
+    <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4">
       <p className="text-[11px] text-[var(--t-muted)] mb-1">{label}</p>
       <p className={`text-lg font-bold tabular-nums ${accent ? "text-[var(--app-accent)]" : color ?? "text-[var(--t-primary)]"}`}>
         {value}
@@ -218,7 +218,7 @@ function CategoryCard({ cat, onOpen, onEdit, onDelete, onAddItem }: {
 }) {
   return (
     <div
-      className="group rounded-xl border border-[var(--bdr)] bg-[var(--card-bg)] p-4 cursor-pointer hover:border-[var(--app-accent)] transition-colors"
+      className="group rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-4 cursor-pointer hover:border-[var(--app-accent)] transition-colors"
       onClick={onOpen}
     >
       <div className="flex items-start justify-between">
@@ -230,18 +230,18 @@ function CategoryCard({ cat, onOpen, onEdit, onDelete, onAddItem }: {
           </div>
         </div>
         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-          <button className="p-1 rounded hover:bg-[var(--hover-bg)] text-[var(--t-muted)]" onClick={onAddItem} title="Добавить предмет">
+          <button className="p-1 rounded hover:bg-[var(--bgt-hover-bg)] text-[var(--t-muted)]" onClick={onAddItem} title="Добавить предмет">
             <Plus size={13} />
           </button>
-          <button className="p-1 rounded hover:bg-[var(--hover-bg)] text-[var(--t-muted)]" onClick={onEdit}>
+          <button className="p-1 rounded hover:bg-[var(--bgt-hover-bg)] text-[var(--t-muted)]" onClick={onEdit}>
             <Pencil size={13} />
           </button>
-          <button className="p-1 rounded hover:bg-[var(--hover-bg)] text-red-400" onClick={onDelete}>
+          <button className="p-1 rounded hover:bg-[var(--bgt-hover-bg)] text-red-400" onClick={onDelete}>
             <Trash2 size={13} />
           </button>
         </div>
       </div>
-      <div className="mt-3 pt-3 border-t border-[var(--bdr)] flex justify-between items-end">
+      <div className="mt-3 pt-3 border-t border-[var(--app-border)] flex justify-between items-end">
         <span className="text-xs text-[var(--t-muted)]">Стоимость</span>
         <span className="font-semibold tabular-nums text-[var(--t-primary)]">{fmt(cat.total_value)} ₽</span>
       </div>
@@ -253,7 +253,7 @@ function SearchResultCard({ item, categories }: { item: CollectionItem; categori
   const cat = categories.find(c => c.id === item.category_id);
   const label = item.name ?? item.serial_number ?? `#${item.id}`;
   return (
-    <div className="flex items-center justify-between rounded-lg border border-[var(--bdr)] bg-[var(--card-bg)] px-4 py-3">
+    <div className="flex items-center justify-between rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-3">
       <div>
         <p className="text-sm font-medium text-[var(--t-primary)]">{label}</p>
         <p className="text-xs text-[var(--t-muted)]">{cat?.emoji} {cat?.name}</p>

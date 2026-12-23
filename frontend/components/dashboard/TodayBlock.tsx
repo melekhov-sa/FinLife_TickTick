@@ -331,11 +331,14 @@ function getDaysOverdue(item: DashboardItem): number {
 }
 
 
+// Цвета через переменные с прежними значениями по умолчанию: тема может
+// их перекрасить (в Emerald индиго на зелёном выглядело чужим).
+const GROUP_INK = "var(--today-group-ink, #4F46E5)";
 const GROUP_META: Record<string, { Icon: LucideIcon; color: string }> = {
-  tasks:   { Icon: ListChecks,   color: "#4F46E5" },
-  habits:  { Icon: Repeat2,      color: "#7C3AED" },
-  events:  { Icon: CalendarDays, color: "#4F46E5" },
-  finance: { Icon: Wallet,       color: "#4F46E5" },
+  tasks:   { Icon: ListChecks,   color: GROUP_INK },
+  habits:  { Icon: Repeat2,      color: "var(--today-habit-ink, #7C3AED)" },
+  events:  { Icon: CalendarDays, color: GROUP_INK },
+  finance: { Icon: Wallet,       color: GROUP_INK },
 };
 
 function GroupHeader({ label, groupKey }: { label: string; groupKey?: string }) {
@@ -406,7 +409,7 @@ function QuickAddTaskRow() {
       <div
         className="flex items-center gap-2 rounded-xl border px-3 py-2 transition-colors focus-within:border-[var(--app-accent)]"
         style={{
-          borderColor: "rgba(99,102,241,0.22)",
+          borderColor: "rgba(var(--app-accent-rgb),0.22)",
           background: "rgba(255,255,255,0.06)",
         }}
       >
@@ -776,8 +779,8 @@ export function TodayBlock({ today, plannedOps }: Props) {
                 boxShadow: "var(--dash-card-shadow)",
               }
             : {
-                borderColor: "rgba(99,102,241,0.25)",
-                background: "linear-gradient(135deg, rgba(99,102,241,0.18), rgba(168,85,247,0.12))",
+                borderColor: "var(--today-hero-border, rgba(99,102,241,0.25))",
+                background: "var(--today-hero-bg, linear-gradient(135deg, rgba(99,102,241,0.18), rgba(168,85,247,0.12)))",
                 boxShadow: "var(--dash-card-shadow)",
               }
         }
@@ -858,7 +861,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
 
           {/* Progress bar — full width, below the header row */}
           {progress.total > 0 && (
-            <div className="mt-2 h-[6px] rounded-full overflow-hidden" style={{ background: "rgba(99,102,241,0.12)" }}>
+            <div className="mt-2 h-[6px] rounded-full overflow-hidden" style={{ background: "rgba(var(--app-accent-rgb),0.12)" }}>
               <div
                 className="h-full rounded-full transition-all duration-700 ease-out"
                 style={{
@@ -868,7 +871,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
                     : "var(--app-accent-gradient)",
                   boxShadow: progressPct === 100
                     ? "0 0 10px rgba(16,185,129,0.45)"
-                    : "0 0 10px rgba(99,102,241,0.4)",
+                    : "0 0 10px rgba(var(--app-accent-rgb),0.4)",
                 }}
               />
             </div>
@@ -1136,7 +1139,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
           const sections = kindOrder.filter((k) => byKind[k]?.length);
 
           return (
-            <div className="mt-3 pt-3 border-t" style={{ borderColor: "rgba(99,102,241,0.15)" }}>
+            <div className="mt-3 pt-3 border-t" style={{ borderColor: "rgba(var(--app-accent-rgb),0.15)" }}>
               <p className="text-[11px] font-semibold uppercase tracking-widest mb-2.5" style={{ color: "var(--t-faint)" }}>
                 Ожидает завтра · {dateLabel}
               </p>

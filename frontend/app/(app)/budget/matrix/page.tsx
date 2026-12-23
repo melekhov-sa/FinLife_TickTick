@@ -18,7 +18,8 @@ import { GoalSavingPlanSheet } from "@/components/goals/GoalSavingPlanSheet";
 import { GoalPlanCellSheet, type GoalPlanCellTarget } from "@/components/budget/GoalPlanCellSheet";
 import { OtherPlanSheet, type OtherPlanTarget } from "@/components/budget/OtherPlanSheet";
 import {
-  fmt, fmtSigned, getPeriodKind, periodColCount, sectionTint, sectionEmoji,
+  fmt, fmtSigned, getPeriodKind, periodColCount, sectionTint, sectionEdge, sectionEmoji,
+  periodShortLabel,
   InlineCellInput, PlanDot, setSingleMonthAsCurrent, avgHint, AVG_MONTHS,
   type PlanEditTarget, type EditingProps,
   type FactDetailTarget,
@@ -631,14 +632,12 @@ function FactCell({
 // ── Period pair headers ───────────────────────────────────────────────────────
 
 function PeriodHeaders({ periods }: { periods: BudgetMatrix["periods"] }) {
-  const firstYear = periods[0]?.year;
-  const multiYear = periods.some(p => p.year !== firstYear);
   const totHdrStyle = { color: "var(--t-muted)", background: "var(--bgt-head-bg)", border: "1px solid var(--bgt-cell-border-strong)" };
   return (
     <>
       {periods.map((p) => {
         const kind = getPeriodKind(p);
-        const label = multiYear ? `${p.short_label} '${String(p.year).slice(2)}` : p.short_label;
+        const label = periodShortLabel(p);
         return (
           <th
             key={p.index}
@@ -719,7 +718,7 @@ function SectionHeaderRow({
       onClick={onToggle}
       style={{ background: sectionTint(label) }}
     >
-      <td className="px-3 py-2" colSpan={1} style={{ border: "1px solid var(--bgt-cell-border-strong)", background: sectionTint(label) }}>
+      <td className="px-3 py-2" colSpan={1} style={{ border: "1px solid var(--bgt-cell-border-strong)", background: sectionTint(label), boxShadow: sectionEdge(label) }}>
         <div className="flex items-center gap-1.5">
           {expanded
             ? <ChevronDown size={12} style={{ color: "var(--t-muted)" }} />
@@ -1621,7 +1620,7 @@ function MobileSecHead({ label, expanded, onToggle, action, hint }: {
     <div
       className="flex items-center gap-1.5 px-4 py-2.5 cursor-pointer select-none border-b"
       onClick={onToggle}
-      style={{ background: sectionTint(label), borderColor: "var(--app-border)" }}
+      style={{ background: sectionTint(label), borderColor: "var(--app-border)", boxShadow: sectionEdge(label) }}
     >
       {expanded
         ? <ChevronDown size={12} style={{ color: "var(--t-muted)" }} />
@@ -2302,7 +2301,7 @@ export default function BudgetMatrixPage() {
     const ps = periods;
     const hdr = ["Категория", ...ps.flatMap(p => {
       const k = getPeriodKind(p);
-      const lbl = multiYear ? `${p.short_label}'${String(p.year).slice(2)}` : p.short_label;
+      const lbl = periodShortLabel(p);
       if (k === "past") return [`${lbl} Ф`, `${lbl} Δ`];
       if (k === "current") return [`${lbl} П`, `${lbl} Ф`, `${lbl} Ост`];
       return [`${lbl} П`];
@@ -2536,8 +2535,7 @@ export default function BudgetMatrixPage() {
   }, [periods]);
   const focusPeriod = periods[focusIdx];
 
-  const multiYear = periods.length > 1 && periods.some(p => p.year !== periods[0].year);
-  const fmtPeriodLabel = (p: BudgetPeriod) => multiYear ? `${p.short_label} '${String(p.year).slice(2)}` : p.short_label;
+  const fmtPeriodLabel = periodShortLabel;
   const periodLabel = periods.length > 0
     ? `${fmtPeriodLabel(periods[0])} — ${fmtPeriodLabel(periods[periods.length - 1])}`
     : `${month}/${year}`;
@@ -2664,14 +2662,18 @@ export default function BudgetMatrixPage() {
         }
         actions={
           <div className="flex items-center gap-2">
+            {/* На телефоне заголовку не хватало места — от «Расширенный бюджет»
+                оставалось «Р.». CSV с телефона не нужен, у «скрытых» — иконка. */}
             <button
               onClick={downloadCSV}
-              className="text-[11px] font-medium px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5 border-slate-200 text-slate-500 hover:bg-slate-50"
+              className="hidden md:flex text-[11px] font-medium px-3 py-1.5 rounded-lg border transition-colors items-center gap-1.5 border-slate-200 text-slate-500 hover:bg-slate-50"
             >
               CSV
             </button>
             <button
               onClick={() => setShowHidden(v => !v)}
+              aria-label={showHidden ? "Скрытые видны" : "Показать скрытые"}
+              title={showHidden ? "Скрытые видны" : "Показать скрытые"}
               className={clsx(
                 "text-[11px] font-medium px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5",
                 showHidden
@@ -2680,7 +2682,7 @@ export default function BudgetMatrixPage() {
               )}
             >
               {showHidden ? <Eye size={12} /> : <EyeOff size={12} />}
-              {showHidden ? "Скрытые видны" : "Показать скрытые"}
+              <span className="hidden md:inline">{showHidden ? "Скрытые видны" : "Показать скрытые"}</span>
             </button>
             <Link
               href="/budget"

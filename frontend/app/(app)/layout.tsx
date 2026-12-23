@@ -399,15 +399,17 @@ function NativeBioLock() {
     <div
       className="fixed inset-0 z-[100000] flex flex-col items-center justify-center gap-6"
       style={{
+        // Фон и градиенты — из темы (в Emerald зелёные), по умолчанию фирменные
         background:
+          "var(--lock-bg, " +
           "radial-gradient(ellipse 70% 50% at 15% 0%, rgba(124,58,237,0.35) 0%, transparent 55%)," +
           "radial-gradient(ellipse 60% 45% at 90% 100%, rgba(219,39,119,0.28) 0%, transparent 55%)," +
-          "#140E26",
+          "#140E26)",
       }}
     >
       <div
         className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg"
-        style={{ background: "linear-gradient(135deg, #7C3AED 0%, #DB2777 100%)" }}
+        style={{ background: "var(--brand-gradient)" }}
       >
         <span className="text-white text-xl font-bold tracking-tight">FL</span>
       </div>
@@ -417,7 +419,7 @@ function NativeBioLock() {
         onClick={unlock}
         disabled={checking}
         className="px-6 py-2.5 rounded-xl text-[14px] font-semibold text-white transition-all hover:brightness-110 active:scale-[0.97] disabled:opacity-60"
-        style={{ background: "linear-gradient(135deg, #7C3AED 0%, #DB2777 100%)" }}
+        style={{ background: "var(--brand-gradient)" }}
       >
         {checking ? "Проверка…" : "Разблокировать (Face ID)"}
       </button>

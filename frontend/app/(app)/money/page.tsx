@@ -462,7 +462,7 @@ export default function MoneyPage() {
 
         {/* ── Mobile: type filter + add button ── */}
         <div className="md:hidden flex items-center gap-2 mb-3">
-          <div className="flex items-center gap-0.5 bg-slate-100 border border-slate-200 rounded-lg p-0.5 flex-1">
+          <div className="flex items-center gap-0.5 bg-slate-100 dark:bg-white/[0.03] border border-slate-200 dark:border-[var(--app-border)] rounded-lg p-0.5 flex-1">
             {[
               { value: "", label: "Все" },
               { value: "EXPENSE", label: "Расходы" },
@@ -474,8 +474,8 @@ export default function MoneyPage() {
                 className={clsx(
                   "flex-1 py-1.5 rounded-md text-[12px] font-semibold transition-all text-center",
                   opTypeFilter === t.value
-                    ? "bg-white shadow-sm text-slate-800"
-                    : "text-slate-500"
+                    ? "bg-white shadow-sm text-slate-800 dark:bg-[var(--app-accent-weak)] dark:text-[var(--app-accent-ink)] dark:shadow-none"
+                    : "text-slate-500 dark:text-[var(--t-muted)]"
                 )}
               >
                 {t.label}
@@ -507,7 +507,7 @@ export default function MoneyPage() {
         </div>
 
         {/* ── Desktop: Filters ── */}
-        <div className="hidden md:block bg-white border border-slate-200 rounded-2xl p-4 mb-5 space-y-3">
+        <div className="hidden md:block bg-white dark:bg-[var(--app-card-bg)] border border-slate-200 dark:border-[var(--app-card-border)] rounded-2xl p-4 mb-5 space-y-3">
           <p className="text-[10px] font-semibold text-[var(--t-faint)] uppercase tracking-wide">Фильтры</p>
           <div className="flex flex-wrap gap-2">
             <div className="w-40">

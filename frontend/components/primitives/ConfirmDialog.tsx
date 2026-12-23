@@ -102,7 +102,7 @@ export function ConfirmDialog({
         style={{
           width: 380,
           maxWidth: "100%",
-          background: "var(--app-card-bg)",
+          background: "var(--app-sheet-bg)",
           borderRadius: 16,
           border: "1px solid var(--app-border)",
           boxShadow:

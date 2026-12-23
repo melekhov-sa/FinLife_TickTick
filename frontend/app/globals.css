@@ -223,6 +223,13 @@
   --bgt-totals-bg:          #EEF2FF;
   --bgt-hover-bg:           #EFF6FF;
   --bgt-dash:               #D1D5DB;
+
+  /* Акцент RGB-тройкой — для rgba(var(--app-accent-rgb), a), где нужна
+     прозрачность. По умолчанию индиго: столько и было зашито в разметке
+     и стилях, поэтому другие темы не меняются; Emerald задаёт свой. */
+  --app-accent-rgb: 99,102,241;
+  /* Фирменный градиент (экран блокировки) — фиолет → малиновый */
+  --brand-gradient: linear-gradient(135deg, #7C3AED 0%, #DB2777 100%);
 }
 
 /* ── Desktop typography scale (≥768px) ─────────────────────────────────── */
@@ -678,22 +685,154 @@ html.dark[data-color-theme="claude"] {
   --bgt-dash:      rgba(255,255,255,0.18);
 }
 
-/* ── 6. Emerald — dark with green accent ───────────────────────────────── */
+/* ── 6. Emerald — тёмно-зелёный, изумрудный акцент ─────────────────────────
+   Раньше тема задавала только фон и рамки, а всё остальное наследовала от
+   Obsidian: акцент оставался индиго, шиты и строки бюджета — тёмно-синими,
+   свечение кнопки «+» — фиолетовым. Здесь полный набор токенов: зелёный
+   акцент, нейтрали с зелёным подтоном вместо холодного slate, свои
+   поверхности для карточек, шитов и таблицы бюджета.
+   Акцент #0EA371, а не #10B981: белый текст на кнопке читается лучше
+   (3.2:1 против 2.5:1), а как цвет текста на фоне он даёт 6:1. Яркий
+   #10B981 → #34D399 остаётся в градиенте — кнопка «+», прогресс. */
 html.dark[data-color-theme="emerald"] {
   --app-bg: radial-gradient(ellipse 60% 40% at 15% 5%, rgba(16,185,129,0.06) 0%, transparent 50%),
             radial-gradient(ellipse 50% 40% at 85% 90%, rgba(5,150,105,0.04) 0%, transparent 50%),
             #070F0B;
   --app-canvas:        #070F0B;
-  --app-sidebar-bg: #0A1510;
-  --app-topbar-bg: #0A1510;
-  --app-border: rgba(16,185,129,0.1);
+  --app-sidebar-bg:    #0A1510;
+  --app-topbar-bg:     #0A1510;
+  --app-topbar-text:   rgba(240,247,243,0.88);
+  --app-border:        rgba(52,211,153,0.10);
+  --app-border-subtle: rgba(52,211,153,0.05);
+  --app-sidebar-border: rgba(52,211,153,0.08);
+
+  /* Текст: нейтрали с лёгким зелёным подтоном (slate на зелёном — синит) */
+  --t-primary:   #F2F7F4;
+  --t-secondary: #D3DED8;
+  --t-muted:     #8FA39A;
+  --t-faint:     #6B7F75;
+  --t-label:     #8FA39A;
+
+  /* Поверхности */
+  --app-card-bg:       rgba(220,252,231,0.028);
+  --app-card-border:   rgba(52,211,153,0.09);
+  --app-card-shadow:   0 1px 3px rgba(0,0,0,0.35);
+  --app-sheet-bg:      #101D17;
+  --app-surface-raised: #12211A;
+  --dash-card-bg:      rgba(220,252,231,0.035);
+  --dash-card-border:  rgba(52,211,153,0.10);
+  --dash-card-shadow:  0 10px 30px -18px rgba(0,0,0,0.6);
+
+  /* Акцент */
+  --app-accent:       #0EA371;
+  --app-accent-rgb:   16,185,129;
+  --app-accent-light: rgba(16,185,129,0.12);
+  --app-accent-weak:  rgba(16,185,129,0.14);
+  --app-accent-ink:   #A7F3D0;
   --app-accent-gradient: linear-gradient(135deg, #10B981 0%, #34D399 100%);
+  --brand-gradient:   linear-gradient(135deg, #059669 0%, #34D399 100%);
+  --lock-bg: radial-gradient(ellipse 70% 50% at 15% 0%, rgba(16,185,129,0.22) 0%, transparent 55%),
+             radial-gradient(ellipse 60% 45% at 90% 100%, rgba(5,150,105,0.16) 0%, transparent 55%),
+             #070F0B;
+
+  --shadow-topbar: 0 1px 0 rgba(52,211,153,.06);
+  --shadow-fab:    0 1px 2px rgba(0,0,0,.5), 0 12px 32px -8px rgba(16,185,129,.50);
+  --shadow-mobile: 0 1px 0 rgba(52,211,153,.05), 0 -4px 24px -8px rgba(0,0,0,.6);
+
+  /* Бюджет-матрица */
+  --bgt-cell-border:        rgba(52,211,153,0.07);
+  --bgt-cell-border-strong: rgba(52,211,153,0.13);
+  --bgt-sticky-border:      rgba(52,211,153,0.20);
+  --bgt-row-bg:             #0A1510;
+  --bgt-row-group:          #0C1913;
+  --bgt-section-bg:         #0F1C16;
+  --bgt-head-bg:            #0A1510;
+  --bgt-subhead-bg:         rgba(0,0,0,0.25);
+  --bgt-totals-bg:          rgba(16,185,129,0.11);
+  --bgt-hover-bg:           rgba(16,185,129,0.06);
+  --bgt-dash:               rgba(240,247,243,0.18);
+  /* Разделы матрицы: ровная подложка + цветная кромка слева. Полупрозрачные
+     красный и янтарный поверх зелёного давали коричневый и оливковый. */
+  --bgt-sec-pos:  #0F1C16;
+  --bgt-sec-neg:  #0F1C16;
+  --bgt-sec-warn: #0F1C16;
+  --bgt-sec-save: #0F1C16;
+  --bgt-sec-edge-pos:  #34D399;
+  --bgt-sec-edge-neg:  #F87171;
+  --bgt-sec-edge-warn: #FBBF24;
+  --bgt-sec-edge-save: #38BDF8;
+
+  --c-neutral-bg:  rgba(143,163,154,.12);
+  --c-neutral-fg:  #CBD8D1;
+  --c-neutral-ink: #8FA39A;
+
+  /* Графики: главная серия — изумруд, вторая — небесно-голубой (иначе
+     «индиго → изумруд» стало бы «изумруд → изумруд») */
+  --chart-accent: #34D399;
+  --chart-2nd:    #38BDF8;
+
+  /* Карточка «Сегодня» на дашборде — вместо индиго → фиолет */
+  --today-hero-bg:     linear-gradient(135deg, rgba(16,185,129,0.13) 0%, rgba(16,185,129,0.04) 100%);
+  --today-hero-border: rgba(52,211,153,0.22);
+  --today-group-ink:   #34D399;
+  --today-habit-ink:   #B4A2FA;
+
+  /* Свечение по времени суток: утром мятный свет вместо оранжевого */
+  --daypart-morning: rgba(167,243,208,0.08);
+  --daypart-day:     rgba(56,189,248,0.08);
+  --topbar-gloss:    rgba(110,231,183,0.06);
+
+  /* shadcn-токены — зелёный оттенок вместо синего */
   --background: oklch(0.08 0.02 155);
   --card: oklch(0.12 0.02 155);
+  --popover: oklch(0.14 0.02 158);
   --primary: oklch(0.65 0.19 160);
   --primary-foreground: oklch(0.05 0.02 155);
+  --secondary: oklch(0.19 0.02 158);
+  --muted: oklch(0.19 0.02 158);
+  --muted-foreground: oklch(0.68 0.025 160);
+  --accent: oklch(0.19 0.02 158);
+  --border: oklch(0.8 0.12 162 / 10%);
+  --input: oklch(0.8 0.12 162 / 14%);
   --ring: oklch(0.65 0.19 160);
+  --chart-1: oklch(0.77 0.15 163);
+  --chart-2: oklch(0.70 0.14 230);
+  --chart-3: oklch(0.80 0.15 85);
+  --chart-4: oklch(0.70 0.17 20);
+  --chart-5: oklch(0.72 0.12 300);
+  --sidebar: oklch(0.12 0.02 155);
+  --sidebar-primary: oklch(0.65 0.19 160);
+  --sidebar-accent: oklch(0.19 0.02 158);
+  --sidebar-border: oklch(0.8 0.12 162 / 9%);
+  --sidebar-ring: oklch(0.65 0.19 160);
+
+  /* Палитра Tailwind: slate (холодный сине-серый) → серо-зелёный. Утилиты
+     v4 читают цвет из этих переменных, поэтому сотни классов в разметке
+     перекрашиваются здесь, без правки компонентов. */
+  --color-slate-50:  #F4F8F6;
+  --color-slate-100: #E8EFEB;
+  --color-slate-200: #D2DED8;
+  --color-slate-300: #B1C2BA;
+  --color-slate-400: #8AA197;
+  --color-slate-500: #6A8077;
+  --color-slate-600: #50645B;
+  --color-slate-700: #3A4B43;
+  --color-slate-800: #24312B;
+  --color-slate-900: #15201B;
+  --color-slate-950: #0A120E;
 }
+
+/* Зашитые в разметку тёмные фоны модалок и поповеров (серо-синий #1a1d23,
+   тёмно-синий #0f1221…) — в Emerald на зелёные поверхности. Правила вне
+   слоёв сильнее утилит Tailwind, !important не нужен. */
+html.dark[data-color-theme="emerald"] :is(
+  .dark\:bg-\[\#1a1d23\], .dark\:bg-\[\#1b2230\], .dark\:bg-\[\#161d2b\], .dark\:bg-\[\#15181f\],
+  .bg-\[\#1a2233\]
+) { background-color: var(--app-sheet-bg); }
+html.dark[data-color-theme="emerald"] .dark\:bg-\[\#0f1221\] { background-color: var(--app-sidebar-bg); }
+
+html.dark[data-color-theme="emerald"] .rne-content code { color: #A7F3D0; background: rgba(16,185,129,0.14); }
+html.dark[data-color-theme="emerald"] .rne-content pre  { background: #0A1510; color: #D3DED8; }
 
 /* ── 7. Vivid («Живой») — electric violet + fuchsia, bright fintech ────── */
 html:not(.dark)[data-color-theme="vivid"] {
@@ -841,9 +980,9 @@ html.dark[data-color-theme="vivid"] {
 
   /* ── Card surface: premium dark bg instead of transparent ──────── */
   html.dark .bg-white\/\[0\.03\],
-  .dark .bg-white\/\[0\.03\] { background-color: #1E2636 !important; border-color: rgba(255,255,255,0.04) !important; }
+  .dark .bg-white\/\[0\.03\] { background-color: var(--app-surface-raised, #1E2636) !important; border-color: rgba(255,255,255,0.04) !important; }
   html.dark .bg-white\/\[0\.04\],
-  .dark .bg-white\/\[0\.04\] { background-color: #1E2636 !important; border-color: rgba(255,255,255,0.04) !important; }
+  .dark .bg-white\/\[0\.04\] { background-color: var(--app-surface-raised, #1E2636) !important; border-color: rgba(255,255,255,0.04) !important; }
   html.dark .bg-white\/\[0\.02\],
   .dark .bg-white\/\[0\.02\] { background-color: rgba(255,255,255,0.03) !important; }
 
@@ -947,7 +1086,7 @@ html.dark[data-color-theme="vivid"] {
 
   /* ── Focus ring ────────────────────────────────────────────────────────── */
   *:focus-visible {
-    outline: 2px solid rgba(99,102,241,0.6);
+    outline: 2px solid rgba(var(--app-accent-rgb), 0.6);
     outline-offset: 2px;
   }
 }
@@ -969,9 +1108,9 @@ html.dark[data-color-theme="vivid"] {
 }
 
 @keyframes card-glow {
-  0%   { box-shadow: 0 0 0 0 rgba(99,102,241,0); }
-  35%  { box-shadow: 0 0 0 8px rgba(99,102,241,0.25), 0 0 20px rgba(99,102,241,0.15); }
-  100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); }
+  0%   { box-shadow: 0 0 0 0 rgba(var(--app-accent-rgb),0); }
+  35%  { box-shadow: 0 0 0 8px rgba(var(--app-accent-rgb),0.25), 0 0 20px rgba(var(--app-accent-rgb),0.15); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--app-accent-rgb),0); }
 }
 
 @keyframes milestone-in {
@@ -1317,8 +1456,8 @@ html[data-color-theme="vivid"] body::after {
 }
 
 @keyframes digest-banner-glow {
-  0%, 100% { box-shadow: 0 0 12px rgba(99,102,241,0.3), 0 2px 16px rgba(139,92,246,0.2); }
-  50%       { box-shadow: 0 0 20px rgba(99,102,241,0.5), 0 4px 24px rgba(139,92,246,0.35); }
+  0%, 100% { box-shadow: 0 0 12px rgba(var(--app-accent-rgb),0.3), 0 2px 16px rgba(var(--app-accent-rgb),0.2); }
+  50%       { box-shadow: 0 0 20px rgba(var(--app-accent-rgb),0.5), 0 4px 24px rgba(var(--app-accent-rgb),0.35); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1341,6 +1480,18 @@ html[data-color-theme="vivid"] body::after {
 .dark .scroll-slim::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .10); }
 
 .sb-transition { transition: width 240ms cubic-bezier(.22, .61, .36, 1); }
+
+/* Кружок «отметить» у дела в Плане. Цвета — прежние violet-классы, но
+   классом: тема может их сменить (в Emerald фиолетовый круг рядом с
+   зелёной полоской задачи выглядел чужим). */
+.entry-check { border-color: color-mix(in oklab, var(--color-violet-300) 70%, transparent); }
+.dark .entry-check { border-color: color-mix(in oklab, var(--color-violet-400) 40%, transparent); }
+.entry-check:hover {
+  background-color: color-mix(in oklab, var(--color-violet-500) 15%, transparent);
+  border-color: var(--color-violet-400);
+}
+html.dark[data-color-theme="emerald"] .entry-check { border-color: rgba(52,211,153,0.42); }
+html.dark[data-color-theme="emerald"] .entry-check:hover { background-color: rgba(16,185,129,0.15); border-color: #34D399; }
 
 .nav-active {
   background: var(--app-accent-weak);
@@ -1400,7 +1551,7 @@ html[data-color-theme="vivid"] body::after {
   width: 14px;
   height: 14px;
   cursor: pointer;
-  accent-color: #6366F1;
+  accent-color: var(--app-accent);
 }
 .rne-content ul[data-type="taskList"] li[data-checked="true"] > div {
   text-decoration: line-through;
@@ -1415,7 +1566,7 @@ html[data-color-theme="vivid"] body::after {
 }
 
 .rne-content code {
-  background: rgba(99,102,241,0.08);
+  background: rgba(var(--app-accent-rgb),0.08);
   color: var(--app-accent-ink);
   padding: 0.1em 0.3em;
   border-radius: 4px;

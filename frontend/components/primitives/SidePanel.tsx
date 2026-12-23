@@ -27,7 +27,8 @@ import { cn } from "@/lib/utils";
  *   • footer — фиксированный футер с действиями.
  *   • children — скроллируемая зона (flex-1 + overflow-auto).
  *
- * Никаких новых CSS-переменных — используются --app-card-bg, --app-border, --t-primary.
+ * Никаких новых CSS-переменных — используются --app-sheet-bg (непрозрачный слой
+ * поверх карточек; --app-card-bg в тёмных темах почти прозрачный), --app-border, --t-primary.
  * Keyframes объявлены inline в этом же файле, не лезут в globals.css.
  */
 
@@ -109,7 +110,7 @@ export function SidePanel({
           className,
         )}
         style={{
-          background: "var(--app-card-bg)",
+          background: "var(--app-sheet-bg)",
           borderLeft: "1px solid var(--app-border)",
           boxShadow:
             "0 24px 64px -16px rgba(0,0,0,.5), 0 8px 20px -8px rgba(0,0,0,.2)",
@@ -128,7 +129,7 @@ export function SidePanel({
 
         <div
           className="flex-1 overflow-auto"
-          style={{ background: "var(--app-card-bg)" }}
+          style={{ background: "var(--app-sheet-bg)" }}
         >
           {children}
         </div>
@@ -138,7 +139,7 @@ export function SidePanel({
             className="shrink-0 px-5 py-3 flex items-center justify-end gap-2"
             style={{
               borderTop: "1px solid var(--app-border)",
-              background: "var(--app-card-bg)",
+              background: "var(--app-sheet-bg)",
             }}
           >
             {footer}

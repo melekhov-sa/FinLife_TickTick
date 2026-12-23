@@ -265,8 +265,8 @@ export function CompletionFeedbackLayer() {
           <div
             key={f.id}
             style={{
-              background: "linear-gradient(135deg, rgba(99,102,241,0.15), rgba(139,92,246,0.1))",
-              border: "1px solid rgba(99,102,241,0.3)",
+              background: "linear-gradient(135deg, rgba(var(--app-accent-rgb),0.15), rgba(var(--app-accent-rgb),0.08))",
+              border: "1px solid rgba(var(--app-accent-rgb),0.3)",
               borderRadius: 20,
               padding: "5px 12px",
               backdropFilter: "blur(8px)",

@@ -7,9 +7,12 @@
  * Цвета подобраны так, чтобы соседние оттенки различались и для дальтоников.
  */
 
+// Первые два цвета — через переменные: тема может их сменить. В Emerald
+// главная серия изумрудная, и вторая (по умолчанию тоже изумрудная) там
+// становится голубой, чтобы серии не слились. SVG понимает var() в fill/stroke.
 export const CHART_PALETTE = [
-  "#6366F1", // indigo  — primary
-  "#10B981", // emerald
+  "var(--chart-accent, #6366F1)", // indigo  — primary
+  "var(--chart-2nd, #10B981)",    // emerald
   "#F59E0B", // amber
   "#EC4899", // pink
   "#06B6D4", // cyan
@@ -26,7 +29,7 @@ export const CHART_PAIR = {
   income:  "#0F8B5A",
   expense: "#C0392B",
   neutral: "#94A3B8",
-  accent:  "#5B5EF5",
+  accent:  "var(--chart-accent, #5B5EF5)",
   warning: "#D4872A",
 } as const;
 
@@ -48,7 +51,9 @@ export const CHART_GRID = {
 
 /** Стиль контейнера tooltip — для recharts <Tooltip contentStyle/itemStyle/labelStyle>. */
 export const CHART_TOOLTIP_STYLE = {
-  background: "var(--app-card-bg)",
+  // Не --app-card-bg: в тёмных темах он почти прозрачный, и подсказка
+  // просвечивала — сквозь неё были видны линии графика.
+  background: "var(--app-sheet-bg)",
   border: "1px solid var(--app-border)",
   borderRadius: 10,
   boxShadow:

@@ -203,7 +203,7 @@ function ColorDot({ cat, editable }: { cat: FinCategory; editable: boolean }) {
           <span className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false); }} />
           <span
             className="absolute left-0 top-5 z-50 grid grid-cols-6 gap-1.5 p-2.5 rounded-xl shadow-xl"
-            style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)", width: 168 }}
+            style={{ background: "var(--app-sheet-bg)", border: "1px solid var(--app-border)", width: 168 }}
             onClick={(e) => e.stopPropagation()}
           >
             {CATEGORY_PALETTE.map((c) => (

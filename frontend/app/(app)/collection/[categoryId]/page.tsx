@@ -122,15 +122,15 @@ export default function CategoryPage() {
       <main className="flex-1 p-3 md:p-6 space-y-4">
         {items.length > 0 && (
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl border border-[var(--bdr)] bg-[var(--card-bg)] p-3 text-center">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3 text-center">
               <p className="text-[10px] text-[var(--t-muted)] mb-1">Вложено</p>
               <p className="text-sm font-bold tabular-nums text-[var(--t-primary)]">{fmt(totalAcq)} ₽</p>
             </div>
-            <div className="rounded-xl border border-[var(--bdr)] bg-[var(--card-bg)] p-3 text-center">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3 text-center">
               <p className="text-[10px] text-[var(--t-muted)] mb-1">Сейчас</p>
               <p className="text-sm font-bold tabular-nums text-[var(--app-accent)]">{fmt(totalCur)} ₽</p>
             </div>
-            <div className="rounded-xl border border-[var(--bdr)] bg-[var(--card-bg)] p-3 text-center">
+            <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] p-3 text-center">
               <p className="text-[10px] text-[var(--t-muted)] mb-1">ROI</p>
               <div className="flex justify-center"><RoiBadge roi={totalRoi} /></div>
             </div>
@@ -151,7 +151,7 @@ export default function CategoryPage() {
             {items.map(item => (
               <div
                 key={item.id}
-                className="group flex items-center justify-between rounded-xl border border-[var(--bdr)] bg-[var(--card-bg)] px-4 py-3"
+                className="group flex items-center justify-between rounded-xl border border-[var(--app-border)] bg-[var(--app-card-bg)] px-4 py-3"
               >
                 <ItemLabel item={item} trackingType={trackingType} />
                 <div className="flex items-center gap-3">
@@ -160,15 +160,15 @@ export default function CategoryPage() {
                     <RoiBadge roi={item.roi_pct} />
                   </div>
                   <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button className="p-1.5 rounded hover:bg-[var(--hover-bg)] text-[var(--t-muted)]"
+                    <button className="p-1.5 rounded hover:bg-[var(--bgt-hover-bg)] text-[var(--t-muted)]"
                       onClick={() => setHistoryItem(item)} title="История цен">
                       <History size={13} />
                     </button>
-                    <button className="p-1.5 rounded hover:bg-[var(--hover-bg)] text-[var(--t-muted)]"
+                    <button className="p-1.5 rounded hover:bg-[var(--bgt-hover-bg)] text-[var(--t-muted)]"
                       onClick={() => setItemModal({ open: true, item })}>
                       <Pencil size={13} />
                     </button>
-                    <button className="p-1.5 rounded hover:bg-[var(--hover-bg)] text-red-400"
+                    <button className="p-1.5 rounded hover:bg-[var(--bgt-hover-bg)] text-red-400"
                       onClick={() => { if (confirm("Удалить предмет?")) deleteItem.mutate(item.id); }}>
                       <Trash2 size={13} />
                     </button>

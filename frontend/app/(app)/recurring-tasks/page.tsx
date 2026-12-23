@@ -364,6 +364,7 @@ export default function RecurringTasksPage() {
                 key={String(value)}
                 label={label}
                 size="sm"
+                variant="accent"
                 selected={archived === value}
                 onClick={() => setArchived(value)}
               />

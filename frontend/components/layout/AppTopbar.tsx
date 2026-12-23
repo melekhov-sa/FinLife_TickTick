@@ -64,7 +64,9 @@ export function AppTopbar() {
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(600px 120px at 20% 0%, rgba(255,255,255,.14), transparent 70%)",
+            // Белый блик задуман для светлой цветной шапки; тёмная тема может
+            // его приглушить (в Emerald белый давал серую дымку)
+            "radial-gradient(600px 120px at 20% 0%, var(--topbar-gloss, rgba(255,255,255,.14)), transparent 70%)",
         }}
       />
 

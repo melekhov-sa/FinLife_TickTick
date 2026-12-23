@@ -15,9 +15,11 @@ const subscribe = () => () => {};
 
 function gradientFor(hour: number): string {
   if (hour >= 5 && hour < 11)
-    return "radial-gradient(ellipse 90% 75% at 50% -20%, rgba(251,146,60,0.13), transparent 62%)";
+    // Цвет утра и дня тема может сменить: тусклый оранжевый поверх
+    // тёмно-зелёного Emerald давал буро-серую дымку над шапкой.
+    return "radial-gradient(ellipse 90% 75% at 50% -20%, var(--daypart-morning, rgba(251,146,60,0.13)), transparent 62%)";
   if (hour >= 11 && hour < 17)
-    return "radial-gradient(ellipse 90% 75% at 50% -20%, rgba(56,189,248,0.10), transparent 62%)";
+    return "radial-gradient(ellipse 90% 75% at 50% -20%, var(--daypart-day, rgba(56,189,248,0.10)), transparent 62%)";
   if (hour >= 17 && hour < 22)
     return "radial-gradient(ellipse 90% 75% at 50% -20%, color-mix(in srgb, var(--app-accent) 16%, transparent), transparent 62%)";
   return "radial-gradient(ellipse 90% 75% at 50% -20%, color-mix(in srgb, var(--app-accent) 9%, transparent), transparent 62%)";

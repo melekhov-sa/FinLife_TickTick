@@ -48,7 +48,7 @@ function QuickMenu({
       {open && (
         <div
           className="absolute right-0 top-8 z-50 rounded-xl shadow-xl py-1 min-w-[170px]"
-          style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)" }}
+          style={{ background: "var(--app-sheet-bg)", border: "1px solid var(--app-border)" }}
           onMouseLeave={() => setTimeout(() => setOpen(false), 150)}
         >
           {items.map((item) => (

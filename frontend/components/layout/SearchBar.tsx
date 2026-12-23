@@ -264,7 +264,7 @@ export function SearchBar() {
             role="listbox"
             className="absolute right-0 top-full mt-2 w-[400px] max-h-[480px] overflow-auto scroll-slim rounded-xl border shadow-xl z-50"
             style={{
-              background: "var(--app-card-bg)",
+              background: "var(--app-sheet-bg)",
               borderColor: "var(--app-card-border)",
               boxShadow: "0 1px 2px rgba(16,24,40,.04), 0 16px 40px -8px rgba(16,24,40,.2)",
             }}
