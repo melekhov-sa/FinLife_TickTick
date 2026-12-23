@@ -1,12 +1,13 @@
 """
 Analytics API endpoints — income/expense + productivity statistics.
 
-GET /api/v2/analytics/summary           — headline numbers for a month
 GET /api/v2/analytics/monthly-trend     — 12-month income/expense trend
 GET /api/v2/analytics/category-breakdown — category donut for a month
-GET /api/v2/analytics/daily-spending    — daily bar chart for a month
-GET /api/v2/analytics/category-trend    — top categories over months
 GET /api/v2/analytics/productivity      — tasks + habits stats
+…и ручки виджетов ниже (wallet-balances, savings, net-worth и др.).
+Ручки старой страницы аналитики (summary, daily-spending, category-trend,
+activity-heatmap, habits-matrix, productivity-by-weekday) удалены 23.12:
+страницу убрали в апреле, вызовов с фронта не было.
 """
 import logging
 from datetime import date, datetime, timedelta, timezone
@@ -24,7 +25,7 @@ from app.infrastructure.db.models import (
     TaskModel, HabitModel, HabitOccurrence,
     WalletBalance, TransactionFeed, GoalInfo, GoalWalletBalance,
     SubscriptionModel, SubscriptionMemberModel,
-    UserActivityDaily, CategoryInfo, WorkCategory,
+    CategoryInfo, WorkCategory,
     BudgetLine, BudgetMonth, MandatoryCategory,
     OperationOccurrence, OperationTemplateModel,
 )
@@ -37,19 +38,6 @@ router = APIRouter(prefix="/analytics", tags=["analytics"])
 def _default_period() -> str:
     t = today_local()
     return f"{t.year:04d}-{t.month:02d}"
-
-
-@router.get("/summary")
-def analytics_summary(
-    request: Request,
-    period: str = Query(default=""),
-    currency: str = Query(default="RUB"),
-    db: Session = Depends(get_db),
-):
-    user_id = get_user_id(request, db)
-    if not period:
-        period = _default_period()
-    return AnalyticsService(db).get_period_summary(user_id, currency, period)
 
 
 @router.get("/monthly-trend")
@@ -75,31 +63,6 @@ def analytics_category_breakdown(
     if not period:
         period = _default_period()
     return AnalyticsService(db).get_category_breakdown(user_id, currency, op_type, period)
-
-
-@router.get("/daily-spending")
-def analytics_daily_spending(
-    request: Request,
-    period: str = Query(default=""),
-    currency: str = Query(default="RUB"),
-    db: Session = Depends(get_db),
-):
-    user_id = get_user_id(request, db)
-    if not period:
-        period = _default_period()
-    return AnalyticsService(db).get_daily_spending(user_id, currency, period)
-
-
-@router.get("/category-trend")
-def analytics_category_trend(
-    request: Request,
-    op_type: str = Query(default="EXPENSE"),
-    months: int = Query(default=6, le=12),
-    currency: str = Query(default="RUB"),
-    db: Session = Depends(get_db),
-):
-    user_id = get_user_id(request, db)
-    return AnalyticsService(db).get_category_trend(user_id, currency, op_type, months)
 
 
 # ── Productivity analytics (tasks + habits) ──────────────────────────────────
@@ -313,47 +276,6 @@ def _analytics_productivity_impl(request: Request, db: Session):
     }
 
 
-# ── Activity heatmap (GitHub-style, 365 days) ────────────────────────────────
-
-@router.get("/activity-heatmap")
-def activity_heatmap(request: Request, db: Session = Depends(get_db)):
-    user_id = get_user_id(request, db)
-    today = today_local()
-    start = today - timedelta(days=364)
-
-    rows = (
-        db.query(UserActivityDaily.day_date, UserActivityDaily.points)
-        .filter(UserActivityDaily.user_id == user_id, UserActivityDaily.day_date >= start)
-        .all()
-    )
-    activity = {r.day_date.isoformat(): r.points for r in rows}
-
-    if not activity:
-        task_rows = (
-            db.query(local_date(TaskModel.completed_at).label("d"), func.count().label("cnt"))
-            .filter(TaskModel.account_id == user_id, TaskModel.status == "DONE",
-                    TaskModel.completed_at >= local_day_bounds(start)[0])
-            .group_by("d").all()
-        )
-        habit_rows = (
-            db.query(HabitOccurrence.scheduled_date, func.count().label("cnt"))
-            .filter(HabitOccurrence.account_id == user_id, HabitOccurrence.status == "DONE", HabitOccurrence.scheduled_date >= start)
-            .group_by(HabitOccurrence.scheduled_date).all()
-        )
-        for r in task_rows:
-            if r.d:
-                activity[r.d.isoformat() if hasattr(r.d, 'isoformat') else str(r.d)] = r.cnt
-        for r in habit_rows:
-            k = r.scheduled_date.isoformat()
-            activity[k] = activity.get(k, 0) + r.cnt
-
-    days = []
-    for i in range(365):
-        d = start + timedelta(days=i)
-        days.append({"date": d.isoformat(), "count": activity.get(d.isoformat(), 0)})
-    return {"days": days}
-
-
 # ── Wallet balances + trend ───────────────────────────────────────────────────
 
 @router.get("/wallet-balances")
@@ -442,28 +364,6 @@ def subscriptions_analytics(request: Request, db: Session = Depends(get_db)):
     return {"total_monthly": round(total_monthly), "count": len(subs), "subscriptions": sub_list[:10], "expiring": expiring}
 
 
-# ── Habits matrix (habit × days, 30 days) ────────────────────────────────────
-
-@router.get("/habits-matrix")
-def habits_matrix(request: Request, db: Session = Depends(get_db)):
-    user_id = get_user_id(request, db)
-    today = today_local()
-    d30 = today - timedelta(days=29)
-    habits = db.query(HabitModel.id, HabitModel.title).filter(HabitModel.account_id == user_id, HabitModel.is_archived == False).order_by(HabitModel.title).all()
-    occurrences = db.query(HabitOccurrence.habit_id, HabitOccurrence.scheduled_date, HabitOccurrence.status).filter(
-        HabitOccurrence.account_id == user_id, HabitOccurrence.scheduled_date >= d30, HabitOccurrence.scheduled_date <= today).all()
-    occ_map = {(o.habit_id, o.scheduled_date.isoformat()): o.status for o in occurrences}
-    days = [(d30 + timedelta(days=i)).isoformat() for i in range(30)]
-    matrix = []
-    for h in habits:
-        row = {"habit_id": h.id, "title": h.title, "days": []}
-        for d in days:
-            status = occ_map.get((h.id, d))
-            row["days"].append(1 if status == "DONE" else (0 if status else -1))
-        matrix.append(row)
-    return {"days": days, "habits": matrix}
-
-
 # ── Goals progress ────────────────────────────────────────────────────────────
 
 @router.get("/goals-progress")
@@ -479,21 +379,6 @@ def goals_progress(request: Request, db: Session = Depends(get_db)):
         pct = round(current / target * 100) if target > 0 else 0
         result.append({"title": g.title, "current": round(current), "target": round(target), "percent": min(pct, 100), "currency": g.currency})
     return {"goals": result}
-
-
-# ── Productivity by day of week ───────────────────────────────────────────────
-
-@router.get("/productivity-by-weekday")
-def productivity_by_weekday(request: Request, db: Session = Depends(get_db)):
-    user_id = get_user_id(request, db)
-    d90 = today_local() - timedelta(days=90)
-    rows = db.query(extract("dow", TaskModel.completed_at).label("dow"), func.count().label("cnt")).filter(
-        TaskModel.account_id == user_id, TaskModel.status == "DONE", TaskModel.completed_at >= d90).group_by("dow").all()
-    WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
-    dow_map = {int(r.dow): r.cnt for r in rows}
-    result = [{"day": WEEKDAYS[i], "count": dow_map.get(i, 0)} for i in range(7)]
-    result = result[1:] + result[:1]
-    return {"weekdays": result}
 
 
 # ── Month comparison ──────────────────────────────────────────────────────────
