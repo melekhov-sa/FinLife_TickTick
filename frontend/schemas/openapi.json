@@ -5578,7 +5578,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/MonthBudgetOut"
+        }
        }
       }
      },
@@ -6019,7 +6021,13 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/BudgetClosureOut"
+         },
+         "type": "array",
+         "title": "Response List Closures Api V2 Budget Closures Get"
+        }
        }
       }
      }
@@ -6128,7 +6136,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/OtherBreakdownOut"
+        }
        }
       }
      },
@@ -6169,6 +6179,7 @@
       "required": false,
       "schema": {
        "type": "string",
+       "pattern": "^(INCOME|EXPENSE)$",
        "default": "EXPENSE",
        "title": "Kind"
       }
@@ -6179,7 +6190,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/PlanSuggestionOut"
+        }
        }
       }
      },
@@ -12848,6 +12861,39 @@
      "file"
     ],
     "title": "Body_upload_image_api_v2_lists_items__item_id__image_post"
+   },
+   "BudgetClosureOut": {
+    "properties": {
+     "entity_type": {
+      "type": "string",
+      "enum": [
+       "category",
+       "goal",
+       "withdrawal"
+      ],
+      "title": "Entity Type"
+     },
+     "entity_id": {
+      "type": "integer",
+      "title": "Entity Id"
+     },
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "month": {
+      "type": "integer",
+      "title": "Month"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entity_type",
+     "entity_id",
+     "year",
+     "month"
+    ],
+    "title": "BudgetClosureOut"
    },
    "BudgetMatrixOut": {
     "properties": {
@@ -21168,6 +21214,162 @@
     ],
     "title": "MoneyWeekdayOut"
    },
+   "MonthBudgetOut": {
+    "properties": {
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "month": {
+      "type": "integer",
+      "title": "Month"
+     },
+     "period_label": {
+      "type": "string",
+      "title": "Period Label"
+     },
+     "income_total": {
+      "$ref": "#/components/schemas/PlanFact"
+     },
+     "expense_total": {
+      "$ref": "#/components/schemas/PlanFact"
+     },
+     "income_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MonthBudgetRow"
+      },
+      "type": "array",
+      "title": "Income Rows"
+     },
+     "expense_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MonthBudgetRow"
+      },
+      "type": "array",
+      "title": "Expense Rows"
+     },
+     "saving_total": {
+      "$ref": "#/components/schemas/PlanFact"
+     },
+     "saving_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MonthGoalRow"
+      },
+      "type": "array",
+      "title": "Saving Rows"
+     },
+     "withdrawal_total": {
+      "$ref": "#/components/schemas/PlanFact"
+     },
+     "withdrawal_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MonthGoalRow"
+      },
+      "type": "array",
+      "title": "Withdrawal Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "year",
+     "month",
+     "period_label",
+     "income_total",
+     "expense_total",
+     "income_rows",
+     "expense_rows",
+     "saving_total",
+     "saving_rows",
+     "withdrawal_total",
+     "withdrawal_rows"
+    ],
+    "title": "MonthBudgetOut"
+   },
+   "MonthBudgetRow": {
+    "properties": {
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "depth": {
+      "type": "integer",
+      "title": "Depth"
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent Id"
+     },
+     "plan": {
+      "type": "number",
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     }
+    },
+    "type": "object",
+    "required": [
+     "category_id",
+     "title",
+     "depth",
+     "parent_id",
+     "plan",
+     "fact"
+    ],
+    "title": "MonthBudgetRow"
+   },
+   "MonthGoalRow": {
+    "properties": {
+     "goal_id": {
+      "type": "integer",
+      "title": "Goal Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "plan": {
+      "type": "number",
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     },
+     "is_computed": {
+      "type": "boolean",
+      "title": "Is Computed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "goal_id",
+     "title",
+     "plan",
+     "fact",
+     "is_computed"
+    ],
+    "title": "MonthGoalRow"
+   },
    "MonthlyXpOut": {
     "properties": {
      "year": {
@@ -21451,6 +21653,101 @@
     ],
     "title": "OpenAIConfigResponse"
    },
+   "OtherBreakdownOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "INCOME",
+       "EXPENSE"
+      ],
+      "title": "Kind"
+     },
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "month": {
+      "type": "integer",
+      "title": "Month"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/OtherBreakdownRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "year",
+     "month",
+     "rows"
+    ],
+    "title": "OtherBreakdownOut"
+   },
+   "OtherBreakdownRow": {
+    "properties": {
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "plan": {
+      "type": "number",
+      "title": "Plan"
+     },
+     "plan_manual": {
+      "type": "number",
+      "title": "Plan Manual"
+     },
+     "plan_planned": {
+      "type": "number",
+      "title": "Plan Planned"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     },
+     "is_hidden": {
+      "type": "boolean",
+      "title": "Is Hidden"
+     },
+     "is_archived": {
+      "type": "boolean",
+      "title": "Is Archived"
+     },
+     "is_system": {
+      "type": "boolean",
+      "title": "Is System"
+     }
+    },
+    "type": "object",
+    "required": [
+     "category_id",
+     "title",
+     "plan",
+     "plan_manual",
+     "plan_planned",
+     "fact",
+     "is_hidden",
+     "is_archived",
+     "is_system"
+    ],
+    "title": "OtherBreakdownRow"
+   },
    "OverdueTaskOut": {
     "properties": {
      "task_id": {
@@ -21727,6 +22024,24 @@
     ],
     "title": "PlanEntryOut"
    },
+   "PlanFact": {
+    "properties": {
+     "plan": {
+      "type": "number",
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     }
+    },
+    "type": "object",
+    "required": [
+     "plan",
+     "fact"
+    ],
+    "title": "PlanFact"
+   },
    "PlanHoliday": {
     "properties": {
      "name": {
@@ -21858,6 +22173,31 @@
     ],
     "title": "PlanShare",
     "description": "Вклад одного накопительного плана в месяц."
+   },
+   "PlanSuggestionOut": {
+    "properties": {
+     "suggestion": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suggestion"
+     },
+     "months": {
+      "type": "integer",
+      "title": "Months"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suggestion",
+     "months"
+    ],
+    "title": "PlanSuggestionOut"
    },
    "PlanSummaryOut": {
     "properties": {

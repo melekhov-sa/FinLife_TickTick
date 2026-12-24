@@ -4322,6 +4322,20 @@ export interface components {
              */
             file: string;
         };
+        /** BudgetClosureOut */
+        BudgetClosureOut: {
+            /**
+             * Entity Type
+             * @enum {string}
+             */
+            entity_type: "category" | "goal" | "withdrawal";
+            /** Entity Id */
+            entity_id: number;
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+        };
         /** BudgetMatrixOut */
         BudgetMatrixOut: {
             /**
@@ -6827,6 +6841,55 @@ export interface components {
             /** Avg */
             avg: number;
         };
+        /** MonthBudgetOut */
+        MonthBudgetOut: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Period Label */
+            period_label: string;
+            income_total: components["schemas"]["PlanFact"];
+            expense_total: components["schemas"]["PlanFact"];
+            /** Income Rows */
+            income_rows: components["schemas"]["MonthBudgetRow"][];
+            /** Expense Rows */
+            expense_rows: components["schemas"]["MonthBudgetRow"][];
+            saving_total: components["schemas"]["PlanFact"];
+            /** Saving Rows */
+            saving_rows: components["schemas"]["MonthGoalRow"][];
+            withdrawal_total: components["schemas"]["PlanFact"];
+            /** Withdrawal Rows */
+            withdrawal_rows: components["schemas"]["MonthGoalRow"][];
+        };
+        /** MonthBudgetRow */
+        MonthBudgetRow: {
+            /** Category Id */
+            category_id: number | null;
+            /** Title */
+            title: string;
+            /** Depth */
+            depth: number;
+            /** Parent Id */
+            parent_id: number | null;
+            /** Plan */
+            plan: number;
+            /** Fact */
+            fact: number;
+        };
+        /** MonthGoalRow */
+        MonthGoalRow: {
+            /** Goal Id */
+            goal_id: number;
+            /** Title */
+            title: string;
+            /** Plan */
+            plan: number;
+            /** Fact */
+            fact: number;
+            /** Is Computed */
+            is_computed: boolean;
+        };
         /** MonthlyXpOut */
         MonthlyXpOut: {
             /** Year */
@@ -6916,6 +6979,41 @@ export interface components {
             /** Masked */
             masked: string | null;
         };
+        /** OtherBreakdownOut */
+        OtherBreakdownOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "INCOME" | "EXPENSE";
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Rows */
+            rows: components["schemas"]["OtherBreakdownRow"][];
+        };
+        /** OtherBreakdownRow */
+        OtherBreakdownRow: {
+            /** Category Id */
+            category_id: number | null;
+            /** Title */
+            title: string;
+            /** Plan */
+            plan: number;
+            /** Plan Manual */
+            plan_manual: number;
+            /** Plan Planned */
+            plan_planned: number;
+            /** Fact */
+            fact: number;
+            /** Is Hidden */
+            is_hidden: boolean;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Is System */
+            is_system: boolean;
+        };
         /** OverdueTaskOut */
         OverdueTaskOut: {
             /** Task Id */
@@ -7001,6 +7099,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** PlanFact */
+        PlanFact: {
+            /** Plan */
+            plan: number;
+            /** Fact */
+            fact: number;
+        };
         /** PlanHoliday */
         PlanHoliday: {
             /** Name */
@@ -7051,6 +7156,13 @@ export interface components {
             target_month: string;
             /** Repeat Yearly */
             repeat_yearly: boolean;
+        };
+        /** PlanSuggestionOut */
+        PlanSuggestionOut: {
+            /** Suggestion */
+            suggestion: number | null;
+            /** Months */
+            months: number;
         };
         /** PlanSummaryOut */
         PlanSummaryOut: {
@@ -12831,7 +12943,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MonthBudgetOut"];
                 };
             };
             /** @description Validation Error */
@@ -13097,7 +13209,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BudgetClosureOut"][];
                 };
             };
         };
@@ -13155,7 +13267,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["OtherBreakdownOut"];
                 };
             };
             /** @description Validation Error */
@@ -13187,7 +13299,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PlanSuggestionOut"];
                 };
             };
             /** @description Validation Error */

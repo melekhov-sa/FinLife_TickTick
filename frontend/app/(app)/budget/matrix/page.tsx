@@ -97,7 +97,7 @@ function PlanEditModal({
   const { data: closureData } = useQuery<{ closed: boolean }>({
     queryKey: ["budget-closure", closureType, closureId, target.year, target.month],
     queryFn: async () => {
-      const all = await api.get<{ entity_type: string; entity_id: number; year: number; month: number }[]>("/api/v2/budget/closures");
+      const all = await api.get<Schemas["BudgetClosureOut"][]>("/api/v2/budget/closures");
       return { closed: all.some((c) => c.entity_type === closureType && c.entity_id === closureId && c.year === target.year && c.month === target.month) };
     },
     enabled: showClose,
@@ -116,7 +116,7 @@ function PlanEditModal({
   });
 
   // ── Подсказка плана: типичная сумма по истории (вес по похожести) ──────────
-  const { data: suggestData } = useQuery<{ suggestion: number | null; months: number }>({
+  const { data: suggestData } = useQuery<Schemas["PlanSuggestionOut"]>({
     queryKey: ["plan-suggestion", target.categoryId, target.kind],
     queryFn: () => api.get(`/api/v2/budget/plan-suggestion?category_id=${target.categoryId}&kind=${target.kind}`),
     enabled: !target.goalId && (target.kind === "EXPENSE" || target.kind === "INCOME"),
@@ -2420,7 +2420,7 @@ export default function BudgetMatrixPage() {
   setSingleMonthAsCurrent(periods.length === 1);
 
   // Закрытые статьи/цели на период — «больше сюда не потрачу/не отложу»
-  const { data: closuresData } = useQuery<{ entity_type: string; entity_id: number; year: number; month: number }[]>({
+  const { data: closuresData } = useQuery<Schemas["BudgetClosureOut"][]>({
     queryKey: ["budget-closures"],
     queryFn: () => api.get("/api/v2/budget/closures"),
     staleTime: 30_000,

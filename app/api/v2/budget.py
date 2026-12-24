@@ -170,7 +170,46 @@ def jsonable_matrix(obj):
     return obj
 
 
-@router.get("/budget")
+# ── Бюджет месяца (страница «Бюджет», бот /budget) ────────────────────────────
+
+class PlanFact(BaseModel):
+    plan: float
+    fact: float
+
+
+class MonthBudgetRow(BaseModel):
+    category_id: int | None  # None — строка «Прочие доходы/расходы»
+    title: str
+    depth: int  # 1 — подстатья
+    parent_id: int | None
+    plan: float
+    fact: float
+
+
+class MonthGoalRow(BaseModel):
+    goal_id: int
+    title: str
+    plan: float
+    fact: float
+    is_computed: bool  # план подставлен накопительным планом, а не вписан руками
+
+
+class MonthBudgetOut(BaseModel):
+    year: int
+    month: int
+    period_label: str
+    income_total: PlanFact
+    expense_total: PlanFact
+    income_rows: list[MonthBudgetRow]
+    expense_rows: list[MonthBudgetRow]
+    # Накопления: «Отложить» и «Взять из отложенного»; в результат месяца не входят
+    saving_total: PlanFact
+    saving_rows: list[MonthGoalRow]
+    withdrawal_total: PlanFact
+    withdrawal_rows: list[MonthGoalRow]
+
+
+@router.get("/budget", response_model=MonthBudgetOut)
 def budget_summary(
     request: Request,
     year: int | None = Query(None, ge=1970, le=2100),
@@ -482,7 +521,14 @@ def toggle_goal_visibility(body: ToggleGoalVisibilityBody, request: Request, db:
 
 # ── Закрытие статьи/цели на период ──────────────────────────────────────────
 
-@router.get("/budget/closures")
+class BudgetClosureOut(BaseModel):
+    entity_type: Literal["category", "goal", "withdrawal"]
+    entity_id: int
+    year: int
+    month: int
+
+
+@router.get("/budget/closures", response_model=list[BudgetClosureOut])
 def list_closures(request: Request, db: Session = Depends(get_db)):
     """Все закрытые (статья/цель × месяц) для аккаунта. Их немного."""
     from app.infrastructure.db.models import BudgetPeriodClosure
@@ -532,7 +578,26 @@ def toggle_closure(body: ClosureToggleBody, request: Request, db: Session = Depe
 
 # ── Подсказка плана: типичная сумма (вес по похожести, устойчиво к выбросам) ─
 
-@router.get("/budget/other-breakdown")
+class OtherBreakdownRow(BaseModel):
+    category_id: int | None  # None — операции без статьи
+    title: str
+    plan: float
+    plan_manual: float
+    plan_planned: float
+    fact: float
+    is_hidden: bool
+    is_archived: bool
+    is_system: bool  # сама «Прочие»: сайт не пишет её имя дважды
+
+
+class OtherBreakdownOut(BaseModel):
+    kind: Literal["INCOME", "EXPENSE"]
+    year: int
+    month: int
+    rows: list[OtherBreakdownRow]
+
+
+@router.get("/budget/other-breakdown", response_model=OtherBreakdownOut)
 def other_breakdown(
     request: Request,
     kind: str = Query(..., pattern="^(INCOME|EXPENSE)$"),
@@ -589,11 +654,16 @@ def other_breakdown(
     }
 
 
-@router.get("/budget/plan-suggestion")
+class PlanSuggestionOut(BaseModel):
+    suggestion: int | None  # типичная сумма; None — истории нет
+    months: int  # по скольким месяцам посчитано
+
+
+@router.get("/budget/plan-suggestion", response_model=PlanSuggestionOut)
 def plan_suggestion(
     request: Request,
     category_id: int = Query(...),
-    kind: str = Query("EXPENSE"),
+    kind: str = Query("EXPENSE", pattern="^(INCOME|EXPENSE)$"),
     db: Session = Depends(get_db),
 ):
     """Типичный факт по статье за 6 закрытых месяцев.

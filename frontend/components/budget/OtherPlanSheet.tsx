@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Archive } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { api } from "@/lib/api";
+import type { Schemas } from "@/types/contract";
 
 /**
  * Что спрятано в строке «Прочие».
@@ -26,17 +27,7 @@ export interface OtherPlanTarget {
   periodLabel: string;
 }
 
-interface Row {
-  category_id: number;
-  title: string;
-  plan: number;
-  plan_manual: number;
-  plan_planned: number;
-  fact: number;
-  is_hidden: boolean;
-  is_archived: boolean;
-  is_system: boolean;
-}
+type Row = Schemas["OtherBreakdownRow"];
 
 function money(n: number): string {
   return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(n);
@@ -60,7 +51,7 @@ export function OtherPlanSheet({
   const { data, isLoading } = useQuery<{ rows: Row[] }>({
     queryKey: ["other-breakdown", target?.kind, target?.year, target?.month],
     queryFn: () =>
-      api.get<{ rows: Row[] }>(
+      api.get<Schemas["OtherBreakdownOut"]>(
         `/api/v2/budget/other-breakdown?kind=${target!.kind}` +
           `&year=${target!.year}&month=${target!.month}`,
       ),
@@ -132,7 +123,7 @@ export function OtherPlanSheet({
                   const share = factTotal > 0 ? r.fact / factTotal : 0;
                   return (
                     <div
-                      key={r.category_id}
+                      key={r.category_id ?? "uncategorized"}
                       className="px-3 py-2.5"
                       style={{ borderTop: i > 0 ? "1px solid var(--app-border)" : undefined }}
                     >

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { WalletItem, FinCategoryItem, SubscriptionItem, BudgetRow } from "@/types/api";
+import type { WalletItem, FinCategoryItem, SubscriptionItem } from "@/types/api";
 import { Select } from "@/components/ui/Select";
 import type { SelectOption } from "@/components/ui/Select";
 import { clsx } from "clsx";
@@ -207,7 +207,7 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   });
 
   const budgetNow = new Date();
-  const { data: budgetData } = useQuery<{ expense_rows: BudgetRow[] }>({
+  const { data: budgetData } = useQuery<Pick<Schemas["MonthBudgetOut"], "expense_rows">>({
     queryKey: ["budget", budgetNow.getFullYear(), budgetNow.getMonth() + 1],
     queryFn: () =>
       api.get(`/api/v2/budget?year=${budgetNow.getFullYear()}&month=${budgetNow.getMonth() + 1}`),
@@ -248,16 +248,19 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
 
   const limitWarning = useMemo(() => {
     if (opType !== "EXPENSE" || !categoryId || !budgetData?.expense_rows) return null;
+    // Строки /budget плоские (plan/fact за месяц). Раньше тут читалось
+    // row.total — поля матрицы, которого в этом ответе нет, и
+    // предупреждение о превышении плана не показывалось ни разу.
     const row = budgetData.expense_rows.find((r) => r.category_id === Number(categoryId));
-    if (!row || !row.total?.plan) return null;
+    if (!row || !row.plan) return null;
     const amountVal = parseFloat(amount);
     if (isNaN(amountVal) || amountVal <= 0) return null;
-    const projectedFact = row.total.fact + amountVal;
-    if (projectedFact <= row.total.plan) return null;
+    const projectedFact = row.fact + amountVal;
+    if (projectedFact <= row.plan) return null;
     return {
-      plan: row.total.plan,
-      fact: row.total.fact,
-      overBy: projectedFact - row.total.plan,
+      plan: row.plan,
+      fact: row.fact,
+      overBy: projectedFact - row.plan,
     };
   }, [opType, categoryId, amount, budgetData]);
 

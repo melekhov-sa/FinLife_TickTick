@@ -162,3 +162,56 @@ def test_year_grain_passes_the_model_too(client, home_group):
 def test_finer_grain_than_the_base_falls_back_to_month(client, home_group):
     """Основа бюджета — месяц: неделю ручка сворачивает в месяц, не падает."""
     assert _get(client, "grain=week&range_count=2&year=2026&month=1")["grain"] == "month"
+
+
+# ── Бюджет месяца и соседние ручки страницы ─────────────────────────────────
+
+def test_month_budget(client, home_group):
+    resp = client.get("/api/v2/budget?year=2026&month=1")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["period_label"] == "Январь 2026"
+    assert data["income_total"] == {"plan": 0.0, "fact": 50000.0}
+    rows = {r["title"]: r for r in data["expense_rows"]}
+    assert rows["Дом"]["fact"] == 4000.0
+    assert rows["Коммуналка"]["depth"] == 1
+    assert rows["Коммуналка"]["parent_id"] == 5
+    assert data["saving_rows"] == [] and data["withdrawal_rows"] == []
+    assert data["saving_total"] == {"plan": 0.0, "fact": 0.0}
+
+
+def test_closures_roundtrip(client, home_group):
+    assert client.get("/api/v2/budget/closures").json() == []
+    body = {"entity_type": "category", "entity_id": 6, "year": 2026, "month": 1, "closed": True}
+    assert client.post("/api/v2/budget/closures/toggle", json=body).status_code == 200
+    assert client.get("/api/v2/budget/closures").json() == [
+        {"entity_type": "category", "entity_id": 6, "year": 2026, "month": 1},
+    ]
+
+
+def test_other_breakdown_names_uncategorized(client, home_group, db_session):
+    _tx(db_session, 50, "EXPENSE", "700", None, 20)
+    db_session.flush()
+    resp = client.get("/api/v2/budget/other-breakdown?kind=EXPENSE&year=2026&month=1")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["kind"] == "EXPENSE"
+    loose = next(r for r in data["rows"] if r["category_id"] is None)
+    assert loose["title"] == "Без статьи"
+    assert loose["fact"] == 700.0
+    assert loose["is_system"] is False
+
+
+def test_plan_suggestion_prefers_the_repeating_sum(client, home_group, db_session):
+    for tx_id, amount, month in ((61, "10000", 10), (62, "10500", 11), (63, "30000", 12)):
+        db_session.add(TransactionFeed(
+            transaction_id=tx_id, account_id=ACCT, operation_type="EXPENSE",
+            amount=Decimal(amount), currency="RUB", wallet_id=1, category_id=3,
+            description="еда", occurred_at=datetime(2025, month, 10, 9, 0, tzinfo=timezone.utc),
+        ))
+    db_session.flush()
+    resp = client.get("/api/v2/budget/plan-suggestion?category_id=3&kind=EXPENSE")
+    assert resp.status_code == 200, resp.text
+    # 10000 и 10500 похожи (±15%) и весят по 2, разовый скачок 30000 — 1
+    assert resp.json() == {"suggestion": 14200, "months": 3}
+    assert client.get("/api/v2/budget/plan-suggestion?category_id=3&kind=X").status_code == 422

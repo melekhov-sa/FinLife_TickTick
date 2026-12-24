@@ -4,16 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { usePrimaryCurrency, CURRENCY_SYM } from "../usePrimaryCurrency";
 import type { WidgetProps } from "../types";
+import type { Schemas } from "@/types/contract";
 
-interface BudgetRow { category_id: number | null; title: string; depth: number; plan: number; fact: number; }
-interface BudgetTotal { plan: number; fact: number; }
-interface BudgetResponse {
-  period_label: string;
-  income_total: BudgetTotal;
-  expense_total: BudgetTotal;
-  income_rows: BudgetRow[];
-  expense_rows: BudgetRow[];
-}
+type BudgetResponse = Pick<
+  Schemas["MonthBudgetOut"],
+  "period_label" | "income_total" | "expense_total" | "income_rows" | "expense_rows"
+>;
 
 function fmt(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}М`;

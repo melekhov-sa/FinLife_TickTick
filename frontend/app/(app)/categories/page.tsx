@@ -567,14 +567,16 @@ export default function CategoriesPage() {
 
   // Факт текущего месяца по категориям — полезная цифра справа в строке
   const now = new Date();
-  const { data: budgetMonthData } = useQuery<{ income_lines: { category_id: number | null; fact: number }[]; expense_lines: { category_id: number | null; fact: number }[] }>({
+  // Поля — income_rows/expense_rows: сайт читал income_lines, которых сервер
+  // не присылает, и цифра справа не показывалась никогда.
+  const { data: budgetMonthData } = useQuery<Pick<Schemas["MonthBudgetOut"], "income_rows" | "expense_rows">>({
     queryKey: ["budget", now.getFullYear(), now.getMonth() + 1],
     queryFn: () => api.get(`/api/v2/budget?year=${now.getFullYear()}&month=${now.getMonth() + 1}`),
     staleTime: 60_000,
   });
   const monthFactMap = useMemo(() => {
     const m: Record<number, number> = {};
-    for (const rows of [budgetMonthData?.income_lines, budgetMonthData?.expense_lines]) {
+    for (const rows of [budgetMonthData?.income_rows, budgetMonthData?.expense_rows]) {
       for (const r of rows ?? []) {
         if (r.category_id != null) m[r.category_id] = Number(r.fact) || 0;
       }

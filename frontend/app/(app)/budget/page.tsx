@@ -9,45 +9,14 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { api } from "@/lib/api";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { BudgetCategoryPanel, type BudgetCategoryStats } from "@/components/budget/BudgetCategoryPanel";
+import type { Schemas } from "@/types/contract";
 
-interface BudgetRow {
-  category_id: number | null;
-  title: string;
-  depth: number;
-  parent_id: number | null;
-  plan: number;
-  fact: number;
-}
-
-interface BudgetData {
-  year: number;
-  month: number;
-  period_label: string;
-  income_total: { plan: number; fact: number };
-  expense_total: { plan: number; fact: number };
-  income_rows: BudgetRow[];
-  expense_rows: BudgetRow[];
-  /** Накопления: «Отложить» и «Взять из отложенного». В результат месяца
-   *  не входят — он остаётся доходами минус расходами.
-   *
-   *  Необязательные: раздел появился в API позже остальных, и бэкенд
-   *  постарее этих полей не отдаёт вовсе. Так было после деплоя, где
-   *  фронт обновился, а бэкенд остался прежним, — и чтение `.length`
-   *  у `undefined` роняло всю страницу бюджета. */
-  saving_total?: { plan: number; fact: number };
-  saving_rows?: GoalRow[];
-  withdrawal_total?: { plan: number; fact: number };
-  withdrawal_rows?: GoalRow[];
-}
-
-interface GoalRow {
-  goal_id: number;
-  title: string;
-  plan: number;
-  fact: number;
-  /** План подставлен накопительным планом, а не вписан руками. */
-  is_computed?: boolean;
-}
+type BudgetRow = Schemas["MonthBudgetRow"];
+/** Накопления (saving_*, withdrawal_*) в результат месяца не входят.
+ *  Обращения к ним остаются через `?.`: при выкладке фронт может на минуту
+ *  обогнать бэкенд, а старый бэкенд этих полей не отдавал. */
+type BudgetData = Schemas["MonthBudgetOut"];
+type GoalRow = Schemas["MonthGoalRow"];
 
 interface BudgetStatsData {
   kpi: {
