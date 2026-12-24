@@ -28,6 +28,7 @@ NOTIF_KINDS: list[tuple[str, str]] = [
     ("task_reminder", "Напоминания: задачи"),
     ("event_reminder", "Напоминания: события"),
     ("habit_reminder", "Напоминания: привычки"),
+    ("habit_streak", "Серия привычки под угрозой (вечером)"),
     ("hourly_pending", "Почасовая сводка «не выполнено»"),
     ("PAYMENT_DUE_TOMORROW", "Плановый платёж завтра"),
     ("TASK_OVERDUE", "Просроченные задачи"),
