@@ -5114,6 +5114,46 @@ export interface components {
              */
             note: string;
         };
+        /** DebtOut */
+        DebtOut: {
+            /** Debt Id */
+            debt_id: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "LENT" | "BORROWED";
+            /** Counterparty */
+            counterparty: string;
+            /** Contact Id */
+            contact_id: number | null;
+            /** Amount */
+            amount: number;
+            /** Paid */
+            paid: number;
+            /** Remaining */
+            remaining: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Opened Date
+             * Format: date
+             */
+            opened_date: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Note */
+            note: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OPEN" | "CLOSED";
+            /** Overdue */
+            overdue: boolean;
+            /** Payments */
+            payments: components["schemas"]["DebtPaymentOut"][];
+        };
         /** DebtPatch */
         DebtPatch: {
             /** Counterparty */
@@ -5126,6 +5166,38 @@ export interface components {
             due_date?: string | null;
             /** Note */
             note?: string | null;
+        };
+        /** DebtPaymentOut */
+        DebtPaymentOut: {
+            /** Payment Id */
+            payment_id: number;
+            /** Amount */
+            amount: number;
+            /**
+             * Paid Date
+             * Format: date
+             */
+            paid_date: string;
+            /** Note */
+            note: string;
+            /** From Operation */
+            from_operation: boolean;
+        };
+        /** DebtTotals */
+        DebtTotals: {
+            /** Lent */
+            lent: number;
+            /** Borrowed */
+            borrowed: number;
+        };
+        /** DebtsPage */
+        DebtsPage: {
+            /** Totals */
+            totals: {
+                [key: string]: components["schemas"]["DebtTotals"];
+            };
+            /** Items */
+            items: components["schemas"]["DebtOut"][];
         };
         /** DigestDetail */
         DigestDetail: {
@@ -9938,7 +10010,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DebtsPage"];
                 };
             };
             /** @description Validation Error */

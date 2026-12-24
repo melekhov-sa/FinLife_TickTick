@@ -32,15 +32,10 @@ import type { Schemas } from "@/types/contract";
 type OpType = "INCOME" | "EXPENSE" | "TRANSFER";
 
 /** Открытый долг — для выбора в операции «Возврат / Получение долга». */
-interface DebtOption {
-  debt_id: number;
-  direction: "LENT" | "BORROWED";
-  counterparty: string;
-  remaining: number;
-  currency: string;
-  due_date: string | null;
-  status: "OPEN" | "CLOSED";
-}
+type DebtOption = Pick<
+  Schemas["DebtOut"],
+  "debt_id" | "direction" | "counterparty" | "remaining" | "currency" | "due_date" | "status"
+>;
 
 /**
  * Предопределённые статьи для операций по долгу. Названия совпадают с

@@ -2020,7 +2020,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/DebtsPage"
+        }
        }
       }
      },
@@ -15407,6 +15409,111 @@
     ],
     "title": "DebtIn"
    },
+   "DebtOut": {
+    "properties": {
+     "debt_id": {
+      "type": "integer",
+      "title": "Debt Id"
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "LENT",
+       "BORROWED"
+      ],
+      "title": "Direction"
+     },
+     "counterparty": {
+      "type": "string",
+      "title": "Counterparty"
+     },
+     "contact_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Id"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "paid": {
+      "type": "number",
+      "title": "Paid"
+     },
+     "remaining": {
+      "type": "number",
+      "title": "Remaining"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "opened_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Opened Date"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "OPEN",
+       "CLOSED"
+      ],
+      "title": "Status"
+     },
+     "overdue": {
+      "type": "boolean",
+      "title": "Overdue"
+     },
+     "payments": {
+      "items": {
+       "$ref": "#/components/schemas/DebtPaymentOut"
+      },
+      "type": "array",
+      "title": "Payments"
+     }
+    },
+    "type": "object",
+    "required": [
+     "debt_id",
+     "direction",
+     "counterparty",
+     "contact_id",
+     "amount",
+     "paid",
+     "remaining",
+     "currency",
+     "opened_date",
+     "due_date",
+     "note",
+     "status",
+     "overdue",
+     "payments"
+    ],
+    "title": "DebtOut"
+   },
    "DebtPatch": {
     "properties": {
      "counterparty": {
@@ -15467,6 +15574,82 @@
     },
     "type": "object",
     "title": "DebtPatch"
+   },
+   "DebtPaymentOut": {
+    "properties": {
+     "payment_id": {
+      "type": "integer",
+      "title": "Payment Id"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "paid_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Paid Date"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     },
+     "from_operation": {
+      "type": "boolean",
+      "title": "From Operation"
+     }
+    },
+    "type": "object",
+    "required": [
+     "payment_id",
+     "amount",
+     "paid_date",
+     "note",
+     "from_operation"
+    ],
+    "title": "DebtPaymentOut"
+   },
+   "DebtTotals": {
+    "properties": {
+     "lent": {
+      "type": "number",
+      "title": "Lent"
+     },
+     "borrowed": {
+      "type": "number",
+      "title": "Borrowed"
+     }
+    },
+    "type": "object",
+    "required": [
+     "lent",
+     "borrowed"
+    ],
+    "title": "DebtTotals"
+   },
+   "DebtsPage": {
+    "properties": {
+     "totals": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/DebtTotals"
+      },
+      "type": "object",
+      "title": "Totals"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/DebtOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "totals",
+     "items"
+    ],
+    "title": "DebtsPage"
    },
    "DigestDetail": {
     "properties": {

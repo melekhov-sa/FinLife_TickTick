@@ -26,36 +26,8 @@ import type { Schemas } from "@/types/contract";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface DebtPayment {
-  payment_id: number;
-  amount: number;
-  paid_date: string;
-  note: string;
-  /** Платёж пришёл из расхода/дохода — снимается только отменой операции */
-  from_operation?: boolean;
-}
-
-interface Debt {
-  debt_id: number;
-  direction: "LENT" | "BORROWED";
-  counterparty: string;
-  contact_id: number | null;
-  amount: number;
-  paid: number;
-  remaining: number;
-  currency: string;
-  opened_date: string;
-  due_date: string | null;
-  note: string;
-  status: "OPEN" | "CLOSED";
-  overdue: boolean;
-  payments: DebtPayment[];
-}
-
-interface DebtsResponse {
-  totals: Record<string, { lent: number; borrowed: number }>;
-  items: Debt[];
-}
+type Debt = Schemas["DebtOut"];
+type DebtsResponse = Schemas["DebtsPage"];
 
 type Contact = Schemas["ContactItem"];
 

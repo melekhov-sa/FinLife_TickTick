@@ -5,13 +5,14 @@ GET    /api/v2/debts                       — список + итоги «мн�
 POST   /api/v2/debts                       — создать долг
 PATCH  /api/v2/debts/{id}                  — изменить поля
 DELETE /api/v2/debts/{id}                  — удалить (с платежами)
-POST   /api/v2/debts/{id}/payments         — частичный возврат (авто-закрытие при полном)
 DELETE /api/v2/debts/{id}/payments/{pid}   — удалить платёж (переоткрывает при недоплате)
+Возврат по долгу заводится только операцией (расход/доход с debt_id).
 POST   /api/v2/debts/{id}/close            — закрыть вручную (простить остаток)
 POST   /api/v2/debts/{id}/reopen           — переоткрыть
 """
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -45,6 +46,41 @@ class DebtPatch(BaseModel):
     amount: str | None = None
     due_date: str | None = None    # "" = убрать срок
     note: str | None = None
+
+
+class DebtPaymentOut(BaseModel):
+    payment_id: int
+    amount: float
+    paid_date: date
+    note: str
+    from_operation: bool  # пришёл из расхода/дохода — снимается только отменой операции
+
+
+class DebtOut(BaseModel):
+    debt_id: int
+    direction: Literal["LENT", "BORROWED"]
+    counterparty: str
+    contact_id: int | None
+    amount: float
+    paid: float
+    remaining: float
+    currency: str
+    opened_date: date
+    due_date: date | None
+    note: str
+    status: Literal["OPEN", "CLOSED"]
+    overdue: bool
+    payments: list[DebtPaymentOut]
+
+
+class DebtTotals(BaseModel):
+    lent: float
+    borrowed: float
+
+
+class DebtsPage(BaseModel):
+    totals: dict[str, DebtTotals]  # по валютам, только открытые долги
+    items: list[DebtOut]
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -128,7 +164,7 @@ def _serialize(d: DebtModel, paid: Decimal, payments: list[DebtPaymentModel] | N
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
-@router.get("")
+@router.get("", response_model=DebtsPage)
 def list_debts(
     request: Request,
     status: str = Query("OPEN"),  # OPEN | CLOSED | ALL

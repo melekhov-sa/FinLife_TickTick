@@ -66,7 +66,6 @@ UNTYPED_GET = {
     "/api/v2/budget/closures",
     "/api/v2/budget/other-breakdown",
     "/api/v2/budget/plan-suggestion",
-    "/api/v2/debts",
     "/api/v2/event-templates",
     "/api/v2/events/{event_id}",
     "/api/v2/events/{event_id}/recurrence",
