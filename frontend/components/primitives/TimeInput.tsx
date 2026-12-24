@@ -203,7 +203,7 @@ export function TimeInput({
             placeholder="16:50"
             className="flex-1 h-12 px-3 rounded-xl border text-center text-[22px] font-semibold tabular-nums outline-none focus:border-[var(--app-accent)] focus:ring-2 focus:ring-[var(--app-accent)]"
             style={{
-              background: "var(--app-bg)",
+              background: "var(--app-card-bg)",
               borderColor: manual && !isValidTime(manual) && manual.length >= 5 ? "#ef4444" : "var(--app-border)",
               color: "var(--t-primary)",
             }}

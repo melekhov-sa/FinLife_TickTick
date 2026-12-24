@@ -256,7 +256,7 @@ function QuickAddInner() {
             placeholder={"Например: Магнит 1800, кофе 220, такси 640\nили: вчера озон 4200\nили вставь SMS банка"}
             className="w-full resize-y rounded-xl border p-3 text-[14px] outline-none focus:ring-2"
             style={{
-              background: "var(--app-bg)",
+              background: "var(--app-card-bg)",
               borderColor: "var(--app-border)",
               color: "var(--t-primary)",
             }}
@@ -629,7 +629,7 @@ function RulesTab({ cats }: { cats: FinCategoryItem[] }) {
             value={r.category_id ?? ""}
             onChange={(e) => e.target.value && changeCategory(r.id, Number(e.target.value))}
             className="ml-auto rounded-lg border px-2 py-1 text-[12px] max-w-[45%]"
-            style={{ background: "var(--app-bg)", borderColor: "var(--app-border)", color: "var(--t-primary)" }}
+            style={{ background: "var(--app-card-bg)", borderColor: "var(--app-border)", color: "var(--t-primary)" }}
           >
             <option value="">Категория…</option>
             {expenseCats.map((c) => (

@@ -136,7 +136,7 @@ export default function ActualizePage() {
                             type="number"
                             value={prices[item.id] ?? ""}
                             onChange={e => handleChange(item.id, e.target.value)}
-                            className="w-28 text-right text-sm font-semibold rounded-lg border border-[var(--app-border)] bg-[var(--app-bg)] px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] focus:ring-opacity-30 tabular-nums"
+                            className="w-28 text-right text-sm font-semibold rounded-lg border border-[var(--app-border)] bg-[var(--app-card-bg)] px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] focus:ring-opacity-30 tabular-nums"
                           />
                           <span className="text-sm text-[var(--t-muted)]">₽</span>
                         </div>

@@ -207,7 +207,7 @@ function PlanEditModal({
           onKeyDown={(e) => { if (e.key === "Enter") handleSave(); }}
           placeholder="0"
           className="w-full px-3 h-10 text-base rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] transition-colors tabular-nums"
-          style={{ background: "var(--app-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}
+          style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}
         />
         {(target.plannedAmount ?? 0) > 0 && (
           <p className="text-[11px] mt-1.5 tabular-nums" style={{ color: "var(--t-faint)" }}>
@@ -319,7 +319,7 @@ function PlanEditModal({
           placeholder="Необязательно"
           rows={2}
           className="w-full px-3 py-2 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] transition-colors resize-none"
-          style={{ background: "var(--app-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}
+          style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}
         />
 
         <div className="mt-3 py-1.5 space-y-2">
@@ -354,7 +354,7 @@ function PlanEditModal({
               onChange={(e) => { setCopyCount(e.target.value.replace(/[^0-9]/g, "")); }}
               onFocus={() => { setCopyN(true); setCopyForward(false); }}
               className="w-14 px-2 h-8 text-[13px] text-center rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] tabular-nums"
-              style={{ background: "var(--app-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}
+              style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}
             />
             <span className="text-[13px]" style={{ color: "var(--t-secondary)" }}>мес. вперёд</span>
           </div>

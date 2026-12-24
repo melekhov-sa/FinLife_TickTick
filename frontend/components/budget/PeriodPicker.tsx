@@ -117,12 +117,12 @@ export function PeriodPicker({ value, onChange, label }: {
         <div className="flex items-center gap-2">
           <select value={cYear} onChange={e => setCYear(+e.target.value)}
             className="h-8 px-2 rounded-lg text-[12px] flex-1"
-            style={{ background: "var(--app-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}>
+            style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}>
             {[cy-3,cy-2,cy-1,cy,cy+1,cy+2].map(y => <option key={y} value={y}>{y}</option>)}
           </select>
           <select value={cMonth} onChange={e => setCMonth(+e.target.value)}
             className="h-8 px-2 rounded-lg text-[12px] flex-1"
-            style={{ background: "var(--app-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}>
+            style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}>
             {MONTHS_RU.map((m, i) => <option key={i+1} value={i+1}>{m}</option>)}
           </select>
         </div>

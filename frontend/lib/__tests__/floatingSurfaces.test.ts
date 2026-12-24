@@ -52,3 +52,32 @@ describe("фон всплывающих элементов", () => {
     expect(offenders, "поменять фон на var(--app-sheet-bg)").toEqual([]);
   });
 });
+
+// Страж: поле ввода не на фоне страницы. --app-bg — самый тёмный слой (местами
+// градиент): в окне или карточке поле на нём выглядело чёрной дырой — так было
+// в окне клетки бюджета (сумма, комментарий), выборе периода, вводе времени.
+// Фон поля — var(--app-card-bg), как у Input из дизайн-системы.
+function fieldOnPageBg(source: string): number[] {
+  const lines: number[] = [];
+  const re = /var\(--app-bg\)/g;
+  for (let m = re.exec(source); m; m = re.exec(source)) {
+    const tag = source.slice(source.lastIndexOf("<", m.index), m.index);
+    if (/^<(input|select|textarea)\b/.test(tag)) lines.push(source.slice(0, m.index).split("\n").length);
+  }
+  return lines;
+}
+
+describe("фон полей ввода", () => {
+  it("эвристика ловит поле на фоне страницы и пропускает обёртку", () => {
+    expect(fieldOnPageBg(`<input\n  className="h-10"\n  style={{ background: "var(--app-bg)" }} />`)).toEqual([3]);
+    expect(fieldOnPageBg(`<textarea style={{ background: "var(--app-bg)" }} />`)).toEqual([1]);
+    expect(fieldOnPageBg(`<div style={{ background: "var(--app-bg)" }}><input /></div>`)).toEqual([]);
+  });
+
+  it("поля — не на --app-bg", () => {
+    const offenders = DIRS.flatMap((d) => tsxFiles(join(ROOT, d))).flatMap((file) =>
+      fieldOnPageBg(readFileSync(file, "utf8")).map((line) => `${relative(ROOT, file)}:${line}`),
+    );
+    expect(offenders, "фон поля — var(--app-card-bg)").toEqual([]);
+  });
+});
