@@ -15,6 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_work_category
 from app.api.v2.parsing import parse_date, parse_time
 from app.application.occurrence_generator import OccurrenceGenerator
 from app.infrastructure.db.models import EventOccurrenceModel, CalendarEventModel, WorkCategory
@@ -127,7 +128,10 @@ def get_events(
     cat_ids = {e.category_id for e in events_map.values() if e.category_id}
     cats: dict[int, WorkCategory] = {}
     if cat_ids:
-        rows = db.query(WorkCategory).filter(WorkCategory.category_id.in_(cat_ids)).all()
+        rows = db.query(WorkCategory).filter(
+            WorkCategory.category_id.in_(cat_ids),
+            WorkCategory.account_id == user_id,
+        ).all()
         cats = {c.category_id: c for c in rows}
 
     result = []
@@ -224,6 +228,25 @@ class CreateEventRequest(BaseModel):
     reminder_offset: int | None = None
 
 
+def _fallback_work_category(db: Session, user_id: int) -> int:
+    """Своя категория для события, когда её не выбрали."""
+    def first_own():
+        return (
+            db.query(WorkCategory)
+            .filter(WorkCategory.account_id == user_id)
+            .order_by(WorkCategory.is_archived, WorkCategory.category_id)
+            .first()
+        )
+    cat = first_own()
+    if cat is None:
+        from app.api.v2.tasks import _seed_system_work_categories
+        _seed_system_work_categories(db, user_id)
+        cat = first_own()
+    if cat is None:
+        raise HTTPException(status_code=400, detail="Сначала создайте категорию")
+    return cat.category_id
+
+
 @router.post("/events", status_code=201)
 def create_event(body: CreateEventRequest, request: Request, db: Session = Depends(get_db)):
     from app.application.events import (
@@ -233,14 +256,14 @@ def create_event(body: CreateEventRequest, request: Request, db: Session = Depen
     if not body.title.strip():
         raise HTTPException(status_code=400, detail="Название не может быть пустым")
 
-    # Validate category
+    # Категория — только своя. Не выбрана — первая своя (активная, иначе
+    # любая); своих нет вовсе — заводим системные. Раньше запасным было
+    # «category_id = 1», то есть чужая категория первого пользователя.
     cat_id = body.category_id
-    if not cat_id:
-        cat = db.query(WorkCategory).filter(
-            WorkCategory.account_id == user_id,
-            WorkCategory.is_archived == False,  # noqa: E712
-        ).first()
-        cat_id = cat.category_id if cat else 1
+    if cat_id:
+        own_work_category(db, user_id, cat_id)
+    else:
+        cat_id = _fallback_work_category(db, user_id)
 
     # Validate end_date >= start_date
     if body.end_date and body.start_date:
@@ -360,7 +383,9 @@ def update_occurrence(
         evt.title = body.title.strip()
     if "description" in fields:
         evt.description = body.description or None
-    if "category_id" in fields:
+    if "category_id" in fields and body.category_id is not None:
+        # без категории событие быть не может (колонка NOT NULL)
+        own_work_category(db, user_id, body.category_id)
         evt.category_id = body.category_id
     if "start_date" in fields and body.start_date:
         occ.start_date = parse_date(body.start_date, "дата")
@@ -517,7 +542,10 @@ def list_event_templates(request: Request, db: Session = Depends(get_db)):
     cat_ids = {ev.category_id for ev in events if ev.category_id}
     cats: dict[int, WorkCategory] = {}
     if cat_ids:
-        rows = db.query(WorkCategory).filter(WorkCategory.category_id.in_(cat_ids)).all()
+        rows = db.query(WorkCategory).filter(
+            WorkCategory.category_id.in_(cat_ids),
+            WorkCategory.account_id == user_id,
+        ).all()
         cats = {c.category_id: c for c in rows}
 
     # Load recurrence rules
@@ -617,7 +645,10 @@ def get_event(event_id: int, request: Request, db: Session = Depends(get_db)):
     ev = db.query(CalendarEventModel).filter_by(event_id=event_id, account_id=user_id).first()
     if not ev:
         raise HTTPException(status_code=404, detail="Событие не найдено")
-    cat = db.query(WorkCategory).filter_by(category_id=ev.category_id).first() if ev.category_id else None
+    cat = (
+        db.query(WorkCategory).filter_by(category_id=ev.category_id, account_id=user_id).first()
+        if ev.category_id else None
+    )
     return {
         "event_id": ev.event_id,
         "title": ev.title,
@@ -644,6 +675,7 @@ def update_event(event_id: int, body: UpdateEventRequest, request: Request, db: 
     if "description" in fields:
         event.description = body.description or None
     if "category_id" in fields and body.category_id is not None:
+        own_work_category(db, user_id, body.category_id)
         event.category_id = body.category_id
     if "completion_mode" in fields and body.completion_mode is not None:
         if body.completion_mode not in COMPLETION_MODES:

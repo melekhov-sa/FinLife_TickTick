@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_fin_category, own_list
 from app.infrastructure.db.models import WalletBalance, CategoryInfo, TransactionFeed, MandatoryCategory
 from app.application.budget_day import BUDGET_DAY
 from app.application.category_suggest import rank_categories
@@ -563,9 +564,13 @@ def list_transactions(
             ))
         else:
             # Include child categories if this is a parent (group) category
-            cat = db.query(CategoryInfo).filter(CategoryInfo.category_id == category_id).first()
+            cat = db.query(CategoryInfo).filter(
+                CategoryInfo.category_id == category_id, CategoryInfo.account_id == user_id,
+            ).first()
             if cat and cat.parent_id is None:
-                child_ids = [c.category_id for c in db.query(CategoryInfo.category_id).filter(CategoryInfo.parent_id == category_id).all()]
+                child_ids = [c.category_id for c in db.query(CategoryInfo.category_id).filter(
+                    CategoryInfo.parent_id == category_id, CategoryInfo.account_id == user_id,
+                ).all()]
                 q = q.filter(TransactionFeed.category_id.in_([category_id] + child_ids))
             else:
                 q = q.filter(TransactionFeed.category_id == category_id)
@@ -611,7 +616,9 @@ def list_transactions(
     cat_ids = {t.category_id for t in transactions if t.category_id}
     cat_map: dict[int, str] = {}
     if cat_ids:
-        cats = db.query(CategoryInfo).filter(CategoryInfo.category_id.in_(cat_ids)).all()
+        cats = db.query(CategoryInfo).filter(
+            CategoryInfo.category_id.in_(cat_ids), CategoryInfo.account_id == user_id,
+        ).all()
         cat_map = {c.category_id: c.title for c in cats}
 
     items = [
@@ -1257,6 +1264,8 @@ def create_transaction(body: CreateTransactionRequest, request: Request, db: Ses
             raise HTTPException(status_code=400, detail="Некорректный формат даты occurred_at")
 
     category_id = body.category_id
+    own_fin_category(db, user_id, category_id)
+    own_list(db, user_id, body.list_id)
 
     # Долг проверяем до создания операции: иначе отказ оставил бы
     # операцию без парного платежа.
@@ -1552,11 +1561,14 @@ def update_transaction(
     if body.wallet_id is not None:
         changes["wallet_id"] = body.wallet_id
     if "category_id" in body.model_fields_set:
+        own_fin_category(db, user_id, body.category_id)
         changes["category_id"] = body.category_id  # None = clear category
     if body.description is not None:
         changes["description"] = body.description
 
     list_id_in_request = "list_id" in body.model_fields_set
+    if list_id_in_request:
+        own_list(db, user_id, body.list_id)
     budget_month_in_request = "budget_month" in body.model_fields_set
 
     if not changes and not list_id_in_request and not budget_month_in_request:

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_fin_categories
 from app.utils.clock import today_local
 
 router = APIRouter()
@@ -335,6 +336,7 @@ def save_budget_plan(body: SaveBudgetPlanRequest, request: Request, db: Session 
     variant = get_active_variant(db, user_id, body.variant_id)
     variant_id = variant.id if variant else None
 
+    own_fin_categories(db, user_id, [l.category_id for l in body.lines])
     lines = [
         {"category_id": l.category_id, "kind": l.kind, "plan_amount": l.plan_amount, "note": l.note}
         for l in body.lines

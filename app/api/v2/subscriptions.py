@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_fin_categories
 from app.infrastructure.db.models import SubscriptionModel, SubscriptionMemberModel, ContactModel
 from app.infrastructure.db.session import get_db
 from app.utils.clock import today_local
@@ -133,6 +134,7 @@ def create_subscription(
 ):
     from app.application.subscriptions import CreateSubscriptionUseCase, SubscriptionValidationError
     user_id = get_user_id(request, db)
+    own_fin_categories(db, user_id, [body.expense_category_id, body.income_category_id])
     try:
         sub_id = CreateSubscriptionUseCase(db).execute(
             account_id=user_id,

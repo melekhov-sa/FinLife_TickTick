@@ -11,7 +11,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from app.infrastructure.db.models import GoalInfo, GoalSavingPlan
+from app.infrastructure.db.models import CategoryInfo, GoalInfo, GoalSavingPlan
 from app.infrastructure.db.session import get_db
 from app.main import app
 
@@ -22,6 +22,10 @@ _NOW = datetime(2026, 1, 1)
 GOAL = 10
 GOAL_ARCHIVED = 11
 GOAL_FOREIGN = 12
+
+# Статья расхода «на покупку в месяц цели»: своя и чужая.
+CATEGORY = 42
+CATEGORY_FOREIGN = 43
 
 # «Сейчас» для расчётов, зависящих от текущего месяца (is_finished,
 # сдвиг ежегодного цикла). Середина 2026-го: окна тестов тогда ещё идут.
@@ -64,6 +68,12 @@ def goals(db):
                  is_system=False, is_archived=False, created_at=_NOW),
     ]
     db.add_all(rows)
+    db.add_all([
+        CategoryInfo(category_id=CATEGORY, account_id=ACCT, title="Одежда", category_type="EXPENSE",
+                     is_system=False, is_archived=False, created_at=_NOW),
+        CategoryInfo(category_id=CATEGORY_FOREIGN, account_id=OTHER, title="Чужая", category_type="EXPENSE",
+                     is_system=False, is_archived=False, created_at=_NOW),
+    ])
     db.flush()
     return rows
 
@@ -559,9 +569,9 @@ class TestTargetMonthFields:
 
     def test_can_set_category_and_clear_it(self, client, goals):
         body = _body()
-        body["expense_category_id"] = 42
+        body["expense_category_id"] = CATEGORY
         created = client.post("/api/v2/goals/saving-plans", json=body).json()
-        assert created["expense_category_id"] == 42
+        assert created["expense_category_id"] == CATEGORY
 
         cleared = client.patch(
             f"/api/v2/goals/saving-plans/{created['id']}",
@@ -572,12 +582,19 @@ class TestTargetMonthFields:
     def test_untouched_category_survives_other_edits(self, client, goals):
         """Правка суммы не должна молча сбрасывать статью."""
         body = _body()
-        body["expense_category_id"] = 42
+        body["expense_category_id"] = CATEGORY
         created = client.post("/api/v2/goals/saving-plans", json=body).json()
         updated = client.patch(
             f"/api/v2/goals/saving-plans/{created['id']}", json={"target_amount": "20000"}
         ).json()
-        assert updated["expense_category_id"] == 42
+        assert updated["expense_category_id"] == CATEGORY
+
+    def test_foreign_category_refused(self, client, goals, db):
+        body = _body()
+        body["expense_category_id"] = CATEGORY_FOREIGN
+        r = client.post("/api/v2/goals/saving-plans", json=body)
+        assert r.status_code == 400, r.text
+        assert db.query(GoalSavingPlan).count() == 0
 
     def test_withdrawal_can_be_switched_off(self, client, goals):
         body = _body()
@@ -592,7 +609,7 @@ class TestContinue:
     def _finished(self, client, amount="10000"):
         body = _body(target_amount=amount, start_month="2026-01", target_month="2026-12")
         body["title"] = "Зимняя куртка"
-        body["expense_category_id"] = 42
+        body["expense_category_id"] = CATEGORY
         return client.post("/api/v2/goals/saving-plans", json=body).json()
 
     def test_creates_next_cycle_with_new_amount(self, client, goals):
@@ -614,7 +631,7 @@ class TestContinue:
             json={"target_amount": "12000", "start_month": "2027-01", "target_month": "2027-12"},
         ).json()
         assert fresh["title"] == "Зимняя куртка"
-        assert fresh["expense_category_id"] == 42
+        assert fresh["expense_category_id"] == CATEGORY
         assert fresh["goal_id"] == GOAL
 
     def test_old_plan_stays_as_history(self, client, goals):

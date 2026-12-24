@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_work_category
 from app.infrastructure.db.session import get_db
 from app.infrastructure.db.models import CounterModel, CounterEntryModel
 from app.application.counters import compute_stats
@@ -119,6 +120,7 @@ def create_counter(
         CounterModel.account_id == user_id
     ).count()
 
+    own_work_category(db, user_id, body.source_category_id)
     counter = CounterModel(
         account_id=user_id,
         title=title,
@@ -151,6 +153,7 @@ def update_counter(
     if body.mode is not None:
         counter.mode = body.mode
     if "source_category_id" in body.model_fields_set:
+        own_work_category(db, user_id, body.source_category_id)
         counter.source_category_id = body.source_category_id
     if body.period_type is not None:
         counter.period_type = body.period_type

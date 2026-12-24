@@ -6,6 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_fin_category
 from app.application.goals import (
     CreateGoalUseCase,
     UpdateGoalUseCase,
@@ -698,6 +699,7 @@ def create_saving_plan(
     except SavingPlanError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+    own_fin_category(db, user_id, body.expense_category_id)
     plan = GoalSavingPlan(
         account_id=user_id,
         goal_id=body.goal_id,
@@ -761,6 +763,7 @@ def update_saving_plan(
     if body.round_to_100 is not None:
         plan.round_to_100 = body.round_to_100
     if "expense_category_id" in body.model_fields_set:
+        own_fin_category(db, user_id, body.expense_category_id)
         plan.expense_category_id = body.expense_category_id
 
     db.commit()

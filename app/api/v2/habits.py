@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_work_category
 from app.api.v2.parsing import parse_date, parse_time
 from app.infrastructure.db.models import HabitModel, WorkCategory, HabitOccurrence
 from app.infrastructure.db.session import get_db
@@ -66,7 +67,9 @@ def get_habits(
     cat_ids = {h.category_id for h in habits if h.category_id}
     cats: dict[int, WorkCategory] = {}
     if cat_ids:
-        rows = db.query(WorkCategory).filter(WorkCategory.category_id.in_(cat_ids)).all()
+        rows = db.query(WorkCategory).filter(
+            WorkCategory.category_id.in_(cat_ids), WorkCategory.account_id == user_id,
+        ).all()
         cats = {c.category_id: c for c in rows}
 
     # Load occurrences for last 14 days (all habits at once)
@@ -220,6 +223,7 @@ def update_habit(habit_id: int, body: UpdateHabitRequest, request: Request, db: 
     if "level" in fields and body.level:
         habit.level = body.level
     if "category_id" in fields:
+        own_work_category(db, user_id, body.category_id)
         habit.category_id = body.category_id
     if "reminder_time" in fields:
         habit.reminder_time = parse_time(body.reminder_time, "напоминание")
@@ -278,6 +282,7 @@ def create_habit(body: CreateHabitRequest, request: Request, db: Session = Depen
     parse_date(start, "начало")
     parse_date(body.active_until, "действует до")
     parse_time(body.reminder_time, "напоминание")
+    own_work_category(db, user_id, body.category_id)
     try:
         habit_id = CreateHabitUseCase(db).execute(
             account_id=user_id,

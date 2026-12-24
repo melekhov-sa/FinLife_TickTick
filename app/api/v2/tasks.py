@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_fin_category, own_list, own_work_category
 from app.api.v2.parsing import parse_date, parse_time
 from app.application.id_sequence import next_entity_id
 from app.domain.recurrence import CHAINABLE_FREQ
@@ -86,7 +87,9 @@ def list_tasks(
     cat_ids = {t.category_id for t in tasks if t.category_id}
     emoji_map: dict[int, str] = {}
     if cat_ids:
-        cats = db.query(WorkCategory).filter(WorkCategory.category_id.in_(cat_ids)).all()
+        cats = db.query(WorkCategory).filter(
+            WorkCategory.category_id.in_(cat_ids), WorkCategory.account_id == user_id,
+        ).all()
         emoji_map = {c.category_id: c.emoji for c in cats if c.emoji}
 
     regular_items = [
@@ -148,7 +151,9 @@ def list_tasks(
     tmpl_cat_ids = {tmpl.category_id for _, tmpl in occ_rows if tmpl.category_id}
     tmpl_emoji_map: dict[int, str] = {}
     if tmpl_cat_ids:
-        tmpl_cats = db.query(WorkCategory).filter(WorkCategory.category_id.in_(tmpl_cat_ids)).all()
+        tmpl_cats = db.query(WorkCategory).filter(
+            WorkCategory.category_id.in_(tmpl_cat_ids), WorkCategory.account_id == user_id,
+        ).all()
         tmpl_emoji_map = {c.category_id: c.emoji for c in tmpl_cats if c.emoji}
 
     occ_items = [
@@ -362,6 +367,9 @@ class CreateTaskRequest(BaseModel):
 def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends(get_db)):
     from app.application.tasks_usecases import CreateTaskUseCase
     user_id = get_user_id(request, db)
+    own_work_category(db, user_id, body.category_id)
+    own_fin_category(db, user_id, body.suggested_expense_category_id)
+    own_list(db, user_id, body.list_id)
 
     if body.mode == "recurring":
         from app.application.task_templates import CreateTaskTemplateUseCase
@@ -551,7 +559,9 @@ def get_task(task_id: int, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Задача не найдена")
     emoji = None
     if task.category_id:
-        cat = db.query(WorkCategory).filter(WorkCategory.category_id == task.category_id).first()
+        cat = db.query(WorkCategory).filter(
+            WorkCategory.category_id == task.category_id, WorkCategory.account_id == user_id,
+        ).first()
         emoji = cat.emoji if cat else None
     tag_ids = [
         row.project_tag_id for row in
@@ -622,8 +632,10 @@ def update_task(task_id: int, body: UpdateTaskRequest, request: Request, db: Ses
             if task.due_date and task.due_kind == "DATETIME":
                 task.due_kind = "DATE"
     if "category_id" in fields:
+        own_work_category(db, user_id, body.category_id)
         task.category_id = body.category_id
     if "list_id" in fields:
+        own_list(db, user_id, body.list_id)
         task.list_id = body.list_id
     db.commit()
     return {"ok": True}
@@ -884,6 +896,7 @@ def create_task_preset(body: CreateTaskPresetRequest, request: Request, db: Sess
     max_order = db.query(func.coalesce(func.max(TaskPresetModel.sort_order), 0)).filter(
         TaskPresetModel.account_id == user_id
     ).scalar()
+    own_work_category(db, user_id, body.default_task_category_id)
     preset = TaskPresetModel(
         account_id=user_id,
         name=body.name.strip(),
@@ -920,6 +933,7 @@ def update_task_preset(preset_id: int, body: UpdateTaskPresetRequest, request: R
     if "description_template" in fields:
         preset.description_template = body.description_template
     if "default_task_category_id" in fields:
+        own_work_category(db, user_id, body.default_task_category_id)
         preset.default_task_category_id = body.default_task_category_id
     if "is_active" in fields:
         preset.is_active = body.is_active
@@ -1016,7 +1030,9 @@ def list_task_templates(request: Request, db: Session = Depends(get_db), archive
     cat_ids = {t.category_id for t in templates if t.category_id}
     emoji_map: dict[int, str] = {}
     if cat_ids:
-        cats = db.query(WorkCategory).filter(WorkCategory.category_id.in_(cat_ids)).all()
+        cats = db.query(WorkCategory).filter(
+            WorkCategory.category_id.in_(cat_ids), WorkCategory.account_id == user_id,
+        ).all()
         emoji_map = {c.category_id: c.emoji for c in cats if c.emoji}
 
     today = today_local()
@@ -1085,9 +1101,10 @@ def update_task_template(
     if "note" in fields:
         template.note = body.note.strip() if body.note else None
     if "category_id" in fields:
+        own_work_category(db, user_id, body.category_id or None)  # 0 — очистить
         template.category_id = body.category_id if body.category_id else None
     if "active_until" in fields:
-        template.active_until = date.fromisoformat(body.active_until) if body.active_until else None
+        template.active_until = parse_date(body.active_until, "действует до")
 
     if ("freq" in fields or "interval" in fields or "anchor" in fields) and template.rule_id:
         rule = db.query(RecurrenceRuleModel).filter(

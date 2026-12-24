@@ -687,7 +687,9 @@ def tasks_overview(request: Request, db: Session = Depends(get_db)):
     cat_ids = [r.category_id for r in cat_raw if r.category_id]
     cats_map: dict = {}
     if cat_ids:
-        cats = db.query(WorkCategory).filter(WorkCategory.category_id.in_(cat_ids)).all()
+        cats = db.query(WorkCategory).filter(
+            WorkCategory.category_id.in_(cat_ids), WorkCategory.account_id == user_id,
+        ).all()
         cats_map = {c.category_id: c for c in cats}
     total_cat = sum(r.cnt for r in cat_raw)
     categories = []

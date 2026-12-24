@@ -967,17 +967,20 @@ class DashboardService:
 
         task_titles = (
             {t.task_id: t.title for t in self.db.query(TaskModel)
-             .filter(TaskModel.task_id.in_(task_ids)).all()}
+             .filter(TaskModel.task_id.in_(task_ids),
+                     TaskModel.account_id == account_id).all()}
             if task_ids else {}
         )
         tmpl_titles = (
             {t.template_id: t.title for t in self.db.query(TaskTemplateModel)
-             .filter(TaskTemplateModel.template_id.in_(tmpl_ids)).all()}
+             .filter(TaskTemplateModel.template_id.in_(tmpl_ids),
+                     TaskTemplateModel.account_id == account_id).all()}
             if tmpl_ids else {}
         )
         habit_map = (
             {h.habit_id: h for h in self.db.query(HabitModel)
-             .filter(HabitModel.habit_id.in_(habit_ids)).all()}
+             .filter(HabitModel.habit_id.in_(habit_ids),
+                     HabitModel.account_id == account_id).all()}
             if habit_ids else {}
         )
 
@@ -1001,17 +1004,20 @@ class DashboardService:
 
         wallet_titles = (
             {w.wallet_id: w.title for w in self.db.query(WalletBalance)
-             .filter(WalletBalance.wallet_id.in_(wallet_ids)).all()}
+             .filter(WalletBalance.wallet_id.in_(wallet_ids),
+                     WalletBalance.account_id == account_id).all()}
             if wallet_ids else {}
         )
         cat_titles = (
             {c.category_id: c.title for c in self.db.query(CategoryInfo)
-             .filter(CategoryInfo.category_id.in_(cat_ids)).all()}
+             .filter(CategoryInfo.category_id.in_(cat_ids),
+                     CategoryInfo.account_id == account_id).all()}
             if cat_ids else {}
         )
         goal_titles = (
             {g.goal_id: g.title for g in self.db.query(GoalInfo)
-             .filter(GoalInfo.goal_id.in_(goal_ids)).all()}
+             .filter(GoalInfo.goal_id.in_(goal_ids),
+                     GoalInfo.account_id == account_id).all()}
             if goal_ids else {}
         )
 

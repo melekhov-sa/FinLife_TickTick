@@ -156,6 +156,17 @@ class CreateCategoryUseCase:
         Returns:
             category_id: ID созданной категории
         """
+        # Родитель — своя статья того же типа (как и при правке): иначе
+        # подстатью можно было повесить под чужую статью.
+        if parent_id is not None:
+            parent = self.db.query(CategoryInfo).filter(
+                CategoryInfo.category_id == parent_id,
+                CategoryInfo.account_id == account_id,
+                CategoryInfo.category_type == category_type,
+            ).first()
+            if not parent:
+                raise CategoryValidationError(f"Родительская категория #{parent_id} не найдена")
+
         category_id = self._generate_category_id()
 
         event_payload = Category.create(

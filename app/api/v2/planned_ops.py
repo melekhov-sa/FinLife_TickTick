@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
+from app.api.v2.ownership import own_fin_category, own_wallets
 from app.api.v2.parsing import parse_amount, parse_date
 from app.application.id_sequence import next_entity_id
 from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel, WalletBalance
@@ -127,7 +128,9 @@ def list_planned_ops(
 
     wallet_map = {}
     if all_wallet_ids:
-        wallets = db.query(WalletBalance).filter(WalletBalance.wallet_id.in_(all_wallet_ids)).all()
+        wallets = db.query(WalletBalance).filter(
+            WalletBalance.wallet_id.in_(all_wallet_ids), WalletBalance.account_id == user_id,
+        ).all()
         wallet_map = {w.wallet_id: w.title for w in wallets}
 
     rule_ids = [t.rule_id for t in templates if t.rule_id]
@@ -254,6 +257,8 @@ def mark_occurrence_done(occurrence_id: int, request: Request, db: Session = Dep
 def create_planned_op(body: PlannedOpCreate, request: Request, db: Session = Depends(get_db)):
     from app.application.occurrence_generator import OccurrenceGenerator
     user_id = get_user_id(request, db)
+    own_wallets(db, user_id, [body.wallet_id, body.destination_wallet_id])
+    own_fin_category(db, user_id, body.category_id)
 
     amount: Decimal | None = None
     if body.amount is not None and body.amount != "":
@@ -326,10 +331,13 @@ def update_planned_op(template_id: int, body: PlannedOpUpdate, request: Request,
     if "active_until" in fields:
         t.active_until = parse_date(body.active_until, "действует до")
     if "wallet_id" in fields:
+        own_wallets(db, user_id, [body.wallet_id])
         t.wallet_id = body.wallet_id
     if "destination_wallet_id" in fields:
+        own_wallets(db, user_id, [body.destination_wallet_id])
         t.destination_wallet_id = body.destination_wallet_id
     if "category_id" in fields:
+        own_fin_category(db, user_id, body.category_id)
         t.category_id = body.category_id
     if "from_goal_id" in fields:
         t.from_goal_id = body.from_goal_id

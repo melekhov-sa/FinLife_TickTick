@@ -214,7 +214,9 @@ def _top_expense_category(db: Session, account_id: int, start_dt, end_dt):
     if not rows:
         return None
     category_id, total = rows[0]
-    cat = db.query(CategoryInfo).filter(CategoryInfo.category_id == category_id).first()
+    cat = db.query(CategoryInfo).filter(
+        CategoryInfo.category_id == category_id, CategoryInfo.account_id == account_id,
+    ).first()
     name = cat.title if cat else "Category #{}".format(category_id)
     return [name, float(total or 0)]
 
