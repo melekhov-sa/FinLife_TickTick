@@ -21,6 +21,21 @@ const eslintConfig = defineConfig([
       "react-hooks/preserve-manual-memoization": "off",
     },
   },
+  // Картинки с чужих и пользовательских адресов (карты Pokémon из внешнего
+  // API, обложки Кинопоиска, загрузки и ссылки в списках) — обычный <img>:
+  // next/image требует заранее известные домены и на незнакомом адресе
+  // ломает страницу, а оптимизатор нагружал бы сервер ради 11 пользователей.
+  {
+    files: [
+      "app/(app)/collection/[[]categoryId]/page.tsx",
+      "app/(app)/lists/[[]id]/page.tsx",
+      "app/(app)/media/page.tsx",
+      "app/share/[[]slug]/page.tsx",
+      "components/collection/ItemFormModal.tsx",
+      "components/modals/MediaModal.tsx",
+    ],
+    rules: { "@next/next/no-img-element": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
