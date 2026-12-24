@@ -12,6 +12,7 @@
 """
 import re
 import urllib.request
+from datetime import timedelta
 from contextlib import ExitStack
 from unittest.mock import patch
 
@@ -224,10 +225,14 @@ def fill_path(path: str, ids: Ids) -> str:
 
 def _query_samples(ids: Ids, q: str) -> dict:
     today = today_local()
+    month_start = today.replace(day=1)
+    next_month = (month_start + timedelta(days=32)).replace(day=1)
     return {
         "year": today.year, "month": today.month, "category_id": ids["category"],
         "kind": "EXPENSE", "goal_id": ids["goal"], "q": q, "media_type": "book",
         "kp_id": 1, "token": "x" * 32,
+        # Период клетки бюджета: [start, end).
+        "start": month_start.isoformat(), "end": next_month.isoformat(),
     }
 
 

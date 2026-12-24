@@ -21,7 +21,7 @@ from app.infrastructure.db.models import (
     TaskReminderModel,
 )
 from app.application.occurrence_dates import OP_OCC_DATE, TASK_OCC_DATE
-from app.application.occurrence_amount import occurrence_amount, series_amount
+from app.application.occurrence_amount import next_amount_change, occurrence_amount, series_amount
 from app.application.prefetch import prefetch_into as _prefetch_into
 
 
@@ -586,6 +586,13 @@ def _query_operation_occurrences(
     return items
 
 
+def _amount_change_meta(change) -> dict | None:
+    """Строка графика сумм для окна платежа: {"effective_from", "amount"}."""
+    if change is None:
+        return None
+    return {"effective_from": change.effective_from.isoformat(), "amount": float(change.amount)}
+
+
 def _op_occ_to_item(occ: OperationOccurrence, tmpl: OperationTemplateModel, today: date, wc_map: dict) -> dict:
     effective_date = occ.display_date or occ.scheduled_date
     amount = occurrence_amount(occ, tmpl)
@@ -608,8 +615,10 @@ def _op_occ_to_item(occ: OperationOccurrence, tmpl: OperationTemplateModel, toda
             "op_kind_label": OP_KIND_LABEL.get(tmpl.kind, tmpl.kind),
             "amount": amount,
             "amount_formatted": "{:,.2f}".format(amount).replace(",", " ") if amount is not None else None,
-            # сумма всех повторов — окно экземпляра подсказывает «обычно …»
-            "template_amount": series_amount(tmpl),
+            # сумма повторов на дату платежа (по графику шаблона) — окно
+            # экземпляра подсказывает «обычно …» и что будет дальше
+            "template_amount": series_amount(tmpl, occ.scheduled_date),
+            "next_amount_change": _amount_change_meta(next_amount_change(tmpl, occ.scheduled_date)),
             "wallet_id": tmpl.wallet_id,
             "destination_wallet_id": tmpl.destination_wallet_id,
             "category_id": tmpl.category_id,

@@ -154,13 +154,18 @@ function TemplateRow({ item, archived: isArchived }: { item: PlannedOpItem; arch
           <div className="flex items-center gap-3 mt-1 flex-wrap">
             {walletLabel && <span className="text-[12px]" style={{ color: "var(--t-muted)" }}>{walletLabel}</span>}
             <span className="text-[12px]" style={{ color: "var(--t-faint)" }}>с {formatDate(item.active_from)}{item.active_until && ` по ${formatDate(item.active_until)}`}</span>
+            {item.next_change && (
+              <span className="text-[12px] tabular-nums" style={{ color: "var(--t-muted)" }}>
+                с {formatDate(item.next_change.effective_from)} — {formatAmount(item.next_change.amount)} ₽
+              </span>
+            )}
           </div>
         </div>
-        <span className={clsx("text-[15px] font-semibold tabular-nums shrink-0", s.text)}>{amountSign}{formatAmount(item.amount)} ₽</span>
+        <span className={clsx("text-[15px] font-semibold tabular-nums shrink-0", s.text)}>{amountSign}{formatAmount(item.amount_now ?? item.amount)} ₽</span>
         <div className="flex items-center gap-1 shrink-0">
           {!isArchived && (
             <Tooltip content="Редактировать">
-              <button onClick={() => setEditing(true)} className="w-6 h-6 flex items-center justify-center rounded-md md:opacity-0 md:group-hover/row:opacity-100 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-all" style={{ color: "var(--t-faint)" }}><Pencil size={11} /></button>
+              <button onClick={() => setEditing(true)} aria-label={`Изменить шаблон «${item.title}»`} className="w-6 h-6 flex items-center justify-center rounded-md md:opacity-0 md:group-hover/row:opacity-100 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-all" style={{ color: "var(--t-faint)" }}><Pencil size={11} /></button>
             </Tooltip>
           )}
           <Tooltip content={isArchived ? "Восстановить" : "В архив"}>

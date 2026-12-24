@@ -6075,6 +6075,85 @@
     }
    }
   },
+  "/api/v2/budget/planned-ops": {
+   "get": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Budget Planned Ops",
+    "description": "Из каких плановых операций сложился план клетки бюджета.\n\nТе же условия, что у плана в матрице: шаблон не в архиве, платёж не\nпропущен, месяц — по дате с учётом переноса. У строки-группы — и\nплатежи её подстатей. Каждый платёж открывается тем же окном, что из\nкалендаря: своя сумма, «этот и следующие», перенос.",
+    "operationId": "budget_planned_ops_api_v2_budget_planned_ops_get",
+    "parameters": [
+     {
+      "name": "category_id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Category Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(INCOME|EXPENSE)$",
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Начало периода, ГГГГ-ММ-ДД",
+       "title": "Start"
+      },
+      "description": "Начало периода, ГГГГ-ММ-ДД"
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Конец периода (не включая), ГГГГ-ММ-ДД",
+       "title": "End"
+      },
+      "description": "Конец периода (не включая), ГГГГ-ММ-ДД"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BudgetPlannedOpOut"
+         },
+         "title": "Response Budget Planned Ops Api V2 Budget Planned Ops Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v2/budget/plan-suggestion": {
    "get": {
     "tags": [
@@ -11803,6 +11882,43 @@
     ],
     "title": "AggregateResponse"
    },
+   "AmountChangeIn": {
+    "properties": {
+     "effective_from": {
+      "type": "string",
+      "title": "Effective From"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "effective_from",
+     "amount"
+    ],
+    "title": "AmountChangeIn",
+    "description": "Строка графика сумм: с даты effective_from (ГГГГ-ММ-ДД) — сумма amount."
+   },
+   "AmountChangeOut": {
+    "properties": {
+     "effective_from": {
+      "type": "string",
+      "title": "Effective From"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "effective_from",
+     "amount"
+    ],
+    "title": "AmountChangeOut"
+   },
    "AttachmentItem": {
     "properties": {
      "id": {
@@ -12345,6 +12461,129 @@
      "plan_amount"
     ],
     "title": "BudgetPlanLine"
+   },
+   "BudgetPlannedOpOut": {
+    "properties": {
+     "occurrence_id": {
+      "type": "integer",
+      "title": "Occurrence Id"
+     },
+     "template_id": {
+      "type": "integer",
+      "title": "Template Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "date": {
+      "type": "string",
+      "title": "Date",
+      "description": "Дата платежа с учётом переноса — по ней он попал в месяц."
+     },
+     "scheduled_date": {
+      "type": "string",
+      "title": "Scheduled Date"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status",
+      "description": "ACTIVE / DONE (пропущенные в план не входят)."
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount",
+      "description": "Сумма платежа: своя, иначе по графику шаблона."
+     },
+     "template_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template Amount",
+      "description": "Сумма повторов на дату платежа — «обычно …»."
+     },
+     "next_amount_change": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PlannedAmountChangeOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "op_kind": {
+      "type": "string",
+      "title": "Op Kind"
+     },
+     "op_kind_label": {
+      "type": "string",
+      "title": "Op Kind Label"
+     },
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "category_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Title"
+     },
+     "wallet_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wallet Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "occurrence_id",
+     "template_id",
+     "title",
+     "date",
+     "scheduled_date",
+     "status",
+     "amount",
+     "template_amount",
+     "next_amount_change",
+     "op_kind",
+     "op_kind_label",
+     "category_id",
+     "category_title",
+     "wallet_id"
+    ],
+    "title": "BudgetPlannedOpOut"
    },
    "CapitalGoalIn": {
     "properties": {
@@ -21368,6 +21607,24 @@
     ],
     "title": "PlanSummaryOut"
    },
+   "PlannedAmountChangeOut": {
+    "properties": {
+     "effective_from": {
+      "type": "string",
+      "title": "Effective From"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "effective_from",
+     "amount"
+    ],
+    "title": "PlannedAmountChangeOut"
+   },
    "PlannedOpCreate": {
     "properties": {
      "kind": {
@@ -21507,7 +21764,39 @@
         "type": "null"
        }
       ],
-      "title": "Amount"
+      "title": "Amount",
+      "description": "Сумма шаблона — до первой строки графика (её правит поле «Сумма»)."
+     },
+     "amount_now": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount Now",
+      "description": "Сумма, которая действует сегодня, с учётом графика."
+     },
+     "next_change": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/AmountChangeOut"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "Ближайшее изменение суммы по графику."
+     },
+     "amount_changes": {
+      "items": {
+       "$ref": "#/components/schemas/AmountChangeOut"
+      },
+      "type": "array",
+      "title": "Amount Changes",
+      "description": "График сумм по возрастанию даты."
      },
      "wallet_id": {
       "anyOf": [
@@ -21628,6 +21917,9 @@
      "title",
      "kind",
      "amount",
+     "amount_now",
+     "next_change",
+     "amount_changes",
      "wallet_id",
      "wallet_title",
      "destination_wallet_id",
@@ -21666,6 +21958,20 @@
        }
       ],
       "title": "Amount"
+     },
+     "amount_changes": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/AmountChangeIn"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount Changes"
      },
      "active_until": {
       "anyOf": [
@@ -27008,11 +27314,20 @@
        }
       ],
       "title": "Amount"
+     },
+     "apply_to": {
+      "type": "string",
+      "enum": [
+       "this",
+       "following"
+      ],
+      "title": "Apply To",
+      "default": "this"
      }
     },
     "type": "object",
     "title": "UpdateOccurrenceRequest",
-    "description": "Правка одного экземпляра — остальные повторы и шаблон не меняются.\n\nscheduled_date — перенос (YYYY-MM-DD); amount — своя сумма этого\nэкземпляра, null или \"\" — снова сумма шаблона."
+    "description": "Правка одного экземпляра — остальные повторы и шаблон не меняются.\n\nscheduled_date — перенос (YYYY-MM-DD); amount — своя сумма этого\nэкземпляра, null или \"\" — снова сумма шаблона.\napply_to=\"following\" — сумма для этого и следующих платежей: строка\nграфика шаблона с даты этого платежа (его scheduled_date)."
    },
    "app__api__v2__shared_lists__ReorderRequest": {
     "properties": {

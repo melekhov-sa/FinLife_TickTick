@@ -656,6 +656,109 @@ def other_breakdown(
     }
 
 
+class PlannedAmountChangeOut(BaseModel):
+    effective_from: str
+    amount: float
+
+
+class BudgetPlannedOpOut(BaseModel):
+    occurrence_id: int
+    template_id: int
+    title: str
+    date: str = Field(description="Дата платежа с учётом переноса — по ней он попал в месяц.")
+    scheduled_date: str
+    status: str = Field(description="ACTIVE / DONE (пропущенные в план не входят).")
+    amount: float | None = Field(description="Сумма платежа: своя, иначе по графику шаблона.")
+    template_amount: float | None = Field(description="Сумма повторов на дату платежа — «обычно …».")
+    next_amount_change: PlannedAmountChangeOut | None = None
+    op_kind: str
+    op_kind_label: str
+    category_id: int | None
+    category_title: str | None
+    wallet_id: int | None
+
+
+@router.get("/budget/planned-ops", response_model=list[BudgetPlannedOpOut])
+def budget_planned_ops(
+    request: Request,
+    category_id: int = Query(...),
+    kind: str = Query(..., pattern="^(INCOME|EXPENSE)$"),
+    start: str = Query(..., description="Начало периода, ГГГГ-ММ-ДД"),
+    end: str = Query(..., description="Конец периода (не включая), ГГГГ-ММ-ДД"),
+    db: Session = Depends(get_db),
+):
+    """Из каких плановых операций сложился план клетки бюджета.
+
+    Те же условия, что у плана в матрице: шаблон не в архиве, платёж не
+    пропущен, месяц — по дате с учётом переноса. У строки-группы — и
+    платежи её подстатей. Каждый платёж открывается тем же окном, что из
+    календаря: своя сумма, «этот и следующие», перенос.
+    """
+    from app.api.v2.parsing import parse_date
+    from app.application.occurrence_amount import next_amount_change, occurrence_amount, series_amount
+    from app.application.occurrence_dates import OP_OCC_DATE, effective_date
+    from app.application.plan import OP_KIND_LABEL
+    from app.infrastructure.db.models import CategoryInfo, OperationOccurrence, OperationTemplateModel
+
+    user_id = get_user_id(request, db)
+    range_start = parse_date(start, "начало периода")
+    range_end = parse_date(end, "конец периода")
+    if range_start is None or range_end is None:
+        raise HTTPException(status_code=400, detail="Укажите начало и конец периода")
+
+    cats = db.query(CategoryInfo).filter(
+        CategoryInfo.account_id == user_id,
+        (CategoryInfo.category_id == category_id) | (CategoryInfo.parent_id == category_id),
+    ).all()
+    titles = {c.category_id: c.title for c in cats}
+    if not titles:
+        return []
+
+    rows = (
+        db.query(OperationOccurrence, OperationTemplateModel)
+        .join(OperationTemplateModel, OperationOccurrence.template_id == OperationTemplateModel.template_id)
+        .filter(
+            OperationTemplateModel.account_id == user_id,
+            OperationOccurrence.account_id == user_id,
+            OperationTemplateModel.is_archived == False,  # noqa: E712
+            OperationTemplateModel.kind == kind,
+            OperationTemplateModel.category_id.in_(titles),
+            OP_OCC_DATE >= range_start,
+            OP_OCC_DATE < range_end,
+            OperationOccurrence.status != "SKIPPED",
+        )
+        .order_by(OP_OCC_DATE, OperationOccurrence.id)
+        .all()
+    )
+
+    def _f(v):
+        return float(v) if v is not None else None
+
+    out = []
+    for occ, tmpl in rows:
+        nxt = next_amount_change(tmpl, occ.scheduled_date)
+        out.append(BudgetPlannedOpOut(
+            occurrence_id=occ.id,
+            template_id=tmpl.template_id,
+            title=tmpl.title,
+            date=effective_date(occ).isoformat(),
+            scheduled_date=occ.scheduled_date.isoformat(),
+            status=occ.status,
+            amount=_f(occurrence_amount(occ, tmpl)),
+            template_amount=_f(series_amount(tmpl, occ.scheduled_date)),
+            next_amount_change=(
+                PlannedAmountChangeOut(effective_from=nxt.effective_from.isoformat(), amount=float(nxt.amount))
+                if nxt else None
+            ),
+            op_kind=tmpl.kind,
+            op_kind_label=OP_KIND_LABEL.get(tmpl.kind, tmpl.kind),
+            category_id=tmpl.category_id,
+            category_title=titles.get(tmpl.category_id),
+            wallet_id=tmpl.wallet_id,
+        ))
+    return out
+
+
 class PlanSuggestionOut(BaseModel):
     suggestion: int | None  # типичная сумма; None — истории нет
     months: int  # по скольким месяцам посчитано

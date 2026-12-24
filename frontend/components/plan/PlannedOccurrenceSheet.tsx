@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * Окно одного платежа плановой операции (из Плана, календаря и главной).
+ * Окно одного платежа плановой операции (из Плана, календаря и бюджета).
  *
  * Сумму и дату можно поменять у этого экземпляра: остальные повторы и
  * шаблон остаются как были (PATCH /planned-ops/occurrences/{id}). Бюджет
  * сразу считает новую сумму. Стёрли сумму — снова сумма всех повторов.
+ * «Этот и следующие» — новая сумма с этого платежа: строка в графике сумм
+ * шаблона (платежи со своей суммой её не меняют).
  */
 
 import { useState } from "react";
@@ -16,12 +18,14 @@ import { FormRow } from "@/components/ui/FormRow";
 import { Button } from "@/components/primitives/Button";
 import { DateInput } from "@/components/primitives/DateInput";
 import { Input } from "@/components/primitives/Input";
+import { Tabs } from "@/components/primitives/Tabs";
 import { useToast } from "@/components/primitives/Toast";
 import { errorMessage } from "@/lib/formErrors";
-import { amountText, occurrencePatch, type OccurrencePatchBody } from "@/lib/plannedOccurrence";
+import { amountText, occurrencePatch, type AmountScope, type OccurrencePatchBody } from "@/lib/plannedOccurrence";
+import { longDate } from "@/lib/stats";
 import { parseAmount } from "@/lib/stats";
 
-interface Entry {
+export interface PlannedOccurrenceEntry {
   id: number;
   title: string;
   date?: string | null;
@@ -32,7 +36,12 @@ interface Entry {
 // Всё, где видна сумма или дата платежа.
 const AFFECTED = [
   "plan", "plan-calendar", "dashboard", "budget-matrix", "budget",
-  "planned-ops", "planned-ops-upcoming", "stats", "budget-insights",
+  "planned-ops", "planned-ops-upcoming", "stats", "budget-insights", "budget-planned-ops",
+];
+
+const SCOPES = [
+  { id: "this", label: "Только этот" },
+  { id: "following", label: "Этот и следующие" },
 ];
 
 const money = (n: number) =>
@@ -45,7 +54,7 @@ function num(v: unknown): number | null {
 }
 
 interface Props {
-  entry: Entry;
+  entry: PlannedOccurrenceEntry;
   onClose: () => void;
   /** «Выполнить» — провести платёж сейчас; сумма из поля, если она верная. */
   onExecute?: (amount: number | null) => void;
@@ -64,13 +73,18 @@ export function PlannedOccurrenceSheet({ entry, onClose, onExecute }: Props) {
 
   const [amount, setAmount] = useState(amountText(current.amount));
   const [date, setDate] = useState(current.date);
+  const [scope, setScope] = useState<AmountScope>("this");
   const [error, setError] = useState<string | null>(null);
+  const nextChange = entry.meta.next_amount_change as { effective_from: string; amount: number } | null | undefined;
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: (body: OccurrencePatchBody) => api.patch(`/api/v2/planned-ops/occurrences/${occurrenceId}`, body),
-    onSuccess: () => {
+    onSuccess: (_data, body) => {
       for (const key of AFFECTED) qc.invalidateQueries({ queryKey: [key] });
-      toast({ title: "Сохранено", description: "Изменился только этот платёж", variant: "success" });
+      const description = body.apply_to === "following"
+        ? "Сумма изменится с этого платежа и дальше"
+        : "Изменился только этот платёж";
+      toast({ title: "Сохранено", description, variant: "success" });
       onClose();
     },
     onError: (err) => setError(errorMessage(err, "Не удалось сохранить платёж")),
@@ -78,7 +92,7 @@ export function PlannedOccurrenceSheet({ entry, onClose, onExecute }: Props) {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const { body, error: bad } = occurrencePatch({ amount, date }, current);
+    const { body, error: bad } = occurrencePatch({ amount, date, scope: amountChanged ? scope : "this" }, current);
     if (bad) { setError(bad); return; }
     if (!body) { onClose(); return; }
     setError(null);
@@ -88,6 +102,9 @@ export function PlannedOccurrenceSheet({ entry, onClose, onExecute }: Props) {
   const typed = parseAmount(amount);
   const tpl = current.templateAmount;
   const differs = tpl != null && typed !== null && typed !== tpl;
+  // Выбор «этот / этот и следующие» — только когда сумму правда поменяли.
+  const amountChanged = typed !== null && typed > 0 && typed !== current.amount;
+  const following = amountChanged && scope === "following";
 
   if (entry.is_done) {
     return (
@@ -132,10 +149,16 @@ export function PlannedOccurrenceSheet({ entry, onClose, onExecute }: Props) {
         <p className="text-[13px]" style={{ color: "var(--t-muted)" }}>{kindLabel}</p>
 
         <FormRow
-          label="Сумма этого платежа"
+          label={following ? "Сумма с этого платежа" : "Сумма этого платежа"}
           error={error}
           hint={
-            tpl != null ? (
+            following ? (
+              <span>
+                С этого платежа и дальше — {money(typed!)}: в шаблоне появится изменение суммы.
+                Платежи, где сумма своя, не изменятся.
+                {nextChange && ` С ${longDate(nextChange.effective_from)} — ${money(nextChange.amount)}, как в графике шаблона.`}
+              </span>
+            ) : tpl != null ? (
               <span>
                 Обычно {money(tpl)} — поменяется только этот платёж, остальные останутся.
                 {differs && (
@@ -167,6 +190,16 @@ export function PlannedOccurrenceSheet({ entry, onClose, onExecute }: Props) {
             tabular
             aria-label="Сумма этого платежа"
           />
+          {amountChanged && (
+            <div className="mt-2">
+              <Tabs
+                items={SCOPES}
+                active={scope}
+                onChange={(id) => { setScope(id as AmountScope); setError(null); }}
+                variant="pills"
+              />
+            </div>
+          )}
         </FormRow>
 
         <FormRow label="Дата" hint="Перенос тоже только для этого платежа.">

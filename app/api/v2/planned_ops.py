@@ -1,18 +1,21 @@
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.api.v2.ownership import own_fin_category, own_wallets
-from app.api.v2.parsing import parse_amount, parse_date
+from app.api.v2.parsing import bad_input, parse_amount, parse_date
 from app.application.id_sequence import next_entity_id
-from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel, WalletBalance
+from app.infrastructure.db.models import (
+    OperationOccurrence, OperationTemplateAmount, OperationTemplateModel, RecurrenceRuleModel, WalletBalance,
+)
 from app.application.occurrence_dates import OP_OCC_DATE, effective_date
-from app.application.occurrence_amount import occurrence_amount, series_amount
+from app.application.occurrence_amount import next_amount_change, occurrence_amount, series_amount
 from app.utils.clock import today_local
 
 router = APIRouter()
@@ -20,11 +23,25 @@ router = APIRouter()
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
+class AmountChangeOut(BaseModel):
+    effective_from: str
+    amount: str
+
+
+class AmountChangeIn(BaseModel):
+    """Строка графика сумм: с даты effective_from (ГГГГ-ММ-ДД) — сумма amount."""
+    effective_from: str
+    amount: str
+
+
 class PlannedOpItem(BaseModel):
     template_id: int
     title: str
     kind: str
-    amount: str | None
+    amount: str | None = Field(description="Сумма шаблона — до первой строки графика (её правит поле «Сумма»).")
+    amount_now: str | None = Field(None, description="Сумма, которая действует сегодня, с учётом графика.")
+    next_change: AmountChangeOut | None = Field(None, description="Ближайшее изменение суммы по графику.")
+    amount_changes: list[AmountChangeOut] = Field(default_factory=list, description="График сумм по возрастанию даты.")
     wallet_id: int | None
     wallet_title: str | None
     destination_wallet_id: int | None
@@ -58,6 +75,9 @@ class UpcomingOccurrence(BaseModel):
 class PlannedOpUpdate(BaseModel):
     title: str | None = None
     amount: str | None = None
+    # График сумм целиком: пришёл — заменяет прежний ([] — очистить),
+    # не пришёл — не трогается.
+    amount_changes: list[AmountChangeIn] | None = None
     active_until: str | None = None
     wallet_id: int | None = None
     destination_wallet_id: int | None = None
@@ -140,12 +160,23 @@ def list_planned_ops(
         rules = db.query(RecurrenceRuleModel).filter(RecurrenceRuleModel.rule_id.in_(rule_ids)).all()
         rule_map = {r.rule_id: r for r in rules}
 
+    today = today_local()
+
+    def _change(c) -> AmountChangeOut | None:
+        return AmountChangeOut(effective_from=c.effective_from.isoformat(), amount=str(c.amount)) if c else None
+
+    def _str(v) -> str | None:
+        return str(v) if v is not None else None
+
     return [
         PlannedOpItem(
             template_id=t.template_id,
             title=t.title,
             kind=t.kind,
-            amount=str(t.amount) if t.amount is not None else None,
+            amount=_str(t.amount),
+            amount_now=_str(series_amount(t, today)),
+            next_change=_change(next_amount_change(t, today)),
+            amount_changes=[_change(c) for c in t.amount_changes],
             wallet_id=t.wallet_id,
             wallet_title=wallet_map.get(t.wallet_id) if t.wallet_id else None,
             destination_wallet_id=t.destination_wallet_id,
@@ -216,12 +247,40 @@ class UpdateOccurrenceRequest(BaseModel):
 
     scheduled_date — перенос (YYYY-MM-DD); amount — своя сумма этого
     экземпляра, null или "" — снова сумма шаблона.
+    apply_to="following" — сумма для этого и следующих платежей: строка
+    графика шаблона с даты этого платежа (его scheduled_date).
     """
     scheduled_date: str | None = None
     amount: str | None = None
+    apply_to: Literal["this", "following"] = "this"
 
 
 _MAX_OCC_AMOUNT = Decimal("1000000000000")
+
+
+def _money(raw) -> Decimal:
+    """Сумма платежа или строки графика: > 0, до копеек; иначе 400."""
+    value = parse_amount(raw).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    if value <= 0:
+        raise bad_input("Сумма должна быть больше нуля")
+    if value >= _MAX_OCC_AMOUNT:
+        raise bad_input("Слишком большая сумма")
+    return value
+
+
+def _parse_amount_changes(items: list[AmountChangeIn]) -> list[tuple[date, Decimal]]:
+    """График сумм из запроса: даты без повторов, суммы > 0. Кривое — 400."""
+    parsed: list[tuple[date, Decimal]] = []
+    seen: set[date] = set()
+    for item in items:
+        day = parse_date(item.effective_from, "дата изменения суммы")
+        if day is None:
+            raise bad_input("Укажите дату изменения суммы")
+        if day in seen:
+            raise bad_input(f"Дата {day.strftime('%d.%m.%Y')} в графике сумм указана дважды")
+        seen.add(day)
+        parsed.append((day, _money(item.amount)))
+    return sorted(parsed)
 
 
 @router.patch("/planned-ops/occurrences/{occurrence_id}")
@@ -246,21 +305,37 @@ def update_planned_op_occurrence(
             raise HTTPException(status_code=400, detail="Некорректная дата")
 
     if "amount" in fields:
+        following = body.apply_to == "following"
         if body.amount in (None, ""):
+            if following:
+                raise bad_input("Укажите сумму для этого и следующих платежей")
             occ.amount_override = None
         else:
-            value = parse_amount(body.amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            if value <= 0:
-                raise HTTPException(status_code=400, detail="Сумма должна быть больше нуля")
-            if value >= _MAX_OCC_AMOUNT:
-                raise HTTPException(status_code=400, detail="Слишком большая сумма")
+            value = _money(body.amount)
             tmpl = db.query(OperationTemplateModel).filter(
                 OperationTemplateModel.template_id == occ.template_id,
                 OperationTemplateModel.account_id == user_id,
             ).first()
-            # Та же сумма, что у всех повторов, — не «своя»: экземпляр снова
-            # следует за шаблоном (поменяют шаблон — поменяется и он).
-            occ.amount_override = None if value == series_amount(tmpl) else value
+            in_effect = series_amount(tmpl, occ.scheduled_date)
+            if following:
+                # «Этот и следующие» — строка графика с даты этого платежа;
+                # сам платёж (и все следующие без своей суммы) следуют ей.
+                row = db.query(OperationTemplateAmount).filter(
+                    OperationTemplateAmount.template_id == occ.template_id,
+                    OperationTemplateAmount.effective_from == occ.scheduled_date,
+                ).first()
+                if row is not None:
+                    row.amount = value
+                elif value != in_effect:
+                    db.add(OperationTemplateAmount(
+                        account_id=user_id, template_id=occ.template_id,
+                        effective_from=occ.scheduled_date, amount=value,
+                    ))
+                occ.amount_override = None
+            else:
+                # Та же сумма, что у повторов на эту дату, — не «своя»:
+                # экземпляр снова следует за шаблоном и его графиком.
+                occ.amount_override = None if value == in_effect else value
 
     db.commit()
     return {"ok": True}
@@ -356,6 +431,11 @@ def update_planned_op(template_id: int, body: PlannedOpUpdate, request: Request,
     user_id = get_user_id(request, db)
     t = _get_template_or_404(template_id, user_id, db)
     fields = body.model_fields_set
+    # График проверяется до любых правок: кривая строка — 400 и ничего не меняется.
+    changes = (
+        _parse_amount_changes(body.amount_changes)
+        if "amount_changes" in fields and body.amount_changes is not None else None
+    )
     if "title" in fields and body.title is not None:
         t.title = body.title
     if "amount" in fields:
@@ -375,6 +455,17 @@ def update_planned_op(template_id: int, body: PlannedOpUpdate, request: Request,
         t.from_goal_id = body.from_goal_id
     if "to_goal_id" in fields:
         t.to_goal_id = body.to_goal_id
+    if changes is not None:
+        for old_row in db.query(OperationTemplateAmount).filter(
+            OperationTemplateAmount.template_id == t.template_id,
+            OperationTemplateAmount.account_id == user_id,
+        ).all():
+            db.delete(old_row)
+        db.flush()
+        for day, amount in changes:
+            db.add(OperationTemplateAmount(
+                account_id=user_id, template_id=t.template_id, effective_from=day, amount=amount,
+            ))
     db.commit()
     return {"ok": True}
 

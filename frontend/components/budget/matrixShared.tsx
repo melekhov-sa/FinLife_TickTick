@@ -72,6 +72,8 @@ export interface PlanEditTarget {
   currentAmount: number;   // ручная строка бюджета (без плановых операций)
   plannedAmount?: number;  // сумма плановых операций периода (только категории)
   factAmount?: number;     // факт периода — для оценки точности прямо в окне
+  rangeStart?: string;     // границы периода (конец не включая) — список плановых операций клетки
+  rangeEnd?: string;
   currentNote: string;
   goalId?: number;        // set for goal/withdrawal rows
   goalPlanType?: string;  // "goal" or "withdrawal"
@@ -94,6 +96,8 @@ export interface EditingProps {
   /** Ключи закрытых статей/целей: "type:id:year:month" */
   closures?: Set<string>;
   openPlanEdit: (target: PlanEditTarget) => void;  // shift+click → copy-forward modal
+  /** Группа с подстатьями: список её плановых операций (ручного плана у группы нет). */
+  openPlannedOps?: (target: PlanEditTarget) => void;
   openFactDetail: (target: FactDetailTarget) => void;
   dragHandlers: DragHandlers;
   toggleVisibility?: (catId: number) => void;

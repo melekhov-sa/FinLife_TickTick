@@ -4,7 +4,7 @@ SQLAlchemy ORM models (domain tables + readmodels)
 from decimal import Decimal
 from datetime import date as date_type, time as time_type
 from sqlalchemy import String, DateTime, Integer, SmallInteger, BigInteger, Text, TIMESTAMP, Date, Time, func, Boolean, Numeric, UniqueConstraint, Index, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.infrastructure.db.session import Base
@@ -590,6 +590,38 @@ class OperationTemplateModel(Base):
     from_goal_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # TRANSFER: goal for source SAVINGS wallet
     to_goal_id: Mapped[int | None] = mapped_column(Integer, nullable=True)    # TRANSFER: goal for dest SAVINGS wallet
 
+    created_at: Mapped[DateTime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    # График сумм: «с 1 января — 105 ₽». Грузится одним запросом на всю
+    # пачку шаблонов (selectin), поэтому сумма экземпляра в списках не
+    # делает запроса на строку. Только чтение — строки пишутся напрямую.
+    amount_changes: Mapped[list["OperationTemplateAmount"]] = relationship(
+        primaryjoin="OperationTemplateModel.template_id == foreign(OperationTemplateAmount.template_id)",
+        order_by="OperationTemplateAmount.effective_from",
+        lazy="selectin",
+        viewonly=True,
+    )
+
+
+class OperationTemplateAmount(Base):
+    """Сумма шаблона плановой операции с даты (по scheduled_date платежа).
+
+    До первой строки действует operation_templates.amount. Своя сумма
+    платежа (amount_override) важнее графика. Правило — в
+    app/application/occurrence_amount.py.
+    """
+    __tablename__ = "operation_template_amounts"
+    __table_args__ = (
+        UniqueConstraint("template_id", "effective_from", name="uq_template_amount_date"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    template_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    effective_from: Mapped[date_type] = mapped_column(Date, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(precision=20, scale=2), nullable=False)
     created_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
     )

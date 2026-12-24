@@ -1944,6 +1944,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/budget/planned-ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Budget Planned Ops
+         * @description Из каких плановых операций сложился план клетки бюджета.
+         *
+         *     Те же условия, что у плана в матрице: шаблон не в архиве, платёж не
+         *     пропущен, месяц — по дате с учётом переноса. У строки-группы — и
+         *     платежи её подстатей. Каждый платёж открывается тем же окном, что из
+         *     календаря: своя сумма, «этот и следующие», перенос.
+         */
+        get: operations["budget_planned_ops_api_v2_budget_planned_ops_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/budget/plan-suggestion": {
         parameters: {
             query?: never;
@@ -3887,6 +3912,23 @@ export interface components {
             /** Tx Count */
             tx_count: number;
         };
+        /**
+         * AmountChangeIn
+         * @description Строка графика сумм: с даты effective_from (ГГГГ-ММ-ДД) — сумма amount.
+         */
+        AmountChangeIn: {
+            /** Effective From */
+            effective_from: string;
+            /** Amount */
+            amount: string;
+        };
+        /** AmountChangeOut */
+        AmountChangeOut: {
+            /** Effective From */
+            effective_from: string;
+            /** Amount */
+            amount: string;
+        };
         /** AttachmentItem */
         AttachmentItem: {
             /** Id */
@@ -4080,6 +4122,48 @@ export interface components {
             plan_amount: string;
             /** Note */
             note?: string | null;
+        };
+        /** BudgetPlannedOpOut */
+        BudgetPlannedOpOut: {
+            /** Occurrence Id */
+            occurrence_id: number;
+            /** Template Id */
+            template_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Date
+             * @description Дата платежа с учётом переноса — по ней он попал в месяц.
+             */
+            date: string;
+            /** Scheduled Date */
+            scheduled_date: string;
+            /**
+             * Status
+             * @description ACTIVE / DONE (пропущенные в план не входят).
+             */
+            status: string;
+            /**
+             * Amount
+             * @description Сумма платежа: своя, иначе по графику шаблона.
+             */
+            amount: number | null;
+            /**
+             * Template Amount
+             * @description Сумма повторов на дату платежа — «обычно …».
+             */
+            template_amount: number | null;
+            next_amount_change: components["schemas"]["PlannedAmountChangeOut"] | null;
+            /** Op Kind */
+            op_kind: string;
+            /** Op Kind Label */
+            op_kind_label: string;
+            /** Category Id */
+            category_id: number | null;
+            /** Category Title */
+            category_title: string | null;
+            /** Wallet Id */
+            wallet_id: number | null;
         };
         /** CapitalGoalIn */
         CapitalGoalIn: {
@@ -6811,6 +6895,13 @@ export interface components {
             /** Done Today Count */
             done_today_count: number;
         };
+        /** PlannedAmountChangeOut */
+        PlannedAmountChangeOut: {
+            /** Effective From */
+            effective_from: string;
+            /** Amount */
+            amount: number;
+        };
         /** PlannedOpCreate */
         PlannedOpCreate: {
             /** Kind */
@@ -6852,8 +6943,23 @@ export interface components {
             title: string;
             /** Kind */
             kind: string;
-            /** Amount */
+            /**
+             * Amount
+             * @description Сумма шаблона — до первой строки графика (её правит поле «Сумма»).
+             */
             amount: string | null;
+            /**
+             * Amount Now
+             * @description Сумма, которая действует сегодня, с учётом графика.
+             */
+            amount_now: string | null;
+            /** @description Ближайшее изменение суммы по графику. */
+            next_change: components["schemas"]["AmountChangeOut"] | null;
+            /**
+             * Amount Changes
+             * @description График сумм по возрастанию даты.
+             */
+            amount_changes: components["schemas"]["AmountChangeOut"][];
             /** Wallet Id */
             wallet_id: number | null;
             /** Wallet Title */
@@ -6888,6 +6994,8 @@ export interface components {
             title?: string | null;
             /** Amount */
             amount?: string | null;
+            /** Amount Changes */
+            amount_changes?: components["schemas"]["AmountChangeIn"][] | null;
             /** Active Until */
             active_until?: string | null;
             /** Wallet Id */
@@ -8529,12 +8637,20 @@ export interface components {
          *
          *     scheduled_date — перенос (YYYY-MM-DD); amount — своя сумма этого
          *     экземпляра, null или "" — снова сумма шаблона.
+         *     apply_to="following" — сумма для этого и следующих платежей: строка
+         *     графика шаблона с даты этого платежа (его scheduled_date).
          */
         app__api__v2__planned_ops__UpdateOccurrenceRequest: {
             /** Scheduled Date */
             scheduled_date?: string | null;
             /** Amount */
             amount?: string | null;
+            /**
+             * Apply To
+             * @default this
+             * @enum {string}
+             */
+            apply_to: "this" | "following";
         };
         /** ReorderRequest */
         app__api__v2__shared_lists__ReorderRequest: {
@@ -12839,6 +12955,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OtherBreakdownOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    budget_planned_ops_api_v2_budget_planned_ops_get: {
+        parameters: {
+            query: {
+                category_id: number;
+                kind: string;
+                /** @description Начало периода, ГГГГ-ММ-ДД */
+                start: string;
+                /** @description Конец периода (не включая), ГГГГ-ММ-ДД */
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPlannedOpOut"][];
                 };
             };
             /** @description Validation Error */

@@ -9,6 +9,9 @@ import { Select } from "@/components/ui/Select";
 import type { SelectOption } from "@/components/ui/Select";
 import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
+import { DateInput } from "@/components/primitives/DateInput";
+import { X } from "lucide-react";
+import { addChange, amountOnDate, resolveChangeAmount, type AmountChange } from "@/lib/amountSchedule";
 import { api } from "@/lib/api";
 import { sortWalletsByUsage } from "@/lib/walletOrder";
 import { todayISO } from "@/lib/utils";
@@ -29,6 +32,24 @@ export interface PlannedOpTemplate {
   from_goal_id: number | null;
   to_goal_id: number | null;
   active_until: string | null;
+  /** График сумм: «с 1 января — 105 ₽». */
+  amount_changes?: AmountChange[];
+}
+
+// После сохранения шаблона меняются суммы в плане, бюджете и на главной.
+const AFFECTED = [
+  "planned-ops", "planned-ops-upcoming", "plan", "plan-calendar", "dashboard",
+  "budget-matrix", "budget", "budget-planned-ops", "stats", "budget-insights",
+];
+
+const fmtMoney = (n: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(n);
+const longDateYear = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+
+/** Первое число следующего месяца — частая дата повышения цены. */
+function firstOfNextMonth(): string {
+  const [y, m] = todayISO().split("-").map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 }
 
 interface Props {
@@ -93,6 +114,23 @@ export function PlannedOpEditModal({ template, onClose }: Props) {
   const [fromGoalId, setFromGoalId] = useState<number | "">(template?.from_goal_id ?? "");
   const [toGoalId, setToGoalId] = useState<number | "">(template?.to_goal_id ?? "");
   const [activeUntil, setActiveUntil] = useState(template?.active_until ?? "");
+  // График сумм правится здесь и уходит вместе с остальными полями по «Сохранить».
+  const [changes, setChanges] = useState<AmountChange[]>(template?.amount_changes ?? []);
+  const [newChangeDate, setNewChangeDate] = useState(firstOfNextMonth);
+  const [newChangeAmount, setNewChangeAmount] = useState("");
+  const [changeError, setChangeError] = useState<string | null>(null);
+  const newChange = newChangeAmount.trim() && newChangeDate
+    ? resolveChangeAmount(newChangeAmount, amount || null, changes, newChangeDate)
+    : null;
+
+  function addAmountChange() {
+    if (!newChangeDate) { setChangeError("Выберите дату"); return; }
+    const res = resolveChangeAmount(newChangeAmount, amount || null, changes, newChangeDate);
+    if (res.error || res.amount === undefined) { setChangeError(res.error ?? "Проверьте сумму"); return; }
+    setChanges(addChange(changes, { effective_from: newChangeDate, amount: String(res.amount) }));
+    setNewChangeAmount("");
+    setChangeError(null);
+  }
 
   const isTransfer = kind === "TRANSFER";
 
@@ -163,8 +201,7 @@ export function PlannedOpEditModal({ template, onClose }: Props) {
     mutationFn: (body: Record<string, unknown>) =>
       api.patch(`/api/v2/planned-ops/${template?.template_id}`, body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["planned-ops"] });
-      qc.invalidateQueries({ queryKey: ["planned-ops-upcoming"] });
+      for (const key of AFFECTED) qc.invalidateQueries({ queryKey: [key] });
       onClose();
     },
     onError: (err) => setError(extractErrorMessage(err)),
@@ -212,6 +249,7 @@ export function PlannedOpEditModal({ template, onClose }: Props) {
         amount: amount || null,
         active_until: activeUntil || null,
         category_id: categoryId || null,
+        amount_changes: changes,
       };
       if (isTransfer) {
         body.wallet_id = walletId || null;
@@ -277,7 +315,14 @@ export function PlannedOpEditModal({ template, onClose }: Props) {
           />
         </FormRow>
 
-        <FormRow label="Сумма" hint="Необязательно — можно указать позже">
+        <FormRow
+          label="Сумма"
+          hint={
+            isCreate || changes.length === 0
+              ? (isCreate ? "Необязательно — можно указать позже" : "Меняет сумму всех платежей. Чтобы с даты — «Изменения суммы» ниже.")
+              : "До первого изменения суммы — ниже."
+          }
+        >
           <Input
             type="number"
             step="0.01"
@@ -288,6 +333,67 @@ export function PlannedOpEditModal({ template, onClose }: Props) {
             tabular
           />
         </FormRow>
+
+        {!isCreate && (
+          <FormRow
+            label="Изменения суммы"
+            error={changeError}
+            hint="С даты — новая сумма для всех платежей с этой даты; раньше всё как было. Можно прибавкой: +5."
+          >
+            {changes.length > 0 && (
+              <ul className="mb-2 rounded-xl overflow-hidden" style={{ border: "1px solid var(--app-border)" }}>
+                {changes.map((c, i) => {
+                  const before = amountOnDate(amount || null, changes.slice(0, i), c.effective_from);
+                  const delta = before !== null ? Number(c.amount) - before : null;
+                  return (
+                    <li key={c.effective_from} className="flex items-center gap-2 px-3 py-2 border-t first:border-t-0" style={{ borderColor: "var(--app-border)" }}>
+                      <span className="flex-1 text-[13px]" style={{ color: "var(--t-primary)" }}>
+                        с {longDateYear(c.effective_from)} — <b className="tabular-nums">{fmtMoney(Number(c.amount))} ₽</b>
+                        {delta !== null && delta !== 0 && (
+                          <span className="ml-1 text-[12px] tabular-nums" style={{ color: "var(--t-faint)" }}>
+                            ({delta > 0 ? "+" : "−"}{fmtMoney(Math.abs(delta))})
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setChanges(changes.filter((x) => x.effective_from !== c.effective_from))}
+                        className="w-6 h-6 flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-white/[0.08]"
+                        style={{ color: "var(--t-faint)" }}
+                        aria-label={`Убрать изменение с ${longDateYear(c.effective_from)}`}
+                      >
+                        <X size={13} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="grid grid-cols-[1fr_auto] gap-2 items-start">
+              <div className="col-span-2">
+                <DateInput value={newChangeDate} onChange={(v) => { setNewChangeDate(v); setChangeError(null); }} />
+              </div>
+              <Input
+                value={newChangeAmount}
+                onChange={(e) => { setNewChangeAmount(e.target.value); setChangeError(null); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addAmountChange(); } }}
+                inputMode="decimal"
+                placeholder="+5 или 120"
+                className="min-w-0"
+                tabular
+                aria-label="Новая сумма или прибавка"
+              />
+              <Button type="button" variant="secondary" size="md" onClick={addAmountChange}>
+                Добавить
+              </Button>
+            </div>
+            {newChange?.amount !== undefined && /^[+\-\u2212]/.test(newChangeAmount.trim()) && (
+              <p className="text-[11px] mt-1 tabular-nums" style={{ color: "var(--t-faint)" }}>
+                Станет {fmtMoney(newChange.amount)} ₽
+              </p>
+            )}
+          </FormRow>
+        )}
 
         {/* Freq — create mode only */}
         {isCreate && (

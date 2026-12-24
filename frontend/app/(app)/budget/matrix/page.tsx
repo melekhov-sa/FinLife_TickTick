@@ -33,6 +33,7 @@ import {
   type FactDetailTarget,
 } from "@/components/budget/matrixShared";
 import type { Schemas } from "@/types/contract";
+import { CellPlannedOps, CellPlannedOpsSheet, plannedTotal, useCellPlannedOps } from "@/components/budget/CellPlannedOps";
 import { categoryRemainders, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState, type FactKind } from "@/lib/budgetMatrix";
 
 
@@ -89,8 +90,12 @@ function PlanEditModal({
 
   // ── Оценка точности плана прямо в окне (для расходной статьи) ──────────────
   const vqc = useQueryClient();
+  // Плановые операции клетки списком (каждую можно открыть и поправить);
+  // пока список грузится — сумма из матрицы.
+  const { data: cellOps } = useCellPlannedOps(target);
+  const plannedSum = cellOps ? plannedTotal(cellOps) : (target.plannedAmount ?? 0);
   const nowD = new Date();
-  const totalPlan = target.currentAmount + (target.plannedAmount ?? 0);
+  const totalPlan = target.currentAmount + plannedSum;
   const fact = target.factAmount ?? 0;
   const isCurrentMonth = target.year === nowD.getFullYear() && target.month === nowD.getMonth() + 1;
   const isFutureMonth = target.year > nowD.getFullYear() || (target.year === nowD.getFullYear() && target.month > nowD.getMonth() + 1);
@@ -153,7 +158,7 @@ function PlanEditModal({
   function applySuggestion() {
     if (suggestion == null) return;
     // ставим ручную строку так, чтобы итог плана ≈ подсказке (минус плановые операции)
-    const manual = Math.max(0, suggestion - (target.plannedAmount ?? 0));
+    const manual = Math.max(0, suggestion - plannedSum);
     setAmount(String(manual));
   }
 
@@ -181,7 +186,9 @@ function PlanEditModal({
           План на {target.periodLabel}
         </p>
 
-        {(target.plannedAmount ?? 0) > 0 && (
+        {cellOps && cellOps.length > 0 ? (
+          <CellPlannedOps items={cellOps} categoryTitle={target.categoryTitle} />
+        ) : plannedSum > 0 && (
           <div
             className="rounded-xl px-3 py-2.5 mb-3 flex items-center justify-between"
             style={{ background: "var(--app-accent-weak)", border: "1px solid var(--app-border)" }}
@@ -190,13 +197,13 @@ function PlanEditModal({
               Плановые операции
             </span>
             <span className="text-[13px] font-bold tabular-nums" style={{ color: "var(--t-primary)" }}>
-              {fmt(target.plannedAmount!)} ₽
+              {fmt(plannedSum)} ₽
             </span>
           </div>
         )}
 
         <label className="block text-[11px] font-medium uppercase tracking-wider mb-1" style={{ color: "var(--t-faint)" }}>
-          {(target.plannedAmount ?? 0) > 0 ? "Ручной план (сверх операций)" : "Сумма"}
+          {plannedSum > 0 ? "Ручной план (сверх операций)" : "Сумма"}
         </label>
         <input
           type="text"
@@ -209,9 +216,9 @@ function PlanEditModal({
           className="w-full px-3 h-10 text-base rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] transition-colors tabular-nums"
           style={{ background: "var(--app-card-bg)", border: "1px solid var(--app-border)", color: "var(--t-primary)" }}
         />
-        {(target.plannedAmount ?? 0) > 0 && (
+        {plannedSum > 0 && (
           <p className="text-[11px] mt-1.5 tabular-nums" style={{ color: "var(--t-faint)" }}>
-            Итог план месяца: {fmt((target.plannedAmount ?? 0) + (parseFloat(amount.replace(",", ".")) || 0))} ₽
+            Итог план месяца: {fmt(plannedSum + (parseFloat(amount.replace(",", ".")) || 0))} ₽
             {" "}(операции + ручной план). Если статья закрывается операциями целиком — оставь 0.
           </p>
         )}
@@ -549,6 +556,8 @@ function EditablePlanTd({
     currentAmount: cell.plan_manual,
     plannedAmount: cell.plan_planned,
     factAmount: cell.fact,
+    rangeStart: period.range_start,
+    rangeEnd: period.range_end,
     currentNote: cell.note ?? "",
   };
 
@@ -571,15 +580,20 @@ function EditablePlanTd({
     return <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: "var(--bgt-dash)", ...extraStyle }}>{cell.plan_unknown ? <PlanDot /> : blank ? null : "—"}</td>;
   }
 
+  // У группы ручного плана нет, но плановые операции её и подстатей можно открыть.
+  const opensOps = !canEdit && !!row.is_group && !!row.category_id && cell.plan_planned !== 0 && !!editing.openPlannedOps;
+
   return (
     <td
-      className={clsx("tabular-nums text-right px-2 py-1.5 text-[12px] relative group outline-none", canEdit && "cursor-pointer")}
-      tabIndex={canEdit ? 0 : undefined}
+      className={clsx("tabular-nums text-right px-2 py-1.5 text-[12px] relative group outline-none", (canEdit || opensOps) && "cursor-pointer")}
+      tabIndex={canEdit || opensOps ? 0 : undefined}
       style={{ color: "var(--t-primary)", fontWeight: emphasize ? 700 : undefined, ...extraStyle }}
       // Инлайн правит ручную строку; плановые операции добавляются сверху.
       // Клик — по всей клетке: у пустой клетки будущего месяца нет текста, в который целиться.
-      onClick={canEdit ? () => editing.onInlineStart(key, cell.plan_manual) : undefined}
-      onKeyDown={canEdit ? (e) => {
+      onClick={canEdit ? () => editing.onInlineStart(key, cell.plan_manual) : opensOps ? () => editing.openPlannedOps!(target) : undefined}
+      onKeyDown={opensOps ? (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); editing.openPlannedOps!(target); }
+      } : canEdit ? (e) => {
         if (/^[0-9]$/.test(e.key)) { e.preventDefault(); editing.onInlineStart(key, 0, e.key); }
         else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); editing.onInlineStart(key, cell.plan_manual); }
         else if (e.key === "n") { e.preventDefault(); editing.openPlanEdit(target); }
@@ -598,7 +612,7 @@ function EditablePlanTd({
       )}
       <span
         className={clsx(
-          canEdit && "group-hover:text-[var(--app-accent)] transition-colors",
+          (canEdit || opensOps) && "group-hover:text-[var(--app-accent)] transition-colors",
           hasNote && "border-b border-dotted border-amber-400/60"
         )}
         title={[
@@ -606,6 +620,7 @@ function EditablePlanTd({
           cell.plan_planned > 0
             ? `план. операции ${fmt(cell.plan_planned)}${cell.plan_manual > 0 ? ` + ручной ${fmt(cell.plan_manual)}` : ""}${cell.note ? ` · 📝 ${cell.note}` : ""}`
             : cell.note ? `📝 ${cell.note}` : (canEdit ? "Клик — изменить · N — с комментарием" : null),
+          opensOps ? "нажмите — список" : null,
         ].filter(Boolean).join(" · ") || undefined}
       >
         {belowUsual && <BelowUsualMark />}
@@ -1757,8 +1772,13 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
     currentAmount: cell.plan_manual,
     plannedAmount: cell.plan_planned,
     factAmount: cell.fact,
+    rangeStart: focusPeriod?.range_start,
+    rangeEnd: focusPeriod?.range_end,
     currentNote: cell.note ?? "",
   };
+
+  // Группа: ручного плана нет, по нажатию на сумму — её плановые операции.
+  const opensOps = !canEdit && !!row.is_group && !!row.category_id && cell.plan_planned !== 0 && !!editing.openPlannedOps;
 
   // Короткая форма: в строке телефона полная подпись не поместится
   const avgRub = Math.round(row.avg_fact ?? 0);
@@ -1833,9 +1853,12 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
         )}
         <div
           className="tabular-nums text-right text-[12px]"
-          style={{ color: "var(--t-primary)", cursor: canEdit ? "pointer" : "default" }}
-          onClick={canEdit && !isEditing ? () => editing.onInlineStart(key, cell.plan_manual) : undefined}
-          aria-label={!isEditing && planBelowUsual(row, cell, focusPeriod) ? `${fmt(cell.plan)} — ${belowUsualText(row)}` : undefined}
+          style={{ color: "var(--t-primary)", cursor: canEdit || opensOps ? "pointer" : "default" }}
+          onClick={canEdit && !isEditing ? () => editing.onInlineStart(key, cell.plan_manual) : opensOps ? () => editing.openPlannedOps!(planTarget) : undefined}
+          role={opensOps ? "button" : undefined}
+          aria-label={opensOps
+            ? `Плановые операции «${row.title}»: ${fmt(cell.plan)}`
+            : !isEditing && planBelowUsual(row, cell, focusPeriod) ? `${fmt(cell.plan)} — ${belowUsualText(row)}` : undefined}
         >
           {isEditing ? (
             <InlineCellInput
@@ -2696,6 +2719,7 @@ export default function BudgetMatrixPage() {
   const [plansOpen, setPlansOpen] = useState(false);
   const [cellTarget, setCellTarget] = useState<GoalPlanCellTarget | null>(null);
   const [otherPlanTarget, setOtherPlanTarget] = useState<OtherPlanTarget | null>(null);
+  const [opsTarget, setOpsTarget] = useState<PlanEditTarget | null>(null);
   const topWithdrawByPeriod: Set<number>[] = topGoalsByPeriod(data?.withdrawal_rows, 3);
 
   const { data: finCatsAll } = useQuery<{ category_id: number; title: string; emoji?: string | null }[]>({
@@ -2713,6 +2737,7 @@ export default function BudgetMatrixPage() {
     catVisual,
     closures: closureSet,
     openPlanEdit: setPlanEditTarget,
+    openPlannedOps: setOpsTarget,
     openFactDetail: setFactDetailTarget,
     dragHandlers: { onDragStart, onDragOver, onDragLeave, onDragEnd, dragOver },
     toggleVisibility: showHidden ? toggleVisibility : undefined,
@@ -2734,6 +2759,7 @@ export default function BudgetMatrixPage() {
       )}
       <GoalPlanCellSheet target={cellTarget} onClose={() => setCellTarget(null)} />
       <OtherPlanSheet target={otherPlanTarget} onClose={() => setOtherPlanTarget(null)} />
+      <CellPlannedOpsSheet target={opsTarget} onClose={() => setOpsTarget(null)} />
       <GoalSavingPlanSheet
         open={plansOpen || planGoal !== null}
         goalId={planGoal?.id}
