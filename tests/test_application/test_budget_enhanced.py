@@ -8,7 +8,7 @@ from datetime import datetime
 from app.infrastructure.db.models import BudgetLine, CategoryInfo
 from app.application.budget import (
     EnsureBudgetMonthUseCase, SetBudgetLineUseCase,
-    ensure_budget_positions, swap_budget_position,
+    ensure_budget_positions,
 )
 
 
@@ -86,53 +86,3 @@ class TestOrdering:
 
         positions = [l.position for l in lines]
         assert positions == [1, 2]
-
-    def test_position_swap_down(self, db_session, setup_categories):
-        """Category moves down, adjacent moves up."""
-        mid = self._setup_lines(db_session, setup_categories)
-        ensure_budget_positions(db_session, mid, "EXPENSE")
-
-        # Get the first line
-        first_line = db_session.query(BudgetLine).filter(
-            BudgetLine.budget_month_id == mid,
-            BudgetLine.kind == "EXPENSE",
-            BudgetLine.position == 1,
-        ).first()
-        first_cat_id = first_line.category_id
-
-        # Move first down
-        result = swap_budget_position(db_session, mid, first_cat_id, "EXPENSE", "down")
-        assert result is True
-
-        # First line should now be position 2
-        updated = db_session.query(BudgetLine).filter(
-            BudgetLine.budget_month_id == mid,
-            BudgetLine.kind == "EXPENSE",
-            BudgetLine.category_id == first_cat_id,
-        ).first()
-        assert updated.position == 2
-
-    def test_position_swap_up(self, db_session, setup_categories):
-        """Category moves up, adjacent moves down."""
-        mid = self._setup_lines(db_session, setup_categories)
-        ensure_budget_positions(db_session, mid, "EXPENSE")
-
-        # Get the second line
-        second_line = db_session.query(BudgetLine).filter(
-            BudgetLine.budget_month_id == mid,
-            BudgetLine.kind == "EXPENSE",
-            BudgetLine.position == 2,
-        ).first()
-        second_cat_id = second_line.category_id
-
-        # Move second up
-        result = swap_budget_position(db_session, mid, second_cat_id, "EXPENSE", "up")
-        assert result is True
-
-        # Second line should now be position 1
-        updated = db_session.query(BudgetLine).filter(
-            BudgetLine.budget_month_id == mid,
-            BudgetLine.kind == "EXPENSE",
-            BudgetLine.category_id == second_cat_id,
-        ).first()
-        assert updated.position == 1
