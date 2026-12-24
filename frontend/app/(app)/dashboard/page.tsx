@@ -77,12 +77,12 @@ export default function DashboardPage() {
 
               {/* Center */}
               <div className="space-y-4 min-w-0 overflow-hidden">
-                {/* Главный показатель — чистый капитал */}
-                <NetWorthKpiCard />
                 <TodayBlock
                   today={data.today}
                   plannedOps={data.upcoming_payments.filter((p) => p.days_until === 0)}
                 />
+                {/* Чистый капитал — под фокусом дня */}
+                <NetWorthKpiCard />
                 <ActivityFeed feed={data.feed} />
               </div>
 
@@ -96,8 +96,6 @@ export default function DashboardPage() {
 
             {/* < xl: single column */}
             <div className="xl:hidden space-y-3 md:space-y-4 min-w-0">
-              {/* Главный показатель — чистый капитал */}
-              <NetWorthKpiCard />
               <TodayBlock
                 today={data.today}
                 plannedOps={data.upcoming_payments.filter((p) => p.days_until === 0)}
@@ -106,6 +104,8 @@ export default function DashboardPage() {
                 finState={data.fin_state}
                 financialSummary={data.financial_summary}
               />
+              {/* Чистый капитал — после задач и финансов */}
+              <NetWorthKpiCard />
               {data.shopping_list_id && data.shopping_items.length > 0 && (
                 <ShoppingWidget listId={data.shopping_list_id} items={data.shopping_items} />
               )}
