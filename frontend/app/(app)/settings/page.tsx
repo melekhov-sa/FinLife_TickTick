@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { api } from "@/lib/api";
 import Link from "next/link";
@@ -101,47 +101,6 @@ function PushActions() {
           {result}
         </p>
       )}
-    </Card>
-  );
-}
-
-function AiDigestToggle() {
-  const qc = useQueryClient();
-  const { data: me } = useMe();
-  const { mutate: toggle, isPending } = useMutation({
-    mutationFn: (enabled: boolean) => api.patch("/api/v2/me/ai-digest", { enabled }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["me"] }),
-  });
-
-  if (!me) return null;
-  const available = me.ai_digest_available;
-  const enabled = me.ai_digest_enabled;
-
-  return (
-    <Card padding="md" className="flex items-start gap-4">
-      <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-violet-500/10">
-        <Sparkles size={18} className="text-violet-400" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-[14px] font-semibold" style={{ color: "var(--t-primary)" }}>
-          AI-комментарий в дайджестах
-        </p>
-        <p className="text-[12px] mt-1 leading-relaxed" style={{ color: "var(--t-faint)" }}>
-          {available
-            ? "OpenAI оценит твою неделю и даст короткий мотивирующий комментарий в конце каждого дайджеста."
-            : "Функция временно недоступна: администратор не настроил ключ OpenAI на сервере."}
-        </p>
-        <div className="mt-3 flex items-center gap-3">
-          <Switch
-            checked={enabled}
-            onChange={(v) => available && toggle(v)}
-            disabled={!available || isPending}
-          />
-          <span className="text-[13px]" style={{ color: "var(--t-secondary)" }}>
-            {isPending ? "..." : enabled ? "Включено" : "Выключено"}
-          </span>
-        </div>
-      </div>
     </Card>
   );
 }
@@ -516,11 +475,6 @@ export default function SettingsPage() {
 
           {/* ── Ошибки бэкенда (только админ) ── */}
           <SystemErrorsCard />
-
-          {/* ── AI Digest Toggle ── */}
-          <Card padding="lg">
-            <AiDigestToggle />
-          </Card>
 
           {/* ── Settings Links ── */}
           <div className="space-y-2">

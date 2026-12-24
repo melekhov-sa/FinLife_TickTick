@@ -10,7 +10,6 @@ import { WeekEventsCard } from "@/components/dashboard/WeekEventsCard";
 import { ExpiringSubsCard } from "@/components/dashboard/ExpiringSubsCard";
 import { ShoppingWidget } from "@/components/dashboard/ShoppingWidget";
 import { useDashboard } from "@/hooks/useDashboard";
-import { DigestCard } from "@/components/dashboard/DigestCard";
 import { BackupHealthBanner } from "@/components/dashboard/BackupHealthBanner";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { PullToRefresh } from "@/components/primitives/PullToRefresh";
@@ -88,7 +87,6 @@ export default function DashboardPage() {
 
               {/* Right */}
               <div className="space-y-4">
-                <DigestCard />
                 <UpcomingPayments payments={data.upcoming_payments} />
                 <ExpiringSubsCard subs={data.expiring_subs} docs={data.expiring_docs} />
               </div>
@@ -112,7 +110,6 @@ export default function DashboardPage() {
               <WeekEventsCard events={data.week_events} />
               <UpcomingPayments payments={data.upcoming_payments} />
               <ExpiringSubsCard subs={data.expiring_subs} docs={data.expiring_docs} />
-              <DigestCard />
               <ActivityFeed feed={data.feed} />
             </div>
           </div>

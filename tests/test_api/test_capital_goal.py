@@ -359,3 +359,38 @@ class TestDynamics:
         assert len(hist) == 91
         assert hist[-1] == {"date": str(TODAY), "value": 100_000}
         assert hist[0]["value"] == 90_000
+
+
+# ── История за выбранный период (кнопки на карточке) ─────────────────────────
+
+class TestHistoryRange:
+    """3 мес / полгода / год / 3 года — точки идут до сегодня ровным шагом."""
+
+    @pytest.mark.parametrize("period, points, step", [
+        ("3m", 91, 1), ("6m", 184, 1), ("1y", 122, 3), ("3y", 157, 7),
+    ])
+    def test_points_end_today_with_even_step(self, client, db, period, points, step):
+        _wallet(db, 1, 100_000)
+        hist = client.get(f"/api/v2/capital-goal/history?period={period}").json()
+        assert len(hist) == points
+        assert hist[-1] == {"date": str(TODAY), "value": 100_000}
+        days = [date.fromisoformat(p["date"]) for p in hist]
+        assert all((b - a).days == step for a, b in zip(days[:-1], days[1:], strict=True))
+
+    def test_values_match_the_daily_history(self, client, db):
+        _wallet(db, 1, 100_000)
+        _op_on(db, 1, "INCOME", 10_000, days_ago=200)
+        _op_on(db, 2, "EXPENSE", 4_000, days_ago=20)
+        hist = {p["date"]: p["value"] for p in client.get("/api/v2/capital-goal/history?period=1y").json()}
+        assert hist[str(TODAY)] == 100_000
+        assert hist[str(TODAY - timedelta(days=21))] == 104_000   # до расхода
+        assert hist[str(TODAY - timedelta(days=201))] == 94_000   # до дохода
+
+    def test_default_is_three_months(self, client, db):
+        _wallet(db, 1, 100)
+        assert len(client.get("/api/v2/capital-goal/history").json()) == 91
+
+    def test_bad_period_is_400_with_text(self, client, db):
+        r = client.get("/api/v2/capital-goal/history?period=5y")
+        assert r.status_code == 400
+        assert "3m" in r.json()["detail"]

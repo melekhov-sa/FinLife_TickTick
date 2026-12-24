@@ -10,7 +10,7 @@ import { HabitRow } from "@/components/habits/HabitRow";
 import { DoneSection } from "@/components/habits/DoneSection";
 import { MilestoneOverlay, MILESTONE_STREAKS } from "@/components/habits/MilestoneOverlay";
 import { useHabits, useCompleteHabitToday, useIncrementHabitToday, useDecrementHabitToday } from "@/hooks/useHabits";
-import { useProductivity } from "@/components/analytics/useProductivity";
+import { useProductivity } from "@/hooks/useProductivity";
 import type { HabitItem } from "@/types/api";
 import { Button } from "@/components/primitives/Button";
 import { Skeleton } from "@/components/primitives/Skeleton";

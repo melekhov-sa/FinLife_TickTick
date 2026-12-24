@@ -4,7 +4,7 @@
  * Главный показатель на дашборде — чистый капитал (активы минус долги).
  *
  *   • крупно — капитал сейчас и его изменение за день / неделю / месяц;
- *   • график за 90 дней;
+ *   • график за 3 месяца, полгода, год или 3 года (выбор запоминается);
  *   • если поставлена цель — доля пройденного пути от старта к цели
  *     (бывает меньше нуля и больше 100 %), то же изменение в пунктах
  *     прогресса и прогноз по темпу последних трёх месяцев.
@@ -22,7 +22,8 @@ import { Switch } from "@/components/primitives/Switch";
 import { CHART_PALETTE } from "@/components/primitives/charts/chart-tokens";
 import { DeltaChip, toneColor } from "@/components/stats/StatsBlocks";
 import {
-  useCapitalGoal, useDeleteCapitalGoal, useSetCapitalGoal, type CapitalGoalState,
+  useCapitalGoal, useCapitalHistory, useDeleteCapitalGoal, useSetCapitalGoal,
+  type CapitalGoalState, type CapitalRange,
 } from "@/hooks/useCapitalGoal";
 import { errorMessage } from "@/lib/formErrors";
 import {
@@ -45,6 +46,20 @@ const fieldStyle = {
   color: "var(--t-primary)",
 } as const;
 
+const RANGES: { id: CapitalRange; label: string }[] = [
+  { id: "3m", label: "3 мес" },
+  { id: "6m", label: "Полгода" },
+  { id: "1y", label: "Год" },
+  { id: "3y", label: "3 года" },
+];
+const RANGE_KEY = "capital_chart_range";
+
+function readRange(): CapitalRange {
+  if (typeof window === "undefined") return "3m";
+  const saved = window.localStorage.getItem(RANGE_KEY);
+  return RANGES.find((r) => r.id === saved)?.id ?? "3m";
+}
+
 function dirOf(v: number): "up" | "down" | "flat" {
   return v > 0 ? "up" : v < 0 ? "down" : "flat";
 }
@@ -56,10 +71,20 @@ function toneOf(v: number): Tone {
 export function NetWorthKpiCard() {
   const { data, isLoading } = useCapitalGoal();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [range, setRange] = useState<CapitalRange>(readRange);
+  // 3 месяца приходят вместе с карточкой; длинные периоды — отдельным запросом.
+  const longHistory = useCapitalHistory(range, range !== "3m");
 
   if (isLoading || !data) return null;
   const goal = data.goal;
   const history = data.history ?? [];
+  const points = range === "3m" ? history : (longHistory.data ?? history);
+  const chartStale = range !== "3m" && (longHistory.isPlaceholderData || !longHistory.data);
+
+  const pickRange = (r: CapitalRange) => {
+    setRange(r);
+    try { window.localStorage.setItem(RANGE_KEY, r); } catch { /* приватный режим */ }
+  };
 
   return (
     <div className="dash-card p-3.5 md:p-5">
@@ -98,9 +123,15 @@ export function NetWorthKpiCard() {
       </div>
 
       {history.length >= 2 && (
-        <div className="mt-2 -mx-1">
+        <div className="mt-2.5 flex justify-end">
+          <RangeSwitch value={range} onChange={pickRange} />
+        </div>
+      )}
+
+      {points.length >= 2 && (
+        <div className="mt-1 -mx-1 transition-opacity" style={{ opacity: chartStale ? 0.5 : 1 }}>
           <CapitalChart
-            points={history}
+            points={points}
             format={(v) => formatRub(v)}
             axisFormat={formatRubShort}
             dateLabel={longDate}
@@ -124,6 +155,33 @@ export function NetWorthKpiCard() {
       )}
 
       <GoalSheet open={sheetOpen} onClose={() => setSheetOpen(false)} data={data} />
+    </div>
+  );
+}
+
+function RangeSwitch({ value, onChange }: { value: CapitalRange; onChange: (r: CapitalRange) => void }) {
+  return (
+    <div role="group" aria-label="Период графика"
+         className="inline-flex gap-0.5 rounded-full p-0.5"
+         style={{ border: "1px solid var(--app-border)" }}>
+      {RANGES.map((r) => {
+        const active = r.id === value;
+        return (
+          <button
+            key={r.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(r.id)}
+            className="h-[24px] px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors"
+            style={{
+              background: active ? "var(--app-accent-weak)" : "transparent",
+              color: active ? "var(--app-accent-ink)" : "var(--t-faint)",
+            }}
+          >
+            {r.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

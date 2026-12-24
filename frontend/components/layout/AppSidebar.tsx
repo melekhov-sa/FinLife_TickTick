@@ -14,7 +14,6 @@ import {
   Clapperboard,
   Gem,
   HandCoins,
-  Target,
   Zap,
   BadgePercent,
   ChevronsLeft,
@@ -44,15 +43,14 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "quick-add", label: "Быстрый ввод", href: "/quick-add", icon: Zap },
   { id: "budget", label: "Бюджет",  href: "/budget", icon: PieChart      },
   { id: "cashback", label: "Кэшбек", href: "/cashback", icon: BadgePercent },
-  { id: "plan-accuracy", label: "Точность плана", href: "/plan-accuracy", icon: Target },
   { id: "debts",  label: "Долги",   href: "/debts",  icon: HandCoins     },
   { id: "habits",    label: "Привычки", href: "/habits",    icon: Heart          },
   { id: "lists",     label: "Списки",   href: "/lists",     icon: ListChecks     },
   { id: "trackers",  label: "Трекеры", href: "/trackers",   icon: Layers           },
   { id: "media",      label: "Медиалог",   href: "/media",      icon: Clapperboard },
   { id: "collection",  label: "Коллекция",   href: "/collection",  icon: Gem      },
-  // Прогресс, Итоги и Аналитика собраны в «Статистике»; их страницы живы
-  // (на «Итоги» ведёт карточка дашборда), но в меню их больше нет.
+  // Прогресс, Итоги, Аналитика, Точность плана и старый «Капитал» убраны
+  // 24.12 — всё это теперь в «Статистике».
   { id: "stats",     label: "Статистика", href: "/stats",     icon: BarChart3  },
 ];
 

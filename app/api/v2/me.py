@@ -10,7 +10,6 @@ from app.api.v2.deps import get_current_user
 from app.infrastructure.db.models import (
     User, EventOccurrenceModel, CalendarEventModel, WorkCategory,
 )
-from app.application.app_config import get_openai_key
 from app.utils.clock import today_local
 
 router = APIRouter()
@@ -25,8 +24,6 @@ class UserMeResponse(BaseModel):
     enable_task_expense_link: bool
     enable_task_templates: bool
     enable_task_reschedule_reasons: bool
-    ai_digest_enabled: bool
-    ai_digest_available: bool
     vacation: bool = False
     vacation_end: str | None = None
 
@@ -73,8 +70,6 @@ def get_me(request: Request, db: Session = Depends(get_db)):
         enable_task_expense_link=user.enable_task_expense_link,
         enable_task_templates=user.enable_task_templates,
         enable_task_reschedule_reasons=user.enable_task_reschedule_reasons,
-        ai_digest_enabled=user.ai_digest_enabled,
-        ai_digest_available=bool(get_openai_key(db)),
         vacation=vacation,
         vacation_end=vacation_end,
     )
@@ -88,13 +83,3 @@ def mark_onboarding_done(request: Request, db: Session = Depends(get_db)):
     return {"ok": True}
 
 
-class UpdateAiDigestRequest(BaseModel):
-    enabled: bool
-
-
-@router.patch("/me/ai-digest")
-def update_ai_digest(body: UpdateAiDigestRequest, request: Request, db: Session = Depends(get_db)):
-    user: User = get_current_user(request, db)
-    user.ai_digest_enabled = body.enabled
-    db.commit()
-    return {"ok": True, "ai_digest_enabled": user.ai_digest_enabled}

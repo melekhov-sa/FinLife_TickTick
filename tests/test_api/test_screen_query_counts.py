@@ -15,10 +15,10 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import event
 
-from app.api.v2 import analytics, collection
+from app.api.v2 import collection
 from app.infrastructure.db.models import (
     CollectionCategory, CollectionItem, CollectionPriceHistory,
-    HabitModel, HabitOccurrence, RecurrenceRuleModel,
+    HabitModel, HabitOccurrence,
 )
 from app.utils.clock import today_local
 
@@ -43,72 +43,6 @@ def _selects(db, fn):
     finally:
         event.remove(engine, "before_cursor_execute", before)
     return n, result
-
-
-# ── Аналитика: привычки по неделям ────────────────────────────────────────
-
-@pytest.fixture
-def rule(db_session):
-    r = RecurrenceRuleModel(account_id=ACCT, freq="DAILY", interval=1,
-                            start_date=today_local() - timedelta(days=60))
-    db_session.add(r)
-    db_session.flush()
-    return r.rule_id
-
-
-def _habit(db, hid, rule_id, title=None):
-    db.add(HabitModel(
-        habit_id=hid, account_id=ACCT, title=title or f"H{hid}", rule_id=rule_id,
-        active_from=today_local() - timedelta(days=60), is_archived=False, level=1,
-        current_streak=0, best_streak=0, done_count_30d=0,
-    ))
-    db.flush()
-
-
-def _occ(db, hid, days_ago, done):
-    db.add(HabitOccurrence(
-        account_id=ACCT, habit_id=hid,
-        scheduled_date=today_local() - timedelta(days=days_ago),
-        status="DONE" if done else "ACTIVE",
-    ))
-
-
-def _habits_with_month(db, ids, rule_id):
-    for hid in ids:
-        _habit(db, hid, rule_id)
-        for d in range(28):
-            _occ(db, hid, d, done=d % 2 == 0)
-    db.flush()
-
-
-def _rates(db, ids):
-    return analytics._habit_weekly_rates(db, list(ids), today_local())
-
-
-class TestHabitWeeklyRates:
-    """Вынесено из tasks_overview: сама ручка на SQLite не идёт (date_trunc)."""
-
-    def test_query_count_does_not_grow_with_habits(self, db_session, rule):
-        _habits_with_month(db_session, range(1, 4), rule)
-        with_3, _ = _selects(db_session, lambda: _rates(db_session, range(1, 4)))
-        _habits_with_month(db_session, range(4, 16), rule)
-        with_15, _ = _selects(db_session, lambda: _rates(db_session, range(1, 16)))
-        assert with_15 == with_3, f"запросов стало {with_15} вместо {with_3}"
-
-    def test_weekly_rates_oldest_first(self, db_session, rule):
-        """Неделя 0 — последние 7 дней, включая сегодня."""
-        _habit(db_session, 1, rule)
-        _habit(db_session, 2, rule)   # без вхождений — нули
-        for d in range(7):            # эта неделя: 7 из 7
-            _occ(db_session, 1, d, done=True)
-        for d in range(7, 14):        # прошлая: 3 из 7
-            _occ(db_session, 1, d, done=d < 10)
-        for d in range(14, 21):       # позапрошлая: 0 из 7
-            _occ(db_session, 1, d, done=False)
-        _occ(db_session, 1, 40, done=True)   # вне окна — не в счёт
-        db_session.flush()
-
-        assert _rates(db_session, [1, 2]) == {1: [0, 0, 43, 100], 2: [0, 0, 0, 0]}
 
 
 # ── Коллекция ─────────────────────────────────────────────────────────────
@@ -269,6 +203,19 @@ def test_capital_goal_query_count_does_not_grow(db_session):
     _fill_stats(db_session, 2000, 20)
     many, _ = _selects(db_session, call)
     assert many == few, f"запросов стало {many} вместо {few}"
+
+
+def test_capital_history_query_count_does_not_grow_with_period(db_session):
+    """График за 3 года считается тем же числом запросов, что и за 3 месяца."""
+    from app.api.v2 import capital_goal
+
+    _fill_stats(db_session, 1000, 20)
+    short, _ = _selects(db_session, lambda: capital_goal.get_capital_history(
+        period="3m", account_id=ACCT, db=db_session))
+    long, points = _selects(db_session, lambda: capital_goal.get_capital_history(
+        period="3y", account_id=ACCT, db=db_session))
+    assert long == short, f"запросов стало {long} вместо {short}"
+    assert len(points) == 157
 
 
 # ── Списки: число позиций в каждом ────────────────────────────────────────

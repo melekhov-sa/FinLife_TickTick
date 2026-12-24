@@ -112,48 +112,6 @@ def _run_notification_engine():
         db.close()
 
 
-def _run_weekly_digest_job():
-    """Sunday 18:00 MSK (15:00 UTC) — generate weekly digests for all users."""
-    from app.infrastructure.db.session import get_session_factory
-    from app.application.digests import generate_and_save_weekly_digest, iso_week_key
-    from datetime import timedelta
-
-    Session = get_session_factory()
-    db = Session()
-    try:
-        from app.infrastructure.db.models import User
-        users = db.query(User).all()
-        # The week that just ended is the previous Monday-Sunday.
-        # Snap to last Sunday regardless of which weekday the job actually fires
-        # (guards against container restart drift into Monday).
-        today = today_local()
-        days_since_last_sunday = (today.weekday() + 1) % 7  # 0 if Sun, 1 if Mon, ...
-        last_sunday = today - timedelta(days=days_since_last_sunday)
-        week_start = last_sunday - timedelta(days=6)
-        week_key = iso_week_key(week_start)
-        for user in users:
-            try:
-                from app.infrastructure.db.models import DigestModel
-                existing = (
-                    db.query(DigestModel)
-                    .filter(
-                        DigestModel.account_id == user.id,
-                        DigestModel.period_type == "week",
-                        DigestModel.period_key == week_key,
-                    )
-                    .first()
-                )
-                if not existing:
-                    generate_and_save_weekly_digest(db, user.id, week_start)
-                    logger.info("Generated weekly digest %s for user_id=%s", week_key, user.id)
-            except Exception:
-                logger.exception("Weekly digest generation failed for user_id=%s", user.id)
-    except Exception:
-        logger.exception("Weekly digest job failed")
-    finally:
-        db.close()
-
-
 def _run_habit_streak_reminders():
     from app.infrastructure.db.session import get_session_factory
     from app.application.habit_reminders import dispatch_habit_streak_reminders
@@ -192,19 +150,6 @@ def _run_calendar_refresh():
             refresh_year(year)
         except Exception:
             logger.exception("calendar_refresh failed for year %d", year)
-
-
-def _run_plan_accuracy_reminder():
-    from app.infrastructure.db.session import get_session_factory
-    from app.application.plan_accuracy_reminder import send_plan_accuracy_reminders
-    Session = get_session_factory()
-    db = Session()
-    try:
-        send_plan_accuracy_reminders(db)
-    except Exception:
-        logger.exception("Plan accuracy reminder job failed")
-    finally:
-        db.close()
 
 
 def _run_telegram_polling():
@@ -330,16 +275,6 @@ def start_scheduler():
         coalesce=True,
     )
 
-    # Weekly digest — Sunday 18:00 MSK (15:00 UTC)
-    scheduler.add_job(
-        _run_weekly_digest_job,
-        CronTrigger(day_of_week="sun", hour=15, minute=0, timezone="UTC"),  # 18:00 MSK
-        id="weekly_digest",
-        replace_existing=True,
-        max_instances=1,
-        coalesce=True,
-    )
-
     # Habit streak reminders — hourly 18:00–23:00 MSK (15:00–20:00 UTC)
     scheduler.add_job(
         _run_habit_streak_reminders,
@@ -372,16 +307,6 @@ def start_scheduler():
         coalesce=True,
     )
 
-    # Оценить точность плана — 1-го числа 09:00 МСК (06:00 UTC)
-    scheduler.add_job(
-        _run_plan_accuracy_reminder,
-        CronTrigger(day=1, hour=6, minute=0, timezone="UTC"),
-        id="plan_accuracy_reminder",
-        replace_existing=True,
-        max_instances=1,
-        coalesce=True,
-    )
-
     # Telegram long-polling — каждые 30 сек (основной режим получения команд;
     # вебхук Telegram->сервер из РФ может не проходить). TELEGRAM_POLLING=0 выключает.
     import os
@@ -400,7 +325,7 @@ def start_scheduler():
     logger.info(
         "Scheduler started: morning_digest (05:00 UTC), evening_digest (18:00 UTC), "
         "reminders (every 2 min), sub_notifications (06:00 UTC), notification_engine (06:30 UTC), "
-        "weekly_digest (Sun 15:00 UTC), calendar_refresh (Mon 03:00 UTC), "
+        "calendar_refresh (Mon 03:00 UTC), "
         "habit_streak_reminders (15-20 UTC hourly)"
     )
 

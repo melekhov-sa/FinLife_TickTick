@@ -1,5 +1,6 @@
 """
 GET    /api/v2/capital-goal  — чистый капитал, его динамика и цель (прогресс, темп, прогноз)
+GET    /api/v2/capital-goal/history?period=3m|6m|1y|3y — график капитала за период
 PUT    /api/v2/capital-goal  — поставить или изменить цель
 DELETE /api/v2/capital-goal  — снять цель
 
@@ -34,6 +35,14 @@ router = APIRouter()
 PACE_MONTHS = 3
 # Сколько дней истории отдаём для графика на карточке.
 HISTORY_DAYS = 90
+# Кнопки периода на карточке: (дней назад, шаг в днях). Шаг растёт с
+# периодом, чтобы на маленьком графике было 90–160 точек, а не тысяча.
+HISTORY_PERIODS: dict[str, tuple[int, int]] = {
+    "3m": (HISTORY_DAYS, 1),
+    "6m": (183, 1),
+    "1y": (365, 3),
+    "3y": (1095, 7),
+}
 # Предел суммы: столбец Numeric(14, 2).
 _MAX_AMOUNT = Decimal("999999999999")
 
@@ -255,3 +264,20 @@ def delete_capital_goal(
         db.delete(goal)
         db.commit()
     return None
+
+
+@router.get("/capital-goal/history", response_model=list[CapitalPoint])
+def get_capital_history(
+    period: str = "3m",
+    account_id: int = Depends(get_user_id),
+    db: Session = Depends(get_db),
+):
+    """Капитал на конец дня ровным шагом до сегодня. Запросов к базе столько
+    же, сколько за 3 месяца: история считается одним проходом по ленте."""
+    if period not in HISTORY_PERIODS:
+        raise HTTPException(400, "Период: 3m, 6m, 1y или 3y")
+    span, step = HISTORY_PERIODS[period]
+    today = today_local()
+    days = [today - timedelta(days=k * step) for k in range(span // step, -1, -1)]
+    values = capital_on_days(db, account_id, days, today)
+    return [CapitalPoint(date=d, value=float(values[d])) for d in days]

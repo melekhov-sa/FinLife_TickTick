@@ -118,66 +118,6 @@ export type BudgetMatrix = Schemas["BudgetMatrixOut"];
 export type BudgetDebtRow = Schemas["MatrixDebtRow"];
 export type BudgetDebtSection = Schemas["MatrixDebtSection"];
 
-// ── Digests ──────────────────────────────────────────────────────────────────
-
-export interface DigestTaskPayload {
-  completed: number;
-  overdue_open: number;
-  rescheduled: number;
-  by_category_top: [string, number][];
-}
-
-export interface DigestHabitsPayload {
-  longest_streak: { name: string; days: number } | null;
-  broken_streaks: { name: string; days_before: number }[];
-  completion_rate: number;
-}
-
-export interface DigestFinancePayload {
-  income_total: number;
-  expense_total: number;
-  balance_delta: number;
-  top_expense_category: [string, number] | null;
-}
-
-export interface DigestEfficiencyPayload {
-  score: number;
-  delta_vs_prev: number;
-}
-
-export interface DigestXpPayload {
-  gained: number;
-  level_before: number;
-  level_after: number;
-}
-
-export interface DigestHighlightsPayload {
-  most_productive_day: string | null;
-  most_productive_count: number;
-}
-
-export interface DigestPeriodPayload {
-  type: string;
-  key: string;
-  from: string;
-  to: string;
-}
-
-// type, а не interface: payload у сервера — словарь, и уточнение должно в него влезать.
-export type DigestPayload = {
-  period: DigestPeriodPayload;
-  tasks: DigestTaskPayload;
-  habits: DigestHabitsPayload;
-  finance: DigestFinancePayload;
-  efficiency: DigestEfficiencyPayload;
-  xp: DigestXpPayload;
-  highlights: DigestHighlightsPayload;
-};
-
-export type DigestListItem = Schemas["DigestListItem"];
-
-export type DigestDetail = Narrow<Schemas["DigestDetail"], { payload: DigestPayload }>;
-
 // ── /api/v2/collection ───────────────────────────────────────────────────────
 
 export type CollectionCategory = Narrow<Schemas["CategoryOut"], { tracking_type: "serial" | "name" | "pokemon" }>;

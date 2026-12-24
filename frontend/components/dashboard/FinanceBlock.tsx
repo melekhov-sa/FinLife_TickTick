@@ -191,10 +191,10 @@ export function FinanceBlock({ finState }: Props) {
               Кэшбек
             </button>
             <a
-              href="/net-worth"
+              href="/stats"
               className="ml-auto inline-flex items-center gap-1 text-[11px] md:text-[12px] font-semibold whitespace-nowrap transition-opacity hover:opacity-80"
               style={{ color: "var(--app-accent)" }}
-              title="График капитала"
+              title="Капитал и деньги — в «Статистике»"
             >
               <TrendingUp size={13} />
               Капитал

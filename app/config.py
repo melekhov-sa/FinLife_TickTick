@@ -54,8 +54,7 @@ class Settings(BaseSettings):
     # Supabase и на время включить флаг (или добавить строку в users).
     ALLOW_SIGNUP: bool = False
 
-    # AI commentary for weekly digest
-    # Set OPENAI_API_KEY to enable automatic AI commentary on digests (uses gpt-4o-mini)
+    # ИИ (разбор операций текстом): ключ OPENAI_API_KEY или из админки
     # OPENAI_BASE_URL defaults to AITunnel (OpenAI-compatible proxy, reachable from RU).
     # Override to "https://api.openai.com/v1/" to use OpenAI directly.
     OPENAI_API_KEY: str = ""

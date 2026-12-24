@@ -39,23 +39,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/me/ai-digest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Ai Digest */
-        patch: operations["update_ai_digest_api_v2_me_ai_digest_patch"];
-        trace?: never;
-    };
     "/api/v2/dashboard": {
         parameters: {
             query?: never;
@@ -825,24 +808,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/plan-accuracy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Plan Accuracy */
-        get: operations["get_plan_accuracy_api_v2_plan_accuracy_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/plan-accuracy/chronic": {
+    "/api/v2/capital-goal/history": {
         parameters: {
             query?: never;
             header?: never;
@@ -850,10 +816,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Chronic
-         * @description Статьи, которые регулярно мимо плана (чинить надо план, а не факт).
+         * Get Capital History
+         * @description Капитал на конец дня ровным шагом до сегодня. Запросов к базе столько
+         *     же, сколько за 3 месяца: история считается одним проходом по ленте.
          */
-        get: operations["get_chronic_api_v2_plan_accuracy_chronic_get"];
+        get: operations["get_capital_history_api_v2_capital_goal_history_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2355,40 +2322,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/analytics/monthly-trend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Analytics Monthly Trend */
-        get: operations["analytics_monthly_trend_api_v2_analytics_monthly_trend_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/category-breakdown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Analytics Category Breakdown */
-        get: operations["analytics_category_breakdown_api_v2_analytics_category_breakdown_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/analytics/productivity": {
         parameters: {
             query?: never;
@@ -2398,125 +2331,6 @@ export interface paths {
         };
         /** Analytics Productivity */
         get: operations["analytics_productivity_api_v2_analytics_productivity_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/wallet-balances": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Wallet Balances Analytics */
-        get: operations["wallet_balances_analytics_api_v2_analytics_wallet_balances_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/spending-by-weekday": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Spending By Weekday */
-        get: operations["spending_by_weekday_api_v2_analytics_spending_by_weekday_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/subscriptions-analytics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Subscriptions Analytics */
-        get: operations["subscriptions_analytics_api_v2_analytics_subscriptions_analytics_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/goals-progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Goals Progress */
-        get: operations["goals_progress_api_v2_analytics_goals_progress_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/month-comparison": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Month Comparison */
-        get: operations["month_comparison_api_v2_analytics_month_comparison_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/activity-feed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Activity Feed */
-        get: operations["activity_feed_api_v2_analytics_activity_feed_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/tasks-overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Tasks Overview */
-        get: operations["tasks_overview_api_v2_analytics_tasks_overview_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2558,36 +2372,6 @@ export interface paths {
          *     на конец месяца), в годовых.
          */
         get: operations["savings_report_api_v2_analytics_savings_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/analytics/net-worth": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Net Worth Report
-         * @description Динамика капитала по месяцам (RUB-кошельки).
-         *
-         *     money   — ликвидные кошельки (REGULAR + SAVINGS); кошелёк COLLECTION
-         *               сюда не входит: коллекция учитывается отдельной оценкой,
-         *               иначе попадала бы в капитал дважды,
-         *     debt    — |CREDIT| (кредитные балансы хранятся отрицательными),
-         *     capital — money − debt + оценка коллекции.
-         *     Считается 1-в-1 как «Фин. результат» на дашборде. Личные долги
-         *     (мне должны / я должен) в капитал НЕ входят — показываются отдельно.
-         *     Балансы на конец месяца восстанавливаются обратным проходом по ленте
-         *     (включая архивные кошельки — для честной истории).
-         */
-        get: operations["net_worth_report_api_v2_analytics_net_worth_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2926,97 +2710,6 @@ export interface paths {
         post: operations["upload_image_api_v2_lists_items__item_id__image_post"];
         /** Delete Image */
         delete: operations["delete_image_api_v2_lists_items__item_id__image_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/digests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Digests */
-        get: operations["list_digests_api_v2_digests_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/digests/unviewed-latest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Latest Unviewed
-         * @description Return the most recent unviewed weekly digest (for dashboard card).
-         */
-        get: operations["get_latest_unviewed_api_v2_digests_unviewed_latest_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/digests/{period_type}/{period_key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Digest */
-        get: operations["get_digest_api_v2_digests__period_type___period_key__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/digests/{digest_id}/viewed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark Viewed */
-        post: operations["mark_viewed_api_v2_digests__digest_id__viewed_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/digests/backfill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Backfill Digests
-         * @description Generate past N completed weekly periods (skip if already exist).
-         */
-        post: operations["backfill_digests_api_v2_digests_backfill_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4205,19 +3898,6 @@ export interface components {
             /** Uploaded At */
             uploaded_at: string;
         };
-        /** BackfillRequest */
-        BackfillRequest: {
-            /**
-             * Period Type
-             * @default week
-             */
-            period_type: string;
-            /**
-             * Count
-             * @default 4
-             */
-            count: number;
-        };
         /** BackupStatusOut */
         BackupStatusOut: {
             /** Configured */
@@ -5240,54 +4920,6 @@ export interface components {
             };
             /** Items */
             items: components["schemas"]["DebtOut"][];
-        };
-        /** DigestDetail */
-        DigestDetail: {
-            /** Id */
-            id: number;
-            /** Period Type */
-            period_type: string;
-            /** Period Key */
-            period_key: string;
-            /**
-             * Generated At
-             * Format: date-time
-             */
-            generated_at: string;
-            /** Viewed At */
-            viewed_at: string | null;
-            /** Payload */
-            payload: {
-                [key: string]: unknown;
-            };
-            /** Ai Comment */
-            ai_comment: string | null;
-        };
-        /** DigestListItem */
-        DigestListItem: {
-            /** Id */
-            id: number;
-            /** Period Type */
-            period_type: string;
-            /** Period Key */
-            period_key: string;
-            /**
-             * Generated At
-             * Format: date-time
-             */
-            generated_at: string;
-            /** Viewed At */
-            viewed_at: string | null;
-            /** Tasks Completed */
-            tasks_completed: number;
-            /** Habit Completion Rate */
-            habit_completion_rate: number;
-            /** Xp Gained */
-            xp_gained: number;
-            /** Efficiency Score */
-            efficiency_score: number;
-            /** Ai Comment */
-            ai_comment: string | null;
         };
         /** DocumentCreate */
         DocumentCreate: {
@@ -8419,11 +8051,6 @@ export interface components {
             /** Category Id */
             category_id: number | null;
         };
-        /** UpdateAiDigestRequest */
-        UpdateAiDigestRequest: {
-            /** Enabled */
-            enabled: boolean;
-        };
         /** UpdateCounterRequest */
         UpdateCounterRequest: {
             /** Title */
@@ -8663,10 +8290,6 @@ export interface components {
             enable_task_templates: boolean;
             /** Enable Task Reschedule Reasons */
             enable_task_reschedule_reasons: boolean;
-            /** Ai Digest Enabled */
-            ai_digest_enabled: boolean;
-            /** Ai Digest Available */
-            ai_digest_available: boolean;
             /**
              * Vacation
              * @default false
@@ -8951,39 +8574,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    update_ai_digest_api_v2_me_ai_digest_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAiDigestRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10688,10 +10278,10 @@ export interface operations {
             };
         };
     };
-    get_plan_accuracy_api_v2_plan_accuracy_get: {
+    get_capital_history_api_v2_capital_goal_history_get: {
         parameters: {
             query?: {
-                months?: number;
+                period?: string;
             };
             header?: never;
             path?: never;
@@ -10705,38 +10295,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_chronic_api_v2_plan_accuracy_chronic_get: {
-        parameters: {
-            query?: {
-                months?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CapitalPoint"][];
                 };
             };
             /** @description Validation Error */
@@ -14038,257 +13597,7 @@ export interface operations {
             };
         };
     };
-    analytics_monthly_trend_api_v2_analytics_monthly_trend_get: {
-        parameters: {
-            query?: {
-                months?: number;
-                currency?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    analytics_category_breakdown_api_v2_analytics_category_breakdown_get: {
-        parameters: {
-            query?: {
-                period?: string;
-                op_type?: string;
-                currency?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     analytics_productivity_api_v2_analytics_productivity_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    wallet_balances_analytics_api_v2_analytics_wallet_balances_get: {
-        parameters: {
-            query?: {
-                currency?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    spending_by_weekday_api_v2_analytics_spending_by_weekday_get: {
-        parameters: {
-            query?: {
-                currency?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    subscriptions_analytics_api_v2_analytics_subscriptions_analytics_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    goals_progress_api_v2_analytics_goals_progress_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    month_comparison_api_v2_analytics_month_comparison_get: {
-        parameters: {
-            query?: {
-                currency?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    activity_feed_api_v2_analytics_activity_feed_get: {
-        parameters: {
-            query?: {
-                days?: number;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    tasks_overview_api_v2_analytics_tasks_overview_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -14355,37 +13664,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    net_worth_report_api_v2_analytics_net_worth_get: {
-        parameters: {
-            query?: {
-                months?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -15246,155 +14524,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_digests_api_v2_digests_get: {
-        parameters: {
-            query?: {
-                period_type?: string;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DigestListItem"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_latest_unviewed_api_v2_digests_unviewed_latest_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DigestListItem"] | null;
-                };
-            };
-        };
-    };
-    get_digest_api_v2_digests__period_type___period_key__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                period_type: string;
-                period_key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DigestDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    mark_viewed_api_v2_digests__digest_id__viewed_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                digest_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    backfill_digests_api_v2_digests_backfill_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BackfillRequest"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

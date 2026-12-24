@@ -64,11 +64,6 @@ def habit(db_session):
 
 
 class TestHabitsNoLongerCrash:
-    def test_activity_feed_lists_done_habit(self, client, habit):
-        r = client.get("/api/v2/analytics/activity-feed")
-        assert r.status_code == 200, r.text
-        assert {"type": "habit", "title": "Зарядка", "ts": "2027-01-13"} in r.json()["items"]
-
     def test_productivity_counts_habits(self, client, habit):
         r = client.get("/api/v2/analytics/productivity")
         assert r.status_code == 200, r.text
@@ -89,22 +84,4 @@ class TestTasksOnMoscowDays:
             {"week": "11.01", "count": 1},  # пн 11.01 00:30, а не вс 10.01
         ]
 
-    def test_tasks_overview_months_weeks_weekdays(self, client, done_tasks):
-        r = client.get("/api/v2/analytics/tasks-overview")
-        assert r.status_code == 200, r.text
-        body = r.json()
-
-        assert body["kpi"]["done_cur"] == 2   # январь: 01.01 00:30 и 11.01 00:30
-        assert body["kpi"]["done_prev"] == 1  # декабрь: 31.12 23:30
-
-        weekly = {c["date"]: c["count"] for c in body["heatmap_weekly"]}
-        assert weekly["2026-12-28"] == 2
-        assert weekly["2027-01-11"] == 1
-        assert weekly.get("2027-01-04", 0) == 0
-
-        monthly = {c["date"]: c["count"] for c in body["heatmap_monthly"]}
-        assert monthly["2026-12-01"] == 1
-        assert monthly["2027-01-01"] == 2
-
-        totals = {d["day"]: d["total"] for d in body["weekdays"]}
-        assert (totals["Пн"], totals["Чт"], totals["Пт"], totals["Вс"]) == (1, 1, 1, 0)
+    

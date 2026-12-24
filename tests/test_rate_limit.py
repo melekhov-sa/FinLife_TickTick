@@ -69,7 +69,6 @@ def test_ip_key_takes_the_client_from_x_forwarded_for():
 LIMITED = {
     ("POST", "/api/v2/ai-ops/parse"): "ai",
     ("POST", "/api/v2/admin/openai-config/test"): "ai",
-    ("POST", "/api/v2/digests/backfill"): "ai",
     ("GET", "/api/v2/media/lookup"): "kinopoisk",
     ("GET", "/api/v2/media/kp-premiere"): "kinopoisk",
     ("POST", "/api/v2/media/{entry_id}/kp-refresh"): "kinopoisk",

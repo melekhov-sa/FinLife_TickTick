@@ -49,21 +49,9 @@ FILES = {
     "/api/v2/tasks/{task_id}/attachments/{attachment_id}/download",
 }
 UNTYPED_GET = {
-    "/api/v2/analytics/activity-feed",
     "/api/v2/analytics/budget-stats",
-    "/api/v2/analytics/category-breakdown",
-    "/api/v2/analytics/goals-progress",
-    "/api/v2/analytics/month-comparison",
-    "/api/v2/analytics/monthly-trend",
-    "/api/v2/analytics/net-worth",
     "/api/v2/analytics/productivity",
     "/api/v2/analytics/savings",
-    "/api/v2/analytics/spending-by-weekday",
-    "/api/v2/analytics/subscriptions-analytics",
-    "/api/v2/analytics/tasks-overview",
-    "/api/v2/analytics/wallet-balances",
-    "/api/v2/plan-accuracy",
-    "/api/v2/plan-accuracy/chronic",
     "/api/v2/plan-accuracy/verdict",
 }
 

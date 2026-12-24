@@ -112,7 +112,6 @@ function PlanEditModal({
       api.post("/api/v2/plan-accuracy/verdict", { year: target.year, month: target.month, category_id: target.categoryId, verdict: v }),
     onSuccess: () => {
       vqc.invalidateQueries({ queryKey: ["plan-verdict", target.year, target.month, target.categoryId] });
-      vqc.invalidateQueries({ queryKey: ["plan-accuracy"] });
       vqc.invalidateQueries({ queryKey: ["analytics", "budget-stats"] });
     },
   });
@@ -139,7 +138,6 @@ function PlanEditModal({
       vqc.invalidateQueries({ queryKey: ["budget-closure"] });
       vqc.invalidateQueries({ queryKey: ["budget-closures"] });
       vqc.invalidateQueries({ queryKey: ["budget-matrix"] });
-      vqc.invalidateQueries({ queryKey: ["plan-accuracy"] });
       vqc.invalidateQueries({ queryKey: ["analytics", "budget-stats"] });
     },
   });

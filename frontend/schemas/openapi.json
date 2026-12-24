@@ -45,45 +45,6 @@
     }
    }
   },
-  "/api/v2/me/ai-digest": {
-   "patch": {
-    "tags": [
-     "v2"
-    ],
-    "summary": "Update Ai Digest",
-    "operationId": "update_ai_digest_api_v2_me_ai_digest_patch",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/UpdateAiDigestRequest"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/v2/dashboard": {
    "get": {
     "tags": [
@@ -2365,79 +2326,38 @@
     }
    }
   },
-  "/api/v2/plan-accuracy": {
+  "/api/v2/capital-goal/history": {
    "get": {
     "tags": [
-     "v2",
-     "plan-accuracy"
+     "v2"
     ],
-    "summary": "Get Plan Accuracy",
-    "operationId": "get_plan_accuracy_api_v2_plan_accuracy_get",
+    "summary": "Get Capital History",
+    "description": "Капитал на конец дня ровным шагом до сегодня. Запросов к базе столько\nже, сколько за 3 месяца: история считается одним проходом по ленте.",
+    "operationId": "get_capital_history_api_v2_capital_goal_history_get",
     "parameters": [
      {
-      "name": "months",
+      "name": "period",
       "in": "query",
       "required": false,
       "schema": {
-       "type": "integer",
-       "maximum": 24,
-       "minimum": 1,
-       "default": 6,
-       "title": "Months"
+       "type": "string",
+       "default": "3m",
+       "title": "Period"
       }
      }
     ],
     "responses": {
      "200": {
       "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/CapitalPoint"
+         },
+         "title": "Response Get Capital History Api V2 Capital Goal History Get"
         }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/plan-accuracy/chronic": {
-   "get": {
-    "tags": [
-     "v2",
-     "plan-accuracy"
-    ],
-    "summary": "Get Chronic",
-    "description": "Статьи, которые регулярно мимо плана (чинить надо план, а не факт).",
-    "operationId": "get_chronic_api_v2_plan_accuracy_chronic_get",
-    "parameters": [
-     {
-      "name": "months",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 24,
-       "minimum": 3,
-       "default": 6,
-       "title": "Months"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
        }
       }
      },
@@ -7210,121 +7130,6 @@
     }
    }
   },
-  "/api/v2/analytics/monthly-trend": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Analytics Monthly Trend",
-    "operationId": "analytics_monthly_trend_api_v2_analytics_monthly_trend_get",
-    "parameters": [
-     {
-      "name": "months",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 24,
-       "default": 12,
-       "title": "Months"
-      }
-     },
-     {
-      "name": "currency",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "RUB",
-       "title": "Currency"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/category-breakdown": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Analytics Category Breakdown",
-    "operationId": "analytics_category_breakdown_api_v2_analytics_category_breakdown_get",
-    "parameters": [
-     {
-      "name": "period",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "",
-       "title": "Period"
-      }
-     },
-     {
-      "name": "op_type",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "EXPENSE",
-       "title": "Op Type"
-      }
-     },
-     {
-      "name": "currency",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "RUB",
-       "title": "Currency"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/v2/analytics/productivity": {
    "get": {
     "tags": [
@@ -7333,246 +7138,6 @@
     ],
     "summary": "Analytics Productivity",
     "operationId": "analytics_productivity_api_v2_analytics_productivity_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/wallet-balances": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Wallet Balances Analytics",
-    "operationId": "wallet_balances_analytics_api_v2_analytics_wallet_balances_get",
-    "parameters": [
-     {
-      "name": "currency",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "RUB",
-       "title": "Currency"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/spending-by-weekday": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Spending By Weekday",
-    "operationId": "spending_by_weekday_api_v2_analytics_spending_by_weekday_get",
-    "parameters": [
-     {
-      "name": "currency",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "RUB",
-       "title": "Currency"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/subscriptions-analytics": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Subscriptions Analytics",
-    "operationId": "subscriptions_analytics_api_v2_analytics_subscriptions_analytics_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/goals-progress": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Goals Progress",
-    "operationId": "goals_progress_api_v2_analytics_goals_progress_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/month-comparison": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Month Comparison",
-    "operationId": "month_comparison_api_v2_analytics_month_comparison_get",
-    "parameters": [
-     {
-      "name": "currency",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "RUB",
-       "title": "Currency"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/activity-feed": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Activity Feed",
-    "operationId": "activity_feed_api_v2_analytics_activity_feed_get",
-    "parameters": [
-     {
-      "name": "days",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 30,
-       "default": 7,
-       "title": "Days"
-      }
-     },
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 30,
-       "default": 15,
-       "title": "Limit"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/tasks-overview": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Tasks Overview",
-    "operationId": "tasks_overview_api_v2_analytics_tasks_overview_get",
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -7644,51 +7209,6 @@
       "content": {
        "application/json": {
         "schema": {}
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/analytics/net-worth": {
-   "get": {
-    "tags": [
-     "v2",
-     "analytics"
-    ],
-    "summary": "Net Worth Report",
-    "description": "Динамика капитала по месяцам (RUB-кошельки).\n\nmoney   — ликвидные кошельки (REGULAR + SAVINGS); кошелёк COLLECTION\n          сюда не входит: коллекция учитывается отдельной оценкой,\n          иначе попадала бы в капитал дважды,\ndebt    — |CREDIT| (кредитные балансы хранятся отрицательными),\ncapital — money − debt + оценка коллекции.\nСчитается 1-в-1 как «Фин. результат» на дашборде. Личные долги\n(мне должны / я должен) в капитал НЕ входят — показываются отдельно.\nБалансы на конец месяца восстанавливаются обратным проходом по ленте\n(включая архивные кошельки — для честной истории).",
-    "operationId": "net_worth_report_api_v2_analytics_net_worth_get",
-    "parameters": [
-     {
-      "name": "months",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 60,
-       "minimum": 1,
-       "default": 24,
-       "title": "Months"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
        }
       }
      }
@@ -8855,235 +8375,6 @@
       }
      }
     ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/digests": {
-   "get": {
-    "tags": [
-     "v2"
-    ],
-    "summary": "List Digests",
-    "operationId": "list_digests_api_v2_digests_get",
-    "parameters": [
-     {
-      "name": "period_type",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "string",
-       "default": "week",
-       "title": "Period Type"
-      }
-     },
-     {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "maximum": 100,
-       "default": 20,
-       "title": "Limit"
-      }
-     },
-     {
-      "name": "offset",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer",
-       "default": 0,
-       "title": "Offset"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/DigestListItem"
-         },
-         "title": "Response List Digests Api V2 Digests Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/digests/unviewed-latest": {
-   "get": {
-    "tags": [
-     "v2"
-    ],
-    "summary": "Get Latest Unviewed",
-    "description": "Return the most recent unviewed weekly digest (for dashboard card).",
-    "operationId": "get_latest_unviewed_api_v2_digests_unviewed_latest_get",
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "anyOf": [
-          {
-           "$ref": "#/components/schemas/DigestListItem"
-          },
-          {
-           "type": "null"
-          }
-         ],
-         "title": "Response Get Latest Unviewed Api V2 Digests Unviewed Latest Get"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/digests/{period_type}/{period_key}": {
-   "get": {
-    "tags": [
-     "v2"
-    ],
-    "summary": "Get Digest",
-    "operationId": "get_digest_api_v2_digests__period_type___period_key__get",
-    "parameters": [
-     {
-      "name": "period_type",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "title": "Period Type"
-      }
-     },
-     {
-      "name": "period_key",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "title": "Period Key"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/DigestDetail"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/digests/{digest_id}/viewed": {
-   "post": {
-    "tags": [
-     "v2"
-    ],
-    "summary": "Mark Viewed",
-    "operationId": "mark_viewed_api_v2_digests__digest_id__viewed_post",
-    "parameters": [
-     {
-      "name": "digest_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Digest Id"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/v2/digests/backfill": {
-   "post": {
-    "tags": [
-     "v2"
-    ],
-    "summary": "Backfill Digests",
-    "description": "Generate past N completed weekly periods (skip if already exist).",
-    "operationId": "backfill_digests_api_v2_digests_backfill_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/BackfillRequest"
-       }
-      }
-     },
-     "required": true
-    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -12550,22 +11841,6 @@
     ],
     "title": "AttachmentItem"
    },
-   "BackfillRequest": {
-    "properties": {
-     "period_type": {
-      "type": "string",
-      "title": "Period Type",
-      "default": "week"
-     },
-     "count": {
-      "type": "integer",
-      "title": "Count",
-      "default": 4
-     }
-    },
-    "type": "object",
-    "title": "BackfillRequest"
-   },
    "BackupStatusOut": {
     "properties": {
      "configured": {
@@ -15796,140 +15071,6 @@
      "items"
     ],
     "title": "DebtsPage"
-   },
-   "DigestDetail": {
-    "properties": {
-     "id": {
-      "type": "integer",
-      "title": "Id"
-     },
-     "period_type": {
-      "type": "string",
-      "title": "Period Type"
-     },
-     "period_key": {
-      "type": "string",
-      "title": "Period Key"
-     },
-     "generated_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Generated At"
-     },
-     "viewed_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Viewed At"
-     },
-     "payload": {
-      "additionalProperties": true,
-      "type": "object",
-      "title": "Payload"
-     },
-     "ai_comment": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Ai Comment"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "period_type",
-     "period_key",
-     "generated_at",
-     "viewed_at",
-     "payload",
-     "ai_comment"
-    ],
-    "title": "DigestDetail"
-   },
-   "DigestListItem": {
-    "properties": {
-     "id": {
-      "type": "integer",
-      "title": "Id"
-     },
-     "period_type": {
-      "type": "string",
-      "title": "Period Type"
-     },
-     "period_key": {
-      "type": "string",
-      "title": "Period Key"
-     },
-     "generated_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Generated At"
-     },
-     "viewed_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Viewed At"
-     },
-     "tasks_completed": {
-      "type": "integer",
-      "title": "Tasks Completed"
-     },
-     "habit_completion_rate": {
-      "type": "number",
-      "title": "Habit Completion Rate"
-     },
-     "xp_gained": {
-      "type": "integer",
-      "title": "Xp Gained"
-     },
-     "efficiency_score": {
-      "type": "integer",
-      "title": "Efficiency Score"
-     },
-     "ai_comment": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Ai Comment"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "period_type",
-     "period_key",
-     "generated_at",
-     "viewed_at",
-     "tasks_completed",
-     "habit_completion_rate",
-     "xp_gained",
-     "efficiency_score",
-     "ai_comment"
-    ],
-    "title": "DigestListItem"
    },
    "DocumentCreate": {
     "properties": {
@@ -26097,19 +25238,6 @@
     ],
     "title": "UpcomingPayment"
    },
-   "UpdateAiDigestRequest": {
-    "properties": {
-     "enabled": {
-      "type": "boolean",
-      "title": "Enabled"
-     }
-    },
-    "type": "object",
-    "required": [
-     "enabled"
-    ],
-    "title": "UpdateAiDigestRequest"
-   },
    "UpdateCounterRequest": {
     "properties": {
      "title": {
@@ -27191,14 +26319,6 @@
       "type": "boolean",
       "title": "Enable Task Reschedule Reasons"
      },
-     "ai_digest_enabled": {
-      "type": "boolean",
-      "title": "Ai Digest Enabled"
-     },
-     "ai_digest_available": {
-      "type": "boolean",
-      "title": "Ai Digest Available"
-     },
      "vacation": {
       "type": "boolean",
       "title": "Vacation",
@@ -27226,8 +26346,6 @@
      "enable_task_expense_link",
      "enable_task_templates",
      "enable_task_reschedule_reasons",
-     "ai_digest_enabled",
-     "ai_digest_available",
      "vacation",
      "vacation_end"
     ],
