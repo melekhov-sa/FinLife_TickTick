@@ -82,5 +82,3 @@ export function OfflineBanner({ state, onRetry }: OfflineBannerProps) {
     </div>
   );
 }
-
-export default OfflineBanner;

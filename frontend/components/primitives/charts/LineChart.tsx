@@ -15,8 +15,6 @@ import {
 import {
   CHART_AXIS,
   CHART_GRID,
-  CHART_PAIR,
-  CHART_PALETTE,
   CHART_TOOLTIP_STYLE,
   CHART_TOOLTIP_ITEM_STYLE,
   CHART_TOOLTIP_LABEL_STYLE,
@@ -147,75 +145,3 @@ export function LineChart<T extends Record<string, unknown> = Record<string, unk
     </div>
   );
 }
-
-/**
- * Sparkline — мини-линия без осей, для StatBlock-sub и компактных мест.
- */
-export interface SparklineProps {
-  data: number[];
-  height?: number;
-  color?: string;
-  filled?: boolean;
-  /** Направление автодетект цвета: первое→последнее значение. */
-  autoColor?: boolean;
-}
-
-export function Sparkline({
-  data,
-  height = 28,
-  color,
-  filled = true,
-  autoColor = false,
-}: SparklineProps) {
-  const resolvedColor = (() => {
-    if (color) return color;
-    if (autoColor && data.length > 1) {
-      const start = data[0];
-      const end = data[data.length - 1];
-      return end >= start ? CHART_PAIR.income : CHART_PAIR.expense;
-    }
-    return CHART_PAIR.accent;
-  })();
-
-  const mapped = data.map((v, i) => ({ x: i, v }));
-
-  return (
-    <div className="w-full" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        {filled ? (
-          <AreaChart data={mapped} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
-            <defs>
-              <linearGradient id="fl-spark" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={resolvedColor} stopOpacity={0.35} />
-                <stop offset="100%" stopColor={resolvedColor} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <Area
-              dataKey="v"
-              type="monotone"
-              stroke={resolvedColor}
-              strokeWidth={1.75}
-              fill="url(#fl-spark)"
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        ) : (
-          <RLineChart data={mapped} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
-            <Line
-              dataKey="v"
-              type="monotone"
-              stroke={resolvedColor}
-              strokeWidth={1.75}
-              dot={false}
-              isAnimationActive={false}
-            />
-          </RLineChart>
-        )}
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
-export { CHART_PALETTE, CHART_PAIR, seriesColor };
-
-export default LineChart;

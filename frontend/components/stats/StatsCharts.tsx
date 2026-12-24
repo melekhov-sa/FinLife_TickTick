@@ -43,7 +43,6 @@ function axisText(ticks: number[], axisFormat: ((v: number) => string) | undefin
 }
 
 export const SERIES_MAIN = CHART_PALETTE[0];
-export const SERIES_SECOND = CHART_PALETTE[1];
 /** Прошлый период и фон — нейтральный серый. */
 export const SERIES_PREV = "var(--t-faint)";
 

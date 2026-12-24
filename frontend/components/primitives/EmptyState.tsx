@@ -193,5 +193,3 @@ export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(function E
     </div>
   );
 });
-
-export default EmptyState;

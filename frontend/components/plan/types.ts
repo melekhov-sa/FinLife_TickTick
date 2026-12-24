@@ -93,7 +93,7 @@ export function entryGroupType(kind: string): EntryGroupType {
 }
 
 /** Ключ, под которым «План» помнит выбранные типы записей. */
-export const KIND_FILTER_STORAGE_KEY = "plan-kind-filter";
+const KIND_FILTER_STORAGE_KEY = "plan-kind-filter";
 
 /** Читает сохранённый отбор по типу. Пустой или битый — значит все. */
 export function readKindFilter(): EntryGroupType[] {

@@ -172,5 +172,3 @@ export function SidePanel({
 
   return createPortal(node, document.body);
 }
-
-export default SidePanel;

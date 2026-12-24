@@ -225,5 +225,3 @@ export function ConfirmDialog({
 
   return createPortal(node, document.body);
 }
-
-export default ConfirmDialog;

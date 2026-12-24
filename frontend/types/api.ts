@@ -12,10 +12,6 @@ export type UserMe = Schemas["UserMeResponse"];
 
 export type DashboardItem = Schemas["DashboardItem"];
 
-export type ProgressBlock = Schemas["ProgressBlock"];
-
-export type HolidayInfo = Schemas["HolidayInfo"];
-
 export type TodayBlock = Schemas["TodayBlock"];
 
 export type UpcomingPayment = Schemas["UpcomingPayment"];
@@ -27,8 +23,6 @@ export type FinStateBlock = Schemas["FinStateBlock"];
 export type FeedEvent = Schemas["FeedEvent"];
 
 export type FeedGroup = Schemas["FeedGroup"];
-
-export type LevelBlock = Schemas["LevelBlock"];
 
 export type WeekEvent = Schemas["WeekEvent"];
 
@@ -56,8 +50,6 @@ export type HabitItem = Schemas["HabitItem"];
 
 export type NotificationItem = Schemas["NotificationItem"];
 
-export type BadgeResponse = Schemas["BadgeResponse"];
-
 // ── /api/v2/subscriptions ─────────────────────────────────────────────────────
 
 export type SubscriptionMember = Schemas["SubscriptionItem"]["members"][number];
@@ -69,20 +61,6 @@ export type SubscriptionItem = Schemas["SubscriptionItem"];
 export type CompletionMode = "end_of_day" | "at_event_end" | "manual";
 
 export type EventItem = Narrow<Schemas["EventItem"], { completion_mode: CompletionMode }>;
-
-// ── /api/v2/events/{id}/task-templates ────────────────────────────────────────
-
-export interface EventTaskTemplateItem {
-  id: number;
-  event_id: number;
-  title: string;
-  days_before: number;
-  reminder_offset_minutes: number | null;
-  is_archived: boolean;
-  is_after_event: boolean;
-  minutes_after_end: number | null;
-  auto_complete_mode: "end_of_day" | "at_event_end" | null;
-}
 
 // ── /api/v2/work-categories ───────────────────────────────────────────────────
 
@@ -116,7 +94,6 @@ export type BudgetPeriod = Schemas["MatrixPeriod"];
 export type BudgetSectionTotals = Schemas["MatrixSection"];
 export type BudgetMatrix = Schemas["BudgetMatrixOut"];
 export type BudgetDebtRow = Schemas["MatrixDebtRow"];
-export type BudgetDebtSection = Schemas["MatrixDebtSection"];
 
 // ── /api/v2/collection ───────────────────────────────────────────────────────
 
@@ -130,15 +107,8 @@ export type CollectionSummary = Schemas["CollectionSummary"];
 
 export type PokemonCardResult = Schemas["PokemonCardOut"];
 
-// ── /api/v2/counters ──────────────────────────────────────────────────────────
-
-export type CounterItem = Narrow<Schemas["CounterOut"], { mode: "manual" | "auto_event" | "auto_task"; period_type: "year" | "month" }>;
-
-
 // ── Кэшбеки по картам ────────────────────────────────────────────────────────
 // percent приходит строкой: Decimal в ответе сервер отдаёт строкой.
-
-export type CashbackEntry = Schemas["CashbackEntryOut"];
 
 export type CashbackCard = Schemas["CashbackCardOut"];
 
@@ -153,8 +123,6 @@ export type BackupStatus = Schemas["BackupStatusOut"];
 export type ErrorSource = "backend" | "frontend" | "job" | "csp";
 
 export type SystemErrorItem = Narrow<Schemas["ErrorItem"], { source: ErrorSource }>;
-
-export type SlowPath = Schemas["SlowPath"];
 
 export type SystemErrorGroup = Narrow<Schemas["ErrorGroup"], { source: ErrorSource }>;
 

@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export function useCountUp(value: number, duration = 600): number {
+function useCountUp(value: number, duration = 600): number {
   const [display, setDisplay] = useState(0);
   const prevRef = useRef(0);
 

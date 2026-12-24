@@ -299,5 +299,3 @@ export function Heatmap({
     </div>
   );
 }
-
-export default Heatmap;

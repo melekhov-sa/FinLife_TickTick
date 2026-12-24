@@ -133,5 +133,3 @@ export const ProgressRing = forwardRef<SVGSVGElement, ProgressRingProps>(functio
     </div>
   );
 });
-
-export default ProgressRing;

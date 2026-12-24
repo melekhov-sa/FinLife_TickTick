@@ -126,5 +126,3 @@ export function PeriodSwitcher({
     </div>
   );
 }
-
-export default PeriodSwitcher;

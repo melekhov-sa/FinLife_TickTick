@@ -125,5 +125,3 @@ export function Tabs({ items, active, onChange, variant = "underline", className
     </div>
   );
 }
-
-export default Tabs;
