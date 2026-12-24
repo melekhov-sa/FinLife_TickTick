@@ -52,11 +52,6 @@ class OperationTemplate:
         return {"template_id": template_id, "is_archived": True, "archived_at": now_utc().isoformat()}
 
     @staticmethod
-    def close_version(template_id: int, active_until: str) -> Dict[str, Any]:
-        return {"template_id": template_id, "active_until": active_until,
-                "closed_at": now_utc().isoformat()}
-
-    @staticmethod
     def unarchive(template_id: int) -> Dict[str, Any]:
         return {"template_id": template_id, "is_archived": False,
                 "unarchived_at": now_utc().isoformat()}

@@ -1,5 +1,5 @@
 """Event use cases - calendar events, occurrences, reminders, filter presets"""
-from datetime import date, time, datetime
+from datetime import date
 from sqlalchemy.orm import Session
 from sqlalchemy import func, Integer
 
@@ -401,13 +401,5 @@ class DeleteDefaultReminderUseCase:
 # ============================================================================
 # Query Helpers
 # ============================================================================
-
-
-def compute_event_start_dt(start_date: date, start_time: time | None) -> datetime:
-    """Compute MSK datetime for an event. All-day events use 09:00 MSK."""
-    if start_time is None:
-        return datetime(start_date.year, start_date.month, start_date.day, ALL_DAY_START_HOUR, 0, tzinfo=MSK)
-    return datetime(start_date.year, start_date.month, start_date.day,
-                    start_time.hour, start_time.minute, start_time.second, tzinfo=MSK)
 
 

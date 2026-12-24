@@ -46,12 +46,3 @@ class EventOccurrenceEvent:
             "is_completed": True,
             "completed_at": datetime.now(timezone.utc).isoformat(),
         }
-
-    @staticmethod
-    def cancel(event_id: int, occurrence_id: int) -> Dict[str, Any]:
-        return {
-            "event_id": event_id,
-            "occurrence_id": occurrence_id,
-            "is_cancelled": True,
-            "cancelled_at": now_utc().isoformat(),
-        }

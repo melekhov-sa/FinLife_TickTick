@@ -44,6 +44,29 @@ import app.infrastructure.db.models  # noqa: F401 - импорт для autogene
 
 target_metadata = Base.metadata
 
+# Таблицы удалённых разделов (футбол, меню, флеш-карты, теги статей,
+# стратегия, эффективность и др.): код и модели убраны, а сами таблицы с
+# данными в базе остались. Без этого списка `alembic revision --autogenerate`
+# предложил бы их снести. Удалять — только осознанно, отдельной миграцией
+# (после бэкапа), и тогда же вычеркнуть отсюда.
+LEGACY_TABLES = frozenset({
+    "article_links", "article_tags", "budget_plan_templates", "check_answers",
+    "checks", "digests", "dish_ingredients", "dishes", "efficiency_settings",
+    "efficiency_snapshot", "efficiency_snapshot_items", "email_settings",
+    "event_task_templates", "flashcard_categories", "flashcards",
+    "football_matches", "handles", "meal_plan_entries",
+    "project_analytics_snapshot", "strategic_daily_snapshot",
+    "strategic_month_snapshot", "strategic_score_breakdown",
+    "strategic_weekly_review", "strategy_targets", "tags",
+    "user_flashcard_progress", "wallet_folders", "wishes",
+})
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    """autogenerate не трогает таблицы удалённых разделов (и их индексы)."""
+    table = name if type_ == "table" else getattr(getattr(obj, "table", None), "name", None)
+    return not (reflected and compare_to is None and table in LEGACY_TABLES)
+
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
@@ -68,6 +91,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -89,7 +113,8 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata,
+            include_object=include_object,
         )
 
         with context.begin_transaction():

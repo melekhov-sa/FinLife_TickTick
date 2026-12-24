@@ -5,11 +5,7 @@
 import pytest
 from datetime import datetime
 
-from app.infrastructure.db.models import BudgetLine, CategoryInfo
-from app.application.budget import (
-    EnsureBudgetMonthUseCase, SetBudgetLineUseCase,
-    ensure_budget_positions,
-)
+from app.infrastructure.db.models import CategoryInfo
 
 
 _NOW = datetime(2026, 2, 14, 12, 0, 0)
@@ -66,23 +62,3 @@ def setup_categories(db_session):
 # Ordering tests
 # ===========================================================================
 
-class TestOrdering:
-    def _setup_lines(self, db_session, setup_categories):
-        mid = EnsureBudgetMonthUseCase(db_session).execute(ACCOUNT, 2026, 2)
-        SetBudgetLineUseCase(db_session).execute(ACCOUNT, mid, 3, "EXPENSE", "20000")
-        SetBudgetLineUseCase(db_session).execute(ACCOUNT, mid, 4, "EXPENSE", "5000")
-        return mid
-
-    def test_position_initial_assignment(self, db_session, setup_categories):
-        """First access auto-assigns sequential positions."""
-        mid = self._setup_lines(db_session, setup_categories)
-
-        ensure_budget_positions(db_session, mid, "EXPENSE")
-
-        lines = db_session.query(BudgetLine).filter(
-            BudgetLine.budget_month_id == mid,
-            BudgetLine.kind == "EXPENSE",
-        ).order_by(BudgetLine.position).all()
-
-        positions = [l.position for l in lines]
-        assert positions == [1, 2]

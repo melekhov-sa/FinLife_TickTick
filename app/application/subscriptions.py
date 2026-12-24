@@ -109,13 +109,6 @@ def _add_months(d: date, n: int) -> date:
     return date(year, month, 1)
 
 
-def _compute_months(start: date, end: date) -> int:
-    """Billing months. end is inclusive (last paid day)."""
-    end_excl = end + timedelta(days=1)
-    months = (end_excl.year - start.year) * 12 + (end_excl.month - start.month)
-    return max(months, 1)
-
-
 def _coverage_overlaps(
     db: Session,
     subscription_id: int,
@@ -424,41 +417,5 @@ class CompensateSubscriptionUseCase:
 # ============================================================================
 # Subscriptions overview (progress bars)
 # ============================================================================
-
-
-def _progress_from_paid_until(paid_until: date, today: date, start: date | None = None) -> dict:
-    """Build progress info from a paid_until date."""
-    if start is None:
-        # Default: assume 30-day period for progress bar
-        start = paid_until - timedelta(days=30)
-    total_days = (paid_until - start).days + 1
-    days_left = (paid_until - today).days
-    pct = max(0, min(100, (days_left + 1) / total_days * 100)) if total_days > 0 else 0
-    return {
-        "paid_until": paid_until,
-        "pct": round(pct, 1),
-        "days_left": days_left,
-        "expired": days_left < 0,
-    }
-
-
-def _progress_info(coverages: list, today: date) -> dict | None:
-    """Compute paid_until + progress from a list of coverages for one payer."""
-    if not coverages:
-        return None
-    # paid_until = max end_date
-    best = max(coverages, key=lambda c: c.end_date)
-    paid_until = best.end_date
-    start = best.start_date
-    total_days = (paid_until - start).days + 1
-    days_left = (paid_until - today).days
-    # Progress bar shows "days remaining" (100% = fully paid, 0% = expired)
-    pct = max(0, min(100, (days_left + 1) / total_days * 100)) if total_days > 0 else 0
-    return {
-        "paid_until": paid_until,
-        "pct": round(pct, 1),
-        "days_left": days_left,
-        "expired": days_left < 0,
-    }
 
 

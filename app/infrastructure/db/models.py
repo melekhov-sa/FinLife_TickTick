@@ -860,34 +860,6 @@ class BudgetLine(Base):
     )
 
 
-class BudgetPlanTemplate(Base):
-    """Read model: Budget plan template — default amounts for a variant"""
-    __tablename__ = "budget_plan_templates"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    budget_variant_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)  # -> budget_variants
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-
-    category_id: Mapped[int] = mapped_column(Integer, nullable=False)  # -> categories
-    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # INCOME / EXPENSE
-    default_planned_amount: Mapped[Decimal] = mapped_column(
-        Numeric(precision=20, scale=2), nullable=False, server_default="0"
-    )
-    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-
-    created_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-    updated_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
-    )
-
-    __table_args__ = (
-        UniqueConstraint('budget_variant_id', 'category_id', 'kind', name='uq_budget_plan_template'),
-        Index('ix_budget_plan_template_variant', 'budget_variant_id'),
-    )
-
-
 class BudgetVariantHiddenCategory(Base):
     """Join table: categories hidden from a budget variant's matrix view.
 
@@ -1429,23 +1401,6 @@ class MediaEntryModel(Base):
 
 
 # ============================================================================
-# Football Matches (раздел удалён)
-# ============================================================================
-# Вкладка «Матчи» и страница футбола убраны. Модель оставлена по той же
-# причине, что и у меню: таблицу никто не дропал, а без модели alembic
-# autogenerate предложил бы её снести. Удалять — отдельной миграцией.
-
-
-# ============================================================================
-# Meal Plan (раздел удалён)
-# ============================================================================
-# Страницей и API «Меню на неделю» не пользовались, и они убраны. Модели
-# остались намеренно: таблицы в базе никто не дропал, а без модели
-# alembic autogenerate предложил бы их снести вместе с данными. Удалять
-# — только вместе с миграцией, осознанно.
-
-
-# ============================================================================
 # XP / Gamification
 # ============================================================================
 
@@ -1519,85 +1474,6 @@ class ProjectModel(Base):
     updated_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
-
-
-class EfficiencySettings(Base):
-    """Per-user settings for Efficiency Score weights and thresholds."""
-    __tablename__ = "efficiency_settings"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
-
-    # Metric weights (normalised to sum=1.0 on save)
-    w_ontime = mapped_column(Numeric(5, 3), nullable=False, server_default="0.250")
-    w_overdue = mapped_column(Numeric(5, 3), nullable=False, server_default="0.200")
-    w_reschedule = mapped_column(Numeric(5, 3), nullable=False, server_default="0.150")
-    w_churn = mapped_column(Numeric(5, 3), nullable=False, server_default="0.150")
-    w_wip = mapped_column(Numeric(5, 3), nullable=False, server_default="0.150")
-    w_velocity = mapped_column(Numeric(5, 3), nullable=False, server_default="0.100")
-
-    # Thresholds: green = best zone, yellow = acceptable (penalty beyond yellow)
-    thr_ontime_green = mapped_column(Numeric(5, 2), nullable=False, server_default="85.0")
-    thr_ontime_yellow = mapped_column(Numeric(5, 2), nullable=False, server_default="70.0")
-    thr_overdue_green: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
-    thr_overdue_yellow: Mapped[int] = mapped_column(Integer, nullable=False, server_default="7")
-    thr_reschedule_green: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
-    thr_reschedule_yellow: Mapped[int] = mapped_column(Integer, nullable=False, server_default="7")
-    thr_churn_green: Mapped[int] = mapped_column(Integer, nullable=False, server_default="2")
-    thr_churn_yellow: Mapped[int] = mapped_column(Integer, nullable=False, server_default="5")
-    thr_wip_green: Mapped[int] = mapped_column(Integer, nullable=False, server_default="5")
-    thr_wip_yellow: Mapped[int] = mapped_column(Integer, nullable=False, server_default="10")
-    thr_velocity_green = mapped_column(Numeric(5, 2), nullable=False, server_default="5.0")
-    thr_velocity_yellow = mapped_column(Numeric(5, 2), nullable=False, server_default="2.0")
-
-    updated_at = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
-
-
-class EfficiencySnapshot(Base):
-    """Daily snapshot of computed efficiency metrics and composite score."""
-    __tablename__ = "efficiency_snapshot"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    snapshot_date: Mapped[date_type] = mapped_column(Date, nullable=False)
-
-    # Raw metric values
-    ontime_rate = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-    overdue_open: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    reschedule_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    churn_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    wip_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    velocity_7d = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-
-    # Normalised sub-scores (0–100)
-    s_ontime = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-    s_overdue = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-    s_reschedule = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-    s_churn = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-    s_wip = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-    s_velocity = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-
-    # Composite score
-    efficiency_score = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
-    calculated_at = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint("account_id", "snapshot_date", name="uq_efficiency_snapshot_ad"),
-    )
-
-
-class EfficiencySnapshotItem(Base):
-    """Per-task drill-down items for an efficiency snapshot."""
-    __tablename__ = "efficiency_snapshot_items"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    snapshot_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("efficiency_snapshot.id", ondelete="CASCADE"),
-        nullable=False, index=True,
-    )
-    metric_key: Mapped[str] = mapped_column(String(32), nullable=False)
-    task_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class PushSubscription(Base):
@@ -2017,12 +1893,6 @@ class PokemonCard(Base):
     supertype: Mapped[str | None] = mapped_column(String(30), nullable=True)
     image_url_small: Mapped[str | None] = mapped_column(String(500), nullable=True)
     image_url_large: Mapped[str | None] = mapped_column(String(500), nullable=True)
-
-
-# ── Флеш-карты (раздел удалён) ──────────────────────────────────────────────
-# Страница, виджет дашборда и API убраны: ими не пользовались. Модели
-# оставлены, как у меню и футбола: таблицы никто не дропал, а без модели
-# alembic autogenerate предложил бы снести их вместе с содержимым.
 
 
 class MandatoryCategory(Base):

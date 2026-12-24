@@ -437,12 +437,6 @@ class SaveGoalWithdrawalPlansUseCase:
 # ---------------------------------------------------------------------------
 
 
-def _shift_month(year: int, month: int, offset: int) -> tuple[int, int]:
-    """Shift (year, month) forward by offset months."""
-    total = year * 12 + (month - 1) + offset
-    return total // 12, total % 12 + 1
-
-
 # ---------------------------------------------------------------------------
 # Query Helpers
 # ---------------------------------------------------------------------------
@@ -461,22 +455,6 @@ DAY_NAMES_SHORT = {0: "Пн", 1: "Вт", 2: "Ср", 3: "Чт", 4: "Пт", 5: "С
 # ---------------------------------------------------------------------------
 # Position management (read-model-level, not event-sourced)
 # ---------------------------------------------------------------------------
-
-
-def ensure_budget_positions(db: Session, budget_month_id: int, kind: str) -> None:
-    """Auto-assign sequential positions if all are 0 (uninitialized)."""
-    lines = db.query(BudgetLine).filter(
-        BudgetLine.budget_month_id == budget_month_id,
-        BudgetLine.kind == kind,
-    ).order_by(BudgetLine.position, BudgetLine.category_id).all()
-
-    if len(lines) <= 1:
-        return
-
-    if all(line.position == 0 for line in lines):
-        for i, line in enumerate(lines):
-            line.position = i + 1
-        db.flush()
 
 
 # ---------------------------------------------------------------------------

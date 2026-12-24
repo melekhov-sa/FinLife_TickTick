@@ -2,13 +2,11 @@
 Tests for CalendarEvent and EventOccurrenceEvent domain entities
 """
 import pytest
-from datetime import date, time
 
 from app.domain.event import CalendarEvent
 from app.domain.event_occurrence import EventOccurrenceEvent
 from app.application.events import (
     validate_reminder_mode, EventValidationError,
-    compute_event_start_dt, MSK, ALL_DAY_START_HOUR,
 )
 
 
@@ -44,22 +42,6 @@ def test_calendar_event_update():
     assert payload["title"] == "Новое название"
     assert "updated_at" in payload
     assert "description" not in payload  # not changed
-
-
-def test_calendar_event_deactivate():
-    """Deactivate sets is_active=False."""
-    payload = CalendarEvent.deactivate(event_id=10)
-    assert payload["event_id"] == 10
-    assert payload["is_active"] is False
-    assert "deactivated_at" in payload
-
-
-def test_calendar_event_reactivate():
-    """Reactivate sets is_active=True."""
-    payload = CalendarEvent.reactivate(event_id=10)
-    assert payload["event_id"] == 10
-    assert payload["is_active"] is True
-    assert "reactivated_at" in payload
 
 
 # --- EventOccurrenceEvent domain tests ---
@@ -101,15 +83,6 @@ def test_occurrence_update():
     assert payload["start_date"] == "2026-04-01"
     assert payload["end_date"] == "2026-04-02"
     assert "start_time" not in payload
-
-
-def test_occurrence_cancel():
-    """Cancel occurrence."""
-    payload = EventOccurrenceEvent.cancel(event_id=10, occurrence_id=100)
-    assert payload["event_id"] == 10
-    assert payload["occurrence_id"] == 100
-    assert payload["is_cancelled"] is True
-    assert "cancelled_at" in payload
 
 
 # --- Reminder validation ---
@@ -156,17 +129,4 @@ def test_validate_reminder_invalid_mode():
 
 # --- All-day start_dt = 09:00 MSK ---
 
-def test_compute_start_dt_all_day():
-    """All-day event uses 09:00 MSK."""
-    dt = compute_event_start_dt(date(2026, 3, 15), None)
-    assert dt.hour == ALL_DAY_START_HOUR
-    assert dt.minute == 0
-    assert dt.tzinfo == MSK
 
-
-def test_compute_start_dt_with_time():
-    """Event with explicit time uses that time in MSK."""
-    dt = compute_event_start_dt(date(2026, 3, 15), time(14, 30))
-    assert dt.hour == 14
-    assert dt.minute == 30
-    assert dt.tzinfo == MSK

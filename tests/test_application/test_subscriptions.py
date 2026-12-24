@@ -12,7 +12,6 @@ from app.application.subscriptions import (
     CreateSubscriptionUseCase, RenewSubscriptionUseCase,
     CreateSubscriptionCoverageUseCase, CompensateSubscriptionUseCase,
     SubscriptionValidationError,
-    _compute_months,
 )
 from app.application.subscription_notifications import (
     check_subscription_notifications, _already_notified,
@@ -118,25 +117,6 @@ def _make_tx(db, tx_id, op_type, amount, category_id):
 # ======================================================================
 # 0. _compute_months helper
 # ======================================================================
-
-class TestComputeMonths:
-    def test_full_months(self):
-        # 01.01 -> 31.03 = 3 months
-        assert _compute_months(date(2026, 1, 1), date(2026, 3, 31)) == 3
-
-    def test_mid_month_to_mid_month(self):
-        # 05.05 -> 04.07: end_excl=05.07, 7-5=2
-        assert _compute_months(date(2025, 5, 5), date(2025, 7, 4)) == 2
-
-    def test_full_year(self):
-        # 01.01 -> 31.12 = 12 months
-        assert _compute_months(date(2026, 1, 1), date(2026, 12, 31)) == 12
-
-    def test_same_day_returns_1(self):
-        assert _compute_months(date(2026, 1, 1), date(2026, 1, 1)) == 1
-
-    def test_within_same_month_returns_1(self):
-        assert _compute_months(date(2026, 3, 5), date(2026, 3, 20)) == 1
 
 
 # ======================================================================

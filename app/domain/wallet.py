@@ -68,24 +68,6 @@ class Wallet:
         }
 
     @staticmethod
-    def rename(wallet_id: int, title: str) -> Dict[str, Any]:
-        """
-        Создать событие wallet_renamed
-
-        Args:
-            wallet_id: ID кошелька
-            title: Новое название
-
-        Returns:
-            Event payload для сохранения в event_log
-        """
-        return {
-            "wallet_id": wallet_id,
-            "title": title,
-            "updated_at": now_utc().isoformat()
-        }
-
-    @staticmethod
     def archive(wallet_id: int) -> Dict[str, Any]:
         """
         Создать событие wallet_archived
