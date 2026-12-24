@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/primitives/EmptyState";
 import { CreateTaskModal } from "@/components/modals/lazy";
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { ConfirmDialog } from "@/components/primitives/ConfirmDialog";
+import type { Schemas } from "@/types/contract";
 
 /** Короткая единица срока для режима «от выполнения». */
 function unitShort(freq: string): string {
@@ -58,12 +59,7 @@ const FREQ_OPTIONS: SelectOption[] = [
   { value: "YEARLY",  label: "Ежегодно" },
 ];
 
-interface WorkCategory {
-  category_id: number;
-  title: string;
-  emoji: string | null;
-  is_archived: boolean;
-}
+type WorkCategory = Schemas["WorkCategoryFullItem"];
 
 function useTaskTemplates(archived: boolean) {
   return useQuery<TaskTemplateItem[]>({

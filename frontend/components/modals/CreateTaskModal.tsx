@@ -33,13 +33,7 @@ interface Props {
   defaultMode?: "once" | "recurring";
 }
 
-interface TaskPreset {
-  id: number;
-  name: string;
-  title_template: string;
-  description_template: string | null;
-  default_task_category_id: number | null;
-}
+type TaskPreset = Schemas["TaskPresetItem"];
 
 type ReminderPreset = Schemas["ReminderPresetItem"];
 

@@ -256,7 +256,13 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/WorkCategoryFullItem"
+         },
+         "title": "Response List Work Categories Api V2 Work Categories Get"
+        }
        }
       }
      },
@@ -992,7 +998,13 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/TaskPresetItem"
+         },
+         "title": "Response List Task Presets Api V2 Task Presets Get"
+        }
        }
       }
      },
@@ -22210,6 +22222,65 @@
     ],
     "title": "TaskOverdueOut"
    },
+   "TaskPresetItem": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "title_template": {
+      "type": "string",
+      "title": "Title Template"
+     },
+     "description_template": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description Template"
+     },
+     "default_task_category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Task Category Id"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active",
+      "default": true
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "title_template",
+     "description_template",
+     "default_task_category_id",
+     "is_active",
+     "sort_order"
+    ],
+    "title": "TaskPresetItem"
+   },
    "TaskReminderItem": {
     "properties": {
      "id": {
@@ -24665,6 +24736,59 @@
      "enabled"
     ],
     "title": "WidgetTokenOut"
+   },
+   "WorkCategoryFullItem": {
+    "properties": {
+     "category_id": {
+      "type": "integer",
+      "title": "Category Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "is_archived": {
+      "type": "boolean",
+      "title": "Is Archived"
+     },
+     "slug": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Slug"
+     },
+     "is_system": {
+      "type": "boolean",
+      "title": "Is System",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "category_id",
+     "title",
+     "emoji",
+     "is_archived",
+     "slug",
+     "is_system"
+    ],
+    "title": "WorkCategoryFullItem"
    },
    "app__api__v2__budget__ReorderItem": {
     "properties": {

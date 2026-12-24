@@ -21,25 +21,13 @@ import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface TaskPreset {
-  id: number;
-  name: string;
-  title_template: string;
-  description_template: string | null;
-  default_task_category_id: number | null;
-  is_active: boolean;
-  sort_order: number;
-}
+type TaskPreset = Schemas["TaskPresetItem"];
 
-interface WorkCategory {
-  category_id: number;
-  title: string;
-  emoji: string | null;
-  is_archived: boolean;
-}
+type WorkCategory = Schemas["WorkCategoryFullItem"];
 
 // ── Hooks ─────────────────────────────────────────────────────────────────────
 

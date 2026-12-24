@@ -10,15 +10,11 @@ import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface WorkCategory {
-  category_id: number;
-  title: string;
-  emoji: string | null;
-  is_archived: boolean;
-}
+type WorkCategory = Schemas["WorkCategoryFullItem"];
 
 // ── Hooks ────────────────────────────────────────────────────────────────────
 

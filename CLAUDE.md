@@ -172,6 +172,8 @@ tests/                      # pytest
   закоммить три сгенерированных файла; забыл — упадут стражи
   `tests/test_api_contract.py` и `frontend/lib/__tests__/apiContract.test.ts`.
   `Decimal` в ответе уходит строкой («1500.00») — для сумм в ответах `float`.
+  Новая GET-ручка без модели ответа не пройдёт храповик `UNTYPED_GET` в
+  `tests/test_api_contract.py`; описал модель старой — убери её из списка.
 - **Дизайн-система** в `components/primitives`. Важные API:
   - `PageHeader`: `title`, `subtitle`, `back={{ onClick }}` (НЕ `backHref`), `tabs`, `actions`, `divider`.
   - `EmptyState`: `action={{ label, onClick, icon? }}` — объект, не JSX.

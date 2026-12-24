@@ -7183,6 +7183,29 @@ export interface components {
             /** Items */
             items: components["schemas"]["OverdueTaskOut"][];
         };
+        /** TaskPresetItem */
+        TaskPresetItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Title Template */
+            title_template: string;
+            /** Description Template */
+            description_template: string | null;
+            /** Default Task Category Id */
+            default_task_category_id: number | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+        };
         /** TaskReminderItem */
         TaskReminderItem: {
             /** Id */
@@ -7869,6 +7892,24 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** WorkCategoryFullItem */
+        WorkCategoryFullItem: {
+            /** Category Id */
+            category_id: number;
+            /** Title */
+            title: string;
+            /** Emoji */
+            emoji: string | null;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Slug */
+            slug: string | null;
+            /**
+             * Is System
+             * @default false
+             */
+            is_system: boolean;
+        };
         /** ReorderItem */
         app__api__v2__budget__ReorderItem: {
             /** Category Id */
@@ -8101,7 +8142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WorkCategoryFullItem"][];
                 };
             };
             /** @description Validation Error */
@@ -8649,7 +8690,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TaskPresetItem"][];
                 };
             };
             /** @description Validation Error */

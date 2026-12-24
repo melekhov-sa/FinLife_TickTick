@@ -86,14 +86,7 @@ export interface EventTaskTemplateItem {
 
 // ── /api/v2/work-categories ───────────────────────────────────────────────────
 
-export interface WorkCategoryItem {
-  category_id: number;
-  title: string;
-  emoji: string | null;
-  slug?: string | null;
-  is_system?: boolean;
-  is_archived?: boolean;
-}
+export type WorkCategoryItem = Schemas["WorkCategoryFullItem"];
 
 // ── /api/v2/wallets ───────────────────────────────────────────────────────────
 

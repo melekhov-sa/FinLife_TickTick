@@ -230,7 +230,7 @@ def _seed_system_work_categories(db: Session, user_id: int) -> None:
                 db.rollback()  # concurrent insert
 
 
-@router.get("/work-categories")
+@router.get("/work-categories", response_model=list[WorkCategoryFullItem])
 def list_work_categories(request: Request, db: Session = Depends(get_db), include_archived: bool = Query(False)):
     user_id = get_user_id(request, db)
     _seed_system_work_categories(db, user_id)
@@ -850,7 +850,7 @@ class TaskPresetItem(BaseModel):
     sort_order: int = 0
 
 
-@router.get("/task-presets")
+@router.get("/task-presets", response_model=list[TaskPresetItem])
 def list_task_presets(request: Request, db: Session = Depends(get_db), include_inactive: bool = Query(False)):
     from app.infrastructure.db.models import TaskPresetModel
     user_id = get_user_id(request, db)
