@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from sqlalchemy import text
-from app.infrastructure.db.session import SessionLocal
+from app.infrastructure.db.session import get_session_factory
 
 GITHUB_API_SETS = "https://api.github.com/repos/PokemonTCG/pokemon-tcg-data/contents/cards/en"
 GITHUB_RAW_BASE = "https://raw.githubusercontent.com/PokemonTCG/pokemon-tcg-data/master/cards/en"
@@ -56,7 +56,7 @@ def main() -> None:
     json_files = [f for f in contents if f["name"].endswith(".json")]
     print(f"Found {len(json_files)} sets.")
 
-    db = SessionLocal()
+    db = get_session_factory()()
     total_inserted = 0
 
     try:
