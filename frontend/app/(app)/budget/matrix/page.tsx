@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useCallback } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronRight as ChevronRightSm, GripVertical, EyeOff, Eye, Pencil, PiggyBank, Clock3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronRight as ChevronRightSm, ChevronsDownUp, ChevronsUpDown, ArrowDown, GripVertical, EyeOff, Eye, Pencil, PiggyBank, Clock3 } from "lucide-react";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { PageHeader } from "@/components/primitives/PageHeader";
@@ -33,7 +33,7 @@ import {
   type FactDetailTarget,
 } from "@/components/budget/matrixShared";
 import type { Schemas } from "@/types/contract";
-import { categoryRemainders, hideCollapsedChildren, isFactAlarming, monthState, type FactKind } from "@/lib/budgetMatrix";
+import { categoryRemainders, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState, type FactKind } from "@/lib/budgetMatrix";
 
 
 // ── Plan Edit Modal ──────────────────────────────────────────────────────────
@@ -482,6 +482,21 @@ function FactDetailModal({ target, onClose }: { target: FactDetailTarget; onClos
 
 // ── Cell rendering ────────────────────────────────────────────────────────────
 
+/** План расхода в текущем или будущем месяце заметно ниже того, что обычно уходит. */
+function planBelowUsual(row: BudgetRow, cell: { plan: number }, period: BudgetPeriod | undefined): boolean {
+  return row.kind === "EXPENSE" && !!period && monthState(period) !== "over"
+    && isPlanBelowUsual(cell.plan, row.avg_fact, row.avg_months_used, AVG_MONTHS);
+}
+
+function belowUsualText(row: BudgetRow): string {
+  return `План ниже обычного: в среднем уходит ${fmt(Math.round(row.avg_fact ?? 0))} ₽/мес`;
+}
+
+/** Стрелка вниз у суммы плана. Цвет предупреждения — не красный: это подсказка, не ошибка. */
+function BelowUsualMark() {
+  return <ArrowDown size={9} strokeWidth={2.5} className="inline-block mr-0.5 align-[-1px]" style={{ color: "var(--c-warning-ink)" }} aria-hidden />;
+}
+
 // Non-editable plan <td> (used in totals, goal rows, result row)
 
 function PlanTd({ cell, isMuted, extraStyle, totalCol }: { cell: BudgetCell; isMuted?: boolean; extraStyle?: React.CSSProperties; totalCol?: boolean }) {
@@ -524,6 +539,7 @@ function EditablePlanTd({
   const hasFact = cell.fact !== 0;
   const hasPlan = cell.plan !== 0;
   const hasNote = !!cell.note;
+  const belowUsual = planBelowUsual(row, cell, period);
 
   const target: PlanEditTarget = {
     categoryId: row.category_id!,
@@ -587,12 +603,14 @@ function EditablePlanTd({
           canEdit && "group-hover:text-[var(--app-accent)] transition-colors",
           hasNote && "border-b border-dotted border-amber-400/60"
         )}
-        title={
+        title={[
+          belowUsual ? belowUsualText(row) : null,
           cell.plan_planned > 0
             ? `план. операции ${fmt(cell.plan_planned)}${cell.plan_manual > 0 ? ` + ручной ${fmt(cell.plan_manual)}` : ""}${cell.note ? ` · 📝 ${cell.note}` : ""}`
-            : cell.note ? `📝 ${cell.note}` : (canEdit ? "Клик — изменить · N — с комментарием" : undefined)
-        }
+            : cell.note ? `📝 ${cell.note}` : (canEdit ? "Клик — изменить · N — с комментарием" : null),
+        ].filter(Boolean).join(" · ") || undefined}
       >
+        {belowUsual && <BelowUsualMark />}
         {hasPlan ? fmt(cell.plan) : cell.plan_unknown ? <PlanDot /> : canEdit
           ? <span className={blank ? "opacity-0 group-hover:opacity-30" : "opacity-30"}>—</span>
           : (blank ? null : "—")}
@@ -1818,6 +1836,7 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
           className="tabular-nums text-right text-[12px]"
           style={{ color: "var(--t-primary)", cursor: canEdit ? "pointer" : "default" }}
           onClick={canEdit && !isEditing ? () => editing.onInlineStart(key, cell.plan_manual) : undefined}
+          aria-label={!isEditing && planBelowUsual(row, cell, focusPeriod) ? `${fmt(cell.plan)} — ${belowUsualText(row)}` : undefined}
         >
           {isEditing ? (
             <InlineCellInput
@@ -1827,7 +1846,10 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
               onCancel={editing.onInlineCancel}
             />
           ) : (
-            hasPlan ? fmt(cell.plan) : cell.plan_unknown ? <PlanDot /> : (canEdit ? <span style={{ opacity: 0.3 }}>—</span> : "—")
+            <>
+              {planBelowUsual(row, cell, focusPeriod) && <BelowUsualMark />}
+              {hasPlan ? fmt(cell.plan) : cell.plan_unknown ? <PlanDot /> : (canEdit ? <span style={{ opacity: 0.3 }}>—</span> : "—")}
+            </>
           )}
         </div>
       </div>
@@ -2129,6 +2151,11 @@ export default function BudgetMatrixPage() {
       return new Set(Array.isArray(ids) ? ids.filter((x): x is number => typeof x === "number") : []);
     } catch { return new Set(); }
   });
+  function setAllGroups(collapse: boolean, ids: number[]) {
+    const next = collapse ? new Set(ids) : new Set<number>();
+    setCollapsedGroups(next);
+    try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next])); } catch {}
+  }
   function toggleGroup(categoryId: number) {
     setCollapsedGroups((prev) => {
       const next = new Set(prev);
@@ -2622,6 +2649,16 @@ export default function BudgetMatrixPage() {
     return 0;
   }, [periods]);
   const focusPeriod = periods[focusIdx];
+  // Группы статей на экране — для «свернуть все / развернуть все»
+  const groupIds = React.useMemo(
+    () => [...(data?.income_rows ?? []), ...(data?.expense_rows ?? [])]
+      .filter((r) => r.is_group && r.category_id != null)
+      .map((r) => r.category_id as number),
+    [data],
+  );
+  const allGroupsCollapsed = groupIds.length > 0 && groupIds.every((id) => collapsedGroups.has(id));
+  const toggleAllGroups = () => setAllGroups(!allGroupsCollapsed, groupIds);
+  const allGroupsLabel = allGroupsCollapsed ? "Развернуть все группы" : "Свернуть все группы";
   const focusOver = !!focusPeriod && monthState(focusPeriod) === "over";
 
   const fmtPeriodLabel = periodShortLabel;
@@ -2837,6 +2874,17 @@ export default function BudgetMatrixPage() {
                 <div className="flex-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--t-faint)" }}>
                   {focusPeriod ? fmtPeriodLabel(focusPeriod) : ""}
                 </div>
+                {groupIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleAllGroups}
+                    aria-label={allGroupsLabel}
+                    className="shrink-0 p-1.5 -my-1 rounded-md"
+                    style={{ color: "var(--t-muted)", border: "1px solid var(--app-border)", lineHeight: 0 }}
+                  >
+                    {allGroupsCollapsed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length])}
@@ -3072,9 +3120,21 @@ export default function BudgetMatrixPage() {
                   {/* P / F sub-headers */}
                   <tr style={{ background: "var(--bgt-subhead-bg)" }}>
                     <th
-                      className="sticky left-0 z-30"
+                      className="sticky left-0 z-30 px-3 py-1 text-left"
                       style={{ background: "var(--bgt-head-bg)", border: "1px solid var(--bgt-cell-border-strong)" }}
-                    />
+                    >
+                      {groupIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={toggleAllGroups}
+                          className="inline-flex items-center gap-1 text-[10px] font-medium rounded hover:text-[var(--app-accent)] transition-colors"
+                          style={{ color: "var(--t-faint)" }}
+                        >
+                          {allGroupsCollapsed ? <ChevronsUpDown size={11} /> : <ChevronsDownUp size={11} />}
+                          {allGroupsLabel}
+                        </button>
+                      )}
+                    </th>
                     <SubHeaders periods={periods} />
                   </tr>
                 </thead>

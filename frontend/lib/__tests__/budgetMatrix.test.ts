@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryRemainders, hideCollapsedChildren, isFactAlarming, monthState } from "../budgetMatrix";
+import { categoryRemainders, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState } from "../budgetMatrix";
 
 // Расширенный бюджет: когда факт красить красным, какой месяц прошёл или
 // ещё не наступил, какие строки прятать у свёрнутой группы статей.
@@ -165,5 +165,32 @@ describe("categoryRemainders — «Ост» статей, групп и разд
     const r = categoryRemainders(rows, 2, remOf, never);
     expect(r.byCategory[50]).toEqual([70, 200]);
     expect(r.section).toEqual([70, 200]);
+  });
+});
+
+describe("isPlanBelowUsual — план заметно ниже того, что обычно уходит", () => {
+  it("план меньше половины среднего — отметка (теннис: 3 000 при 17 483)", () => {
+    expect(isPlanBelowUsual(3000, 17483, 3)).toBe(true);
+  });
+  it("план выше среднего или около него — без отметки", () => {
+    expect(isPlanBelowUsual(9000, 1768, 3)).toBe(false);
+    expect(isPlanBelowUsual(12000, 15000, 3)).toBe(false);
+  });
+  it("ровно половина — ещё без отметки", () => {
+    expect(isPlanBelowUsual(5000, 10000, 3)).toBe(false);
+  });
+  it("план не задан — без отметки: иначе ей покрылись бы все пустые клетки", () => {
+    expect(isPlanBelowUsual(0, 11555, 3)).toBe(false);
+  });
+  it("траты были в одном месяце из трёх — разовая покупка, не «обычно»", () => {
+    expect(isPlanBelowUsual(1000, 7600, 1)).toBe(false);
+    expect(isPlanBelowUsual(1000, 7600, 2)).toBe(true);
+  });
+  it("мелкие суммы не отмечаем: разница меньше 1 000 ₽", () => {
+    expect(isPlanBelowUsual(200, 900, 3)).toBe(false);
+  });
+  it("нет среднего — без отметки; нет числа месяцев — считаем, что все три", () => {
+    expect(isPlanBelowUsual(3000, null, 3)).toBe(false);
+    expect(isPlanBelowUsual(3000, 17483, undefined)).toBe(true);
   });
 });

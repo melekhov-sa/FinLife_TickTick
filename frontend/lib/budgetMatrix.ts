@@ -119,3 +119,24 @@ export function categoryRemainders(
   for (const id of ids) full(id, new Set());
   return { byCategory, section: section.map(cents) };
 }
+
+/** Разница со средним, меньше которой «план ниже обычного» не стоит внимания. */
+const BELOW_USUAL_MIN_GAP = 1000;
+
+/**
+ * План расхода заметно ниже того, что обычно уходит: меньше половины
+ * среднего за последние месяцы и на 1 000 ₽ и больше. План не задан —
+ * не отмечаем (иначе отметкой покрылись бы все пустые клетки). Траты были
+ * лишь в одном месяце из трёх — это разовая покупка, а не «обычно».
+ */
+export function isPlanBelowUsual(
+  plan: number,
+  avgFact: number | null | undefined,
+  monthsUsed: number | null | undefined,
+  avgMonths = 3,
+): boolean {
+  const avg = avgFact ?? 0;
+  if (plan <= 0 || avg <= 0) return false;
+  if ((monthsUsed ?? avgMonths) < 2) return false;
+  return plan < avg / 2 && avg - plan >= BELOW_USUAL_MIN_GAP;
+}
