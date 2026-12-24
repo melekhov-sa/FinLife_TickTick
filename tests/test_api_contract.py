@@ -66,15 +66,9 @@ UNTYPED_GET = {
     "/api/v2/budget/closures",
     "/api/v2/budget/other-breakdown",
     "/api/v2/budget/plan-suggestion",
-    "/api/v2/notification-settings",
     "/api/v2/plan-accuracy",
     "/api/v2/plan-accuracy/chronic",
     "/api/v2/plan-accuracy/verdict",
-    "/api/v2/profile",
-    "/api/v2/profile/ui-prefs",
-    "/api/v2/push/status",
-    "/api/v2/push/vapid-key",
-    "/api/v2/search",
 }
 
 

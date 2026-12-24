@@ -1777,7 +1777,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/SettingsOut"
+        }
        }
       }
      }
@@ -5459,7 +5461,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/UiPrefsOut"
+        }
        }
       }
      }
@@ -5515,7 +5519,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/ProfileOut"
+        }
        }
       }
      }
@@ -7689,7 +7695,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/VapidKeyOut"
+        }
        }
       }
      }
@@ -7709,7 +7717,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/PushStatusOut"
+        }
        }
       }
      }
@@ -9266,7 +9276,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/SearchOut"
+        }
        }
       }
      },
@@ -12176,6 +12188,61 @@
  },
  "components": {
   "schemas": {
+   "ActivityOut": {
+    "properties": {
+     "activity_index": {
+      "type": "integer",
+      "title": "Activity Index"
+     },
+     "trend_delta": {
+      "type": "integer",
+      "title": "Trend Delta"
+     },
+     "points_7d": {
+      "type": "integer",
+      "title": "Points 7D"
+     },
+     "points_prev_7d": {
+      "type": "integer",
+      "title": "Points Prev 7D"
+     },
+     "points_30d_total": {
+      "type": "integer",
+      "title": "Points 30D Total"
+     },
+     "points_30d_avg": {
+      "type": "number",
+      "title": "Points 30D Avg"
+     },
+     "best_day_date_30d": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Best Day Date 30D"
+     },
+     "best_day_points_30d": {
+      "type": "integer",
+      "title": "Best Day Points 30D"
+     }
+    },
+    "type": "object",
+    "required": [
+     "activity_index",
+     "trend_delta",
+     "points_7d",
+     "points_prev_7d",
+     "points_30d_total",
+     "points_30d_avg",
+     "best_day_date_30d",
+     "best_day_points_30d"
+    ],
+    "title": "ActivityOut"
+   },
    "ActualizeBalanceRequest": {
     "properties": {
      "target_balance": {
@@ -15149,6 +15216,29 @@
      "title"
     ],
     "title": "CreateWorkCategoryRequest"
+   },
+   "DailyXpOut": {
+    "properties": {
+     "date_str": {
+      "type": "string",
+      "title": "Date Str"
+     },
+     "day": {
+      "type": "integer",
+      "title": "Day"
+     },
+     "xp": {
+      "type": "integer",
+      "title": "Xp"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date_str",
+     "day",
+     "xp"
+    ],
+    "title": "DailyXpOut"
    },
    "DashboardItem": {
     "properties": {
@@ -21078,6 +21168,34 @@
     ],
     "title": "MoneyWeekdayOut"
    },
+   "MonthlyXpOut": {
+    "properties": {
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "month": {
+      "type": "integer",
+      "title": "Month"
+     },
+     "month_name": {
+      "type": "string",
+      "title": "Month Name"
+     },
+     "xp": {
+      "type": "integer",
+      "title": "Xp"
+     }
+    },
+    "type": "object",
+    "required": [
+     "year",
+     "month",
+     "month_name",
+     "xp"
+    ],
+    "title": "MonthlyXpOut"
+   },
    "MovePresetRequest": {
     "properties": {
      "direction": {
@@ -21157,6 +21275,74 @@
      "created_at"
     ],
     "title": "NotificationItem"
+   },
+   "NotificationKindOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled"
+     },
+     "silent": {
+      "type": "boolean",
+      "title": "Silent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "title",
+     "enabled",
+     "silent"
+    ],
+    "title": "NotificationKindOut"
+   },
+   "NotificationRuleOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "title",
+     "description",
+     "enabled"
+    ],
+    "title": "NotificationRuleOut"
    },
    "NotifyHealthOut": {
     "properties": {
@@ -22247,6 +22433,113 @@
     ],
     "title": "PriceHistoryOut"
    },
+   "ProfileOut": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "registration_date": {
+      "type": "string",
+      "title": "Registration Date"
+     },
+     "days_in_system": {
+      "type": "integer",
+      "title": "Days In System"
+     },
+     "xp": {
+      "$ref": "#/components/schemas/XpLevelOut"
+     },
+     "level_title": {
+      "type": "string",
+      "title": "Level Title"
+     },
+     "recent_xp_events": {
+      "items": {
+       "$ref": "#/components/schemas/XpEventOut"
+      },
+      "type": "array",
+      "title": "Recent Xp Events"
+     },
+     "daily_xp": {
+      "items": {
+       "$ref": "#/components/schemas/DailyXpOut"
+      },
+      "type": "array",
+      "title": "Daily Xp"
+     },
+     "daily_xp_total": {
+      "type": "integer",
+      "title": "Daily Xp Total"
+     },
+     "monthly_xp": {
+      "items": {
+       "$ref": "#/components/schemas/MonthlyXpOut"
+      },
+      "type": "array",
+      "title": "Monthly Xp"
+     },
+     "current_month_label": {
+      "type": "string",
+      "title": "Current Month Label"
+     },
+     "activity": {
+      "$ref": "#/components/schemas/ActivityOut"
+     },
+     "theme": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Theme"
+     },
+     "enable_task_expense_link": {
+      "type": "boolean",
+      "title": "Enable Task Expense Link"
+     },
+     "enable_task_templates": {
+      "type": "boolean",
+      "title": "Enable Task Templates"
+     },
+     "enable_task_reschedule_reasons": {
+      "type": "boolean",
+      "title": "Enable Task Reschedule Reasons"
+     },
+     "digest_morning": {
+      "type": "boolean",
+      "title": "Digest Morning"
+     },
+     "digest_evening": {
+      "type": "boolean",
+      "title": "Digest Evening"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "registration_date",
+     "days_in_system",
+     "xp",
+     "level_title",
+     "recent_xp_events",
+     "daily_xp",
+     "daily_xp_total",
+     "monthly_xp",
+     "current_month_label",
+     "activity",
+     "theme",
+     "enable_task_expense_link",
+     "enable_task_templates",
+     "enable_task_reschedule_reasons",
+     "digest_morning",
+     "digest_evening"
+    ],
+    "title": "ProfileOut"
+   },
    "ProgressBlock": {
     "properties": {
      "total": {
@@ -22579,6 +22872,24 @@
      "auth"
     ],
     "title": "PushKeys"
+   },
+   "PushStatusOut": {
+    "properties": {
+     "subscribed": {
+      "type": "boolean",
+      "title": "Subscribed"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "subscribed",
+     "count"
+    ],
+    "title": "PushStatusOut"
    },
    "RecurrenceInput": {
     "properties": {
@@ -23387,6 +23698,148 @@
     ],
     "title": "SavingPlanSchedule"
    },
+   "SearchHit": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "subtitle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subtitle"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "is_archived": {
+      "type": "boolean",
+      "title": "Is Archived"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "subtitle",
+     "date",
+     "url",
+     "is_archived"
+    ],
+    "title": "SearchHit"
+   },
+   "SearchOut": {
+    "properties": {
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Tasks"
+     },
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Events"
+     },
+     "operations": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Operations"
+     },
+     "transactions": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Transactions"
+     },
+     "habits": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Habits"
+     },
+     "goals": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Goals"
+     },
+     "subscriptions": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Subscriptions"
+     },
+     "contacts": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Contacts"
+     },
+     "articles": {
+      "items": {
+       "$ref": "#/components/schemas/SearchHit"
+      },
+      "type": "array",
+      "title": "Articles"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tasks",
+     "events",
+     "operations",
+     "transactions",
+     "habits",
+     "goals",
+     "subscriptions",
+     "contacts",
+     "articles",
+     "total"
+    ],
+    "title": "SearchOut"
+   },
    "SetMandatoryRequest": {
     "properties": {
      "value": {
@@ -23442,6 +23895,91 @@
     },
     "type": "object",
     "title": "SettingsIn"
+   },
+   "SettingsOut": {
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "title": "Enabled"
+     },
+     "quiet_start": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet Start"
+     },
+     "quiet_end": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet End"
+     },
+     "ch_telegram": {
+      "type": "boolean",
+      "title": "Ch Telegram"
+     },
+     "ch_email": {
+      "type": "boolean",
+      "title": "Ch Email"
+     },
+     "telegram_connected": {
+      "type": "boolean",
+      "title": "Telegram Connected"
+     },
+     "telegram_chat_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Telegram Chat Id"
+     },
+     "telegram_bot_token_set": {
+      "type": "boolean",
+      "title": "Telegram Bot Token Set"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/NotificationRuleOut"
+      },
+      "type": "array",
+      "title": "Rules"
+     },
+     "kinds": {
+      "items": {
+       "$ref": "#/components/schemas/NotificationKindOut"
+      },
+      "type": "array",
+      "title": "Kinds"
+     }
+    },
+    "type": "object",
+    "required": [
+     "enabled",
+     "quiet_start",
+     "quiet_end",
+     "ch_telegram",
+     "ch_email",
+     "telegram_connected",
+     "telegram_chat_id",
+     "telegram_bot_token_set",
+     "rules",
+     "kinds"
+    ],
+    "title": "SettingsOut"
    },
    "SharedListOut": {
     "properties": {
@@ -24994,6 +25532,20 @@
     ],
     "title": "UiPrefsIn"
    },
+   "UiPrefsOut": {
+    "properties": {
+     "ui_prefs": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Ui Prefs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ui_prefs"
+    ],
+    "title": "UiPrefsOut"
+   },
    "UpcomingOccurrence": {
     "properties": {
      "id": {
@@ -26383,6 +26935,19 @@
     ],
     "title": "ValidationError"
    },
+   "VapidKeyOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key"
+    ],
+    "title": "VapidKeyOut"
+   },
    "VerdictIn": {
     "properties": {
      "year": {
@@ -26765,6 +27330,67 @@
      "is_system"
     ],
     "title": "WorkCategoryFullItem"
+   },
+   "XpEventOut": {
+    "properties": {
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "xp_amount": {
+      "type": "integer",
+      "title": "Xp Amount"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "created_at",
+     "description",
+     "xp_amount",
+     "reason"
+    ],
+    "title": "XpEventOut"
+   },
+   "XpLevelOut": {
+    "properties": {
+     "level": {
+      "type": "integer",
+      "title": "Level"
+     },
+     "xp_total": {
+      "type": "integer",
+      "title": "Xp Total"
+     },
+     "xp_in_level": {
+      "type": "integer",
+      "title": "Xp In Level"
+     },
+     "xp_needed": {
+      "type": "integer",
+      "title": "Xp Needed"
+     },
+     "progress_pct": {
+      "type": "number",
+      "title": "Progress Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "level",
+     "xp_total",
+     "xp_in_level",
+     "xp_needed",
+     "progress_pct"
+    ],
+    "title": "XpLevelOut"
    },
    "app__api__v2__budget__ReorderItem": {
     "properties": {

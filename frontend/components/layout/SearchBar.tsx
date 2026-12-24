@@ -6,28 +6,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, X, ClipboardList, Calendar, Wallet, CircleDollarSign, Heart, Target, Repeat, Users, FileText } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import type { Schemas } from "@/types/contract";
 
-interface SearchResultItem {
-  id: number;
-  title: string;
-  subtitle: string | null;
-  date: string | null;
-  url: string;
-  is_archived: boolean;
-}
-
-interface SearchResponse {
-  tasks: SearchResultItem[];
-  events: SearchResultItem[];
-  operations: SearchResultItem[];
-  transactions: SearchResultItem[];
-  habits: SearchResultItem[];
-  goals: SearchResultItem[];
-  subscriptions: SearchResultItem[];
-  contacts: SearchResultItem[];
-  articles: SearchResultItem[];
-  total: number;
-}
+type SearchResultItem = Schemas["SearchHit"];
+type SearchResponse = Schemas["SearchOut"];
 
 type ResultKind =
   | "task"

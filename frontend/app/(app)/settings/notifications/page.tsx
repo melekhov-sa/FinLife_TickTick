@@ -18,21 +18,11 @@ import { Card } from "@/components/primitives/Card";
 import { Input } from "@/components/primitives/Input";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface Settings {
-  enabled: boolean;
-  quiet_start: string | null;
-  quiet_end: string | null;
-  ch_telegram: boolean;
-  ch_email: boolean;
-  telegram_connected: boolean;
-  telegram_chat_id: string | null;
-  telegram_bot_token_set: boolean;
-  rules: { id: number; code: string; title: string; description: string; enabled: boolean }[];
-  kinds: { code: string; title: string; enabled: boolean; silent: boolean }[];
-}
+type Settings = Schemas["SettingsOut"];
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 

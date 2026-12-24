@@ -4080,6 +4080,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityOut */
+        ActivityOut: {
+            /** Activity Index */
+            activity_index: number;
+            /** Trend Delta */
+            trend_delta: number;
+            /** Points 7D */
+            points_7d: number;
+            /** Points Prev 7D */
+            points_prev_7d: number;
+            /** Points 30D Total */
+            points_30d_total: number;
+            /** Points 30D Avg */
+            points_30d_avg: number;
+            /** Best Day Date 30D */
+            best_day_date_30d: string | null;
+            /** Best Day Points 30D */
+            best_day_points_30d: number;
+        };
         /** ActualizeBalanceRequest */
         ActualizeBalanceRequest: {
             /** Target Balance */
@@ -5023,6 +5042,15 @@ export interface components {
             title: string;
             /** Emoji */
             emoji?: string | null;
+        };
+        /** DailyXpOut */
+        DailyXpOut: {
+            /** Date Str */
+            date_str: string;
+            /** Day */
+            day: number;
+            /** Xp */
+            xp: number;
         };
         /** DashboardItem */
         DashboardItem: {
@@ -6799,6 +6827,17 @@ export interface components {
             /** Avg */
             avg: number;
         };
+        /** MonthlyXpOut */
+        MonthlyXpOut: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Month Name */
+            month_name: string;
+            /** Xp */
+            xp: number;
+        };
         /** MovePresetRequest */
         MovePresetRequest: {
             /** Direction */
@@ -6824,6 +6863,30 @@ export interface components {
             is_read: boolean;
             /** Created At */
             created_at: string;
+        };
+        /** NotificationKindOut */
+        NotificationKindOut: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Silent */
+            silent: boolean;
+        };
+        /** NotificationRuleOut */
+        NotificationRuleOut: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Enabled */
+            enabled: boolean;
         };
         /** NotifyHealthOut */
         NotifyHealthOut: {
@@ -7153,6 +7216,41 @@ export interface components {
             /** Note */
             note: string | null;
         };
+        /** ProfileOut */
+        ProfileOut: {
+            /** Email */
+            email: string;
+            /** Registration Date */
+            registration_date: string;
+            /** Days In System */
+            days_in_system: number;
+            xp: components["schemas"]["XpLevelOut"];
+            /** Level Title */
+            level_title: string;
+            /** Recent Xp Events */
+            recent_xp_events: components["schemas"]["XpEventOut"][];
+            /** Daily Xp */
+            daily_xp: components["schemas"]["DailyXpOut"][];
+            /** Daily Xp Total */
+            daily_xp_total: number;
+            /** Monthly Xp */
+            monthly_xp: components["schemas"]["MonthlyXpOut"][];
+            /** Current Month Label */
+            current_month_label: string;
+            activity: components["schemas"]["ActivityOut"];
+            /** Theme */
+            theme: string | null;
+            /** Enable Task Expense Link */
+            enable_task_expense_link: boolean;
+            /** Enable Task Templates */
+            enable_task_templates: boolean;
+            /** Enable Task Reschedule Reasons */
+            enable_task_reschedule_reasons: boolean;
+            /** Digest Morning */
+            digest_morning: boolean;
+            /** Digest Evening */
+            digest_evening: boolean;
+        };
         /** ProgressBlock */
         ProgressBlock: {
             /** Total */
@@ -7247,6 +7345,13 @@ export interface components {
             p256dh: string;
             /** Auth */
             auth: string;
+        };
+        /** PushStatusOut */
+        PushStatusOut: {
+            /** Subscribed */
+            subscribed: boolean;
+            /** Count */
+            count: number;
         };
         /**
          * RecurrenceInput
@@ -7540,6 +7645,44 @@ export interface components {
              */
             rows: components["schemas"]["SavingPlanMonth"][];
         };
+        /** SearchHit */
+        SearchHit: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string | null;
+            /** Date */
+            date: string | null;
+            /** Url */
+            url: string;
+            /** Is Archived */
+            is_archived: boolean;
+        };
+        /** SearchOut */
+        SearchOut: {
+            /** Tasks */
+            tasks: components["schemas"]["SearchHit"][];
+            /** Events */
+            events: components["schemas"]["SearchHit"][];
+            /** Operations */
+            operations: components["schemas"]["SearchHit"][];
+            /** Transactions */
+            transactions: components["schemas"]["SearchHit"][];
+            /** Habits */
+            habits: components["schemas"]["SearchHit"][];
+            /** Goals */
+            goals: components["schemas"]["SearchHit"][];
+            /** Subscriptions */
+            subscriptions: components["schemas"]["SearchHit"][];
+            /** Contacts */
+            contacts: components["schemas"]["SearchHit"][];
+            /** Articles */
+            articles: components["schemas"]["SearchHit"][];
+            /** Total */
+            total: number;
+        };
         /** SetMandatoryRequest */
         SetMandatoryRequest: {
             /** Value */
@@ -7566,6 +7709,29 @@ export interface components {
              * @default false
              */
             ch_email: boolean;
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Quiet Start */
+            quiet_start: string | null;
+            /** Quiet End */
+            quiet_end: string | null;
+            /** Ch Telegram */
+            ch_telegram: boolean;
+            /** Ch Email */
+            ch_email: boolean;
+            /** Telegram Connected */
+            telegram_connected: boolean;
+            /** Telegram Chat Id */
+            telegram_chat_id: string | null;
+            /** Telegram Bot Token Set */
+            telegram_bot_token_set: boolean;
+            /** Rules */
+            rules: components["schemas"]["NotificationRuleOut"][];
+            /** Kinds */
+            kinds: components["schemas"]["NotificationKindOut"][];
         };
         /** SharedListOut */
         SharedListOut: {
@@ -8078,6 +8244,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** UiPrefsOut */
+        UiPrefsOut: {
+            /** Ui Prefs */
+            ui_prefs: {
+                [key: string]: unknown;
+            };
+        };
         /** UpcomingOccurrence */
         UpcomingOccurrence: {
             /** Id */
@@ -8403,6 +8576,11 @@ export interface components {
             /** Context */
             ctx: Record<string, never>;
         };
+        /** VapidKeyOut */
+        VapidKeyOut: {
+            /** Key */
+            key: string;
+        };
         /** VerdictIn */
         VerdictIn: {
             /** Year */
@@ -8545,6 +8723,30 @@ export interface components {
              * @default false
              */
             is_system: boolean;
+        };
+        /** XpEventOut */
+        XpEventOut: {
+            /** Created At */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Xp Amount */
+            xp_amount: number;
+            /** Reason */
+            reason: string;
+        };
+        /** XpLevelOut */
+        XpLevelOut: {
+            /** Level */
+            level: number;
+            /** Xp Total */
+            xp_total: number;
+            /** Xp In Level */
+            xp_in_level: number;
+            /** Xp Needed */
+            xp_needed: number;
+            /** Progress Pct */
+            progress_pct: number;
         };
         /** ReorderItem */
         app__api__v2__budget__ReorderItem: {
@@ -9902,7 +10104,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
         };
@@ -12553,7 +12755,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["UiPrefsOut"];
                 };
             };
         };
@@ -12606,7 +12808,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ProfileOut"];
                 };
             };
         };
@@ -14091,7 +14293,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VapidKeyOut"];
                 };
             };
         };
@@ -14111,7 +14313,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PushStatusOut"];
                 };
             };
         };
@@ -15246,7 +15448,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Validation Error */

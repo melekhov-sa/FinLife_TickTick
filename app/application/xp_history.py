@@ -9,7 +9,7 @@ from datetime import date, datetime
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import XpEvent, EventLog
-from app.utils.clock import app_tz
+from app.utils.clock import app_tz, as_utc
 
 MSK = app_tz()
 
@@ -176,11 +176,9 @@ class XpHistoryService:
 
             description = describe_xp_event(xp_ev.reason, title=title, extra=extra)
 
-            # Convert created_at to MSK
-            try:
-                created_msk = xp_ev.created_at.astimezone(MSK)
-            except (AttributeError, TypeError):
-                created_msk = xp_ev.created_at  # fallback if tz-unaware
+            # Время по Москве. as_utc: время без пояса (SQLite) — это UTC, а
+            # голый astimezone принял бы его за пояс сервера.
+            created_msk = as_utc(xp_ev.created_at).astimezone(MSK) if xp_ev.created_at else None
 
             result.append({
                 "created_at": created_msk.strftime("%d-%m-%Y %H:%M") if created_msk else "—",

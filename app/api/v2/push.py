@@ -30,12 +30,21 @@ class SubscribeRequest(BaseModel):
     keys: PushKeys
 
 
-@router.get("/vapid-key")
+class VapidKeyOut(BaseModel):
+    key: str  # пусто — пуш на сервере не настроен
+
+
+class PushStatusOut(BaseModel):
+    subscribed: bool
+    count: int
+
+
+@router.get("/vapid-key", response_model=VapidKeyOut)
 def vapid_key():
     return {"key": get_settings().VAPID_PUBLIC_KEY}
 
 
-@router.get("/status")
+@router.get("/status", response_model=PushStatusOut)
 def push_status(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     count = db.query(PushSubscription).filter(PushSubscription.user_id == user_id).count()

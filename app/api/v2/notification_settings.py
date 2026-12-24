@@ -28,17 +28,32 @@ router = APIRouter(prefix="/notification-settings", tags=["notification-settings
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
+class NotificationRuleOut(BaseModel):
+    id: int
+    code: str
+    title: str
+    description: str | None
+    enabled: bool
+
+
+class NotificationKindOut(BaseModel):
+    code: str
+    title: str
+    enabled: bool
+    silent: bool
+
+
 class SettingsOut(BaseModel):
     enabled: bool
-    quiet_start: str | None
+    quiet_start: str | None  # «ЧЧ:ММ»
     quiet_end: str | None
     ch_telegram: bool
     ch_email: bool
     telegram_connected: bool
     telegram_chat_id: str | None
     telegram_bot_token_set: bool
-    rules: list[dict]
-    kinds: list[dict]  # виды уведомлений: {code, title, enabled, silent}
+    rules: list[NotificationRuleOut]
+    kinds: list[NotificationKindOut]  # виды уведомлений: вкл/выкл, без звука
 
 
 class SettingsIn(BaseModel):
@@ -56,7 +71,7 @@ class TelegramIn(BaseModel):
 
 # ── GET — current settings ────────────────────────────────────────────────────
 
-@router.get("")
+@router.get("", response_model=SettingsOut)
 def get_settings(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     s = db.query(UserNotificationSettings).filter_by(user_id=user_id).first()

@@ -10,7 +10,7 @@ from app.application.xp import XpService
 from app.application.xp_analytics import XpAnalyticsService
 from app.application.xp_history import XpHistoryService
 from app.infrastructure.db.models import User
-from app.utils.clock import app_tz, today_local
+from app.utils.clock import app_tz, local_date_of, today_local
 
 MSK = app_tz()
 
@@ -48,7 +48,7 @@ class ProfileService:
         today_msk = today_local()
 
         if user and user.created_at:
-            reg_date = user.created_at.date()
+            reg_date = local_date_of(user.created_at)  # день по Москве, не по UTC
             reg_date_str = reg_date.strftime("%d-%m-%Y")
             days_in_system = compute_days_in_system(reg_date, today_msk)
         else:

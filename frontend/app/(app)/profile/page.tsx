@@ -12,30 +12,9 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { ProgressBar } from "@/components/primitives/ProgressBar";
 import { SectionHeader } from "@/components/primitives/SectionHeader";
 import { Stat } from "@/components/primitives/Stat";
+import type { Schemas } from "@/types/contract";
 
-interface XpProfile {
-  xp_total: number;
-  level: number;
-  xp_in_level: number;
-  xp_needed: number;
-  progress_pct: number;
-}
-
-interface ProfileData {
-  email: string;
-  registration_date: string;
-  days_in_system: number;
-  xp: XpProfile;
-  level_title: string;
-  daily_xp_total: number;
-  current_month_label: string;
-  monthly_xp: { month_name: string; xp: number }[];
-  recent_xp_events: { description?: string; xp_amount?: number; occurred_at?: string }[];
-  theme: string | null;
-  enable_task_expense_link: boolean;
-  enable_task_templates: boolean;
-  enable_task_reschedule_reasons: boolean;
-}
+type ProfileData = Schemas["ProfileOut"];
 
 const LEVEL_GRADIENTS = [
   "from-slate-400 to-slate-500",

@@ -3,6 +3,7 @@
  * Registers the service worker and manages push subscriptions via v2 API.
  */
 import { api } from "@/lib/api";
+import type { Schemas } from "@/types/contract";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -37,7 +38,7 @@ export async function getPushState(): Promise<"subscribed" | "prompt" | "denied"
 
     // Browser has subscription — verify backend also has it
     try {
-      const status = await api.get<{ subscribed: boolean }>("/api/v2/push/status");
+      const status = await api.get<Schemas["PushStatusOut"]>("/api/v2/push/status");
       if (!status.subscribed) {
         // Browser subscribed but backend lost it — re-register
         const json = sub.toJSON();
@@ -65,7 +66,7 @@ export async function subscribePush(): Promise<boolean> {
   // Get VAPID key from backend
   let key: string;
   try {
-    const res = await api.get<{ key: string }>("/api/v2/push/vapid-key");
+    const res = await api.get<Schemas["VapidKeyOut"]>("/api/v2/push/vapid-key");
     key = res.key;
   } catch (e) {
     console.error("[push] Failed to get VAPID key", e);

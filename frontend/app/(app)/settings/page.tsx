@@ -17,6 +17,7 @@ import { Button } from "@/components/primitives/Button";
 import { Card } from "@/components/primitives/Card";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { AppVersionCard } from "@/components/layout/AppVersionCard";
+import type { Schemas } from "@/types/contract";
 
 // ── Settings Items ───────────────────────────────────────────────────────────
 
@@ -32,10 +33,7 @@ const SETTINGS_ITEMS = [
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-interface NotifSettings {
-  telegram_connected: boolean;
-  telegram_chat_id: string | null;
-}
+type NotifSettings = Pick<Schemas["SettingsOut"], "telegram_connected" | "telegram_chat_id">;
 
 function PushActions() {
   const [result, setResult] = useState<string | null>(null);
