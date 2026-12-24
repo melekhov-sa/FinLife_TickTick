@@ -25,10 +25,13 @@ const SUPABASE_ORIGIN = (() => {
  * 'unsafe-inline' в script-src — плата за встроенные скрипты Next без
  * nonce; внешние скрипты с чужих доменов всё равно запрещены.
  * img-src https: — обложки фильмов и карточек приходят с разных сайтов.
+ * 'unsafe-eval' — только в `next dev`: React в режиме разработки собирает
+ * стек ошибок через eval. `next build` всегда идёт с NODE_ENV=production.
  */
+const DEV_EVAL = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${DEV_EVAL}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
