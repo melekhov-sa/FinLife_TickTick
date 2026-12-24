@@ -3,6 +3,13 @@ services:
     image: postgres:16
     container_name: centricore_db
     restart: unless-stopped
+    # Статистика запросов для поиска медленных (slow_queries_prod.sh).
+    # Тексты запросов в ней без значений — только шаблоны с $1, $2.
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c pg_stat_statements.track=top
+      -c pg_stat_statements.max=5000
     environment:
       POSTGRES_DB: finlife
       POSTGRES_USER: finlife
