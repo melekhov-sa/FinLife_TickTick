@@ -278,17 +278,6 @@ def target_expenses_for_month(
     return out
 
 
-def computed_plans_for_month(
-    db: Session, account_id: int, year: int, month: int
-) -> dict[int, Decimal]:
-    """То же, но с загрузкой планов. Для разового вызова.
-
-    Матрица бюджета считает сразу много месяцев и грузит планы один раз
-    через load_active_plans — иначе выходил запрос на каждый месяц.
-    """
-    return plans_for_month(load_active_plans(db, account_id), year, month)
-
-
 # ── Проверка входных данных ───────────────────────────────────────────
 
 def parse_amount(raw) -> Decimal:

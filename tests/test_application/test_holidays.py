@@ -1,7 +1,7 @@
 """Tests for federal RF holidays module."""
 from datetime import date
 
-from app.application.holidays import get_holiday_ru, get_holidays_ru_range
+from app.application.holidays import get_holiday_ru
 
 
 class TestGetHolidayRu:
@@ -49,28 +49,3 @@ class TestGetHolidayRu:
             assert h.name == "Новый год"
 
 
-class TestGetHolidaysRuRange:
-    def test_range_covers_january_2026(self):
-        holidays = get_holidays_ru_range(date(2026, 1, 1), date(2026, 1, 10))
-        # Jan 1-6, 8 as Новогодние-family + Jan 7 Рождество = 8 holidays
-        assert len(holidays) == 8
-        dates = {h.date for h in holidays}
-        for day in (1, 2, 3, 4, 5, 6, 7, 8):
-            assert date(2026, 1, day) in dates
-
-    def test_range_no_holidays(self):
-        # Random October week — no federal holidays
-        holidays = get_holidays_ru_range(date(2026, 10, 13), date(2026, 10, 19))
-        assert holidays == []
-
-    def test_range_single_day_hit(self):
-        holidays = get_holidays_ru_range(date(2026, 2, 23), date(2026, 2, 23))
-        assert len(holidays) == 1
-        assert holidays[0].name == "День защитника Отечества"
-
-    def test_to_dict_has_iso_date(self):
-        h = get_holiday_ru(date(2026, 5, 9))
-        assert h is not None
-        d = h.to_dict()
-        assert d["date"] == "2026-05-09"
-        assert d["theme"] == "victory"

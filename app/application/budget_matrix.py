@@ -33,7 +33,6 @@ RANGE_LIMITS = {"day": 60, "week": 26, "month": 24, "year": 10}
 _ZERO = Decimal("0")
 
 
-
 def _goal_realloc_cutoff(db) -> int:
     """Рубеж: переносы цель→цель учитываем только для операций, созданных после
     обновления (id больше записанного при миграции максимума). Нет записи =
@@ -45,7 +44,6 @@ def _goal_realloc_cutoff(db) -> int:
         .first()
     )
     return int(cfg.value) if cfg and (cfg.value or "").isdigit() else 2 ** 62
-
 
 
 def _zero_cell() -> Dict[str, Decimal]:
@@ -1589,70 +1587,6 @@ class BudgetMatrixService:
     # ------------------------------------------------------------------
     # Credit repayment section (REGULAR → CREDIT transfers)
     # ------------------------------------------------------------------
-
-    def _build_credit_section(
-        self,
-        account_id: int,
-        periods: List[Dict],
-        n: int,
-        has_manual: bool,
-        manual_map: Dict[Tuple, Decimal],
-        note_map: Dict[Tuple, str],
-        system_credit_id: int | None,
-        hidden_category_ids: set | None,
-    ) -> Tuple[Dict | None, Dict]:
-        """Build credit repayment row and totals."""
-        empty_totals = {
-            "cells": [_zero_cell() for _ in range(n)],
-            "total": {"plan": _ZERO, "fact": _ZERO, "deviation": _ZERO},
-        }
-
-        if system_credit_id is None:
-            return None, empty_totals
-
-        if hidden_category_ids and system_credit_id in hidden_category_ids:
-            return None, empty_totals
-
-        # Aggregate fact: REGULAR → CREDIT transfers
-        credit_fact = self._aggregate_credit_fact_bucketed(account_id, periods)
-
-        cells = []
-        total_plan = _ZERO
-        total_plan_manual = _ZERO
-        total_fact = _ZERO
-        for i in range(n):
-            key = (system_credit_id, "EXPENSE", i)
-            pm = manual_map.get(key, _ZERO) if has_manual else _ZERO
-            fact = credit_fact.get(i, _ZERO)
-            plan = pm
-            note = note_map.get(key, "") if has_manual else ""
-            cells.append({
-                "plan": plan, "plan_manual": pm, "plan_planned": _ZERO,
-                "fact": fact, "deviation": fact - plan, "note": note,
-            })
-            total_plan += plan
-            total_plan_manual += pm
-            total_fact += fact
-
-        row = {
-            "category_id": system_credit_id,
-            "title": SYSTEM_CREDIT_REPAYMENT_TITLE,
-            "kind": "EXPENSE",
-            "is_system": True,
-            "cells": cells,
-            "total": {
-                "plan": total_plan, "plan_manual": total_plan_manual,
-                "plan_planned": _ZERO,
-                "fact": total_fact, "deviation": total_fact - total_plan,
-            },
-        }
-
-        totals = {
-            "cells": [dict(c) for c in cells],
-            "total": dict(row["total"]),
-        }
-
-        return row, totals
 
     def _aggregate_credit_fact_bucketed(
         self, account_id: int, periods: List[Dict],

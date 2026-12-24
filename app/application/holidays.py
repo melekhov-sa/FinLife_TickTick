@@ -12,8 +12,8 @@ the frontend maps to tint/border/badge colors.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import date
 
 
 @dataclass(frozen=True)
@@ -22,11 +22,6 @@ class Holiday:
     name: str
     icon: str
     theme: str  # frontend theme key
-
-    def to_dict(self) -> dict:
-        d = asdict(self)
-        d["date"] = self.date.isoformat()
-        return d
 
 
 # (month, day) -> (name, icon, theme)
@@ -58,13 +53,3 @@ def get_holiday_ru(d: date) -> Holiday | None:
     return Holiday(date=d, name=name, icon=icon, theme=theme)
 
 
-def get_holidays_ru_range(start: date, end: date) -> list[Holiday]:
-    """List every federal holiday in [start, end] inclusive."""
-    result: list[Holiday] = []
-    d = start
-    while d <= end:
-        h = get_holiday_ru(d)
-        if h is not None:
-            result.append(h)
-        d += timedelta(days=1)
-    return result

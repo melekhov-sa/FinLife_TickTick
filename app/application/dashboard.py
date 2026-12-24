@@ -605,64 +605,6 @@ class DashboardService:
     # 3. Habit heatmap (mini, 15 days)
     # ------------------------------------------------------------------
 
-    def get_habit_heatmap(self, account_id: int, today: date, days: int = 15) -> list[dict]:
-        """
-        Build a mini heatmap: last `days` days.
-        Each cell: {date, done_count, due_count, ratio, level(0-4)}.
-        """
-        start = today - timedelta(days=days - 1)
-
-        habits = self.db.query(HabitModel).filter(
-            HabitModel.account_id == account_id,
-            HabitModel.is_archived == False,  # noqa: E712
-        ).all()
-        if not habits:
-            return []
-
-        habit_ids = [h.habit_id for h in habits]
-        occs = self.db.query(HabitOccurrence).filter(
-            HabitOccurrence.account_id == account_id,
-            HabitOccurrence.habit_id.in_(habit_ids),
-            HabitOccurrence.scheduled_date >= start,
-            HabitOccurrence.scheduled_date <= today,
-        ).all()
-
-        by_date: dict[date, list] = {}
-        for o in occs:
-            by_date.setdefault(o.scheduled_date, []).append(o)
-
-        result = []
-        for i in range(days):
-            d = start + timedelta(days=i)
-            day_occs = by_date.get(d, [])
-            due_count = len(day_occs)
-            done_count = sum(1 for o in day_occs if o.status == "DONE")
-
-            if due_count == 0:
-                ratio = 0.0
-                level = 0
-            else:
-                ratio = done_count / due_count
-                if ratio == 0:
-                    level = 0
-                elif ratio < 0.34:
-                    level = 1
-                elif ratio < 0.67:
-                    level = 2
-                elif ratio < 1.0:
-                    level = 3
-                else:
-                    level = 4
-
-            result.append({
-                "date": d,
-                "done_count": done_count,
-                "due_count": due_count,
-                "ratio": ratio,
-                "level": level,
-            })
-        return result
-
     # ------------------------------------------------------------------
     # 4. Financial summary (current month)
     # ------------------------------------------------------------------

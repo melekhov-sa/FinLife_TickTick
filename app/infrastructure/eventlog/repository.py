@@ -73,18 +73,6 @@ class EventLogRepository:
 
         return event.id
 
-    def get_event(self, event_id: int) -> Optional[EventLog]:
-        """
-        Получить событие по ID
-
-        Args:
-            event_id: ID события
-
-        Returns:
-            EventLog или None если не найдено
-        """
-        return self.db.query(EventLog).filter(EventLog.id == event_id).first()
-
     def list_events_since(
         self,
         account_id: int,
@@ -126,25 +114,3 @@ class EventLogRepository:
         query = query.order_by(EventLog.id.asc()).limit(limit)
 
         return query.all()
-
-    def count_events(
-        self,
-        account_id: int,
-        event_types: Optional[List[str]] = None
-    ) -> int:
-        """
-        Подсчитать количество событий
-
-        Args:
-            account_id: ID аккаунта
-            event_types: Фильтр по типам (опционально)
-
-        Returns:
-            Количество событий
-        """
-        query = self.db.query(EventLog).filter(EventLog.account_id == account_id)
-
-        if event_types:
-            query = query.filter(EventLog.event_type.in_(event_types))
-
-        return query.count()

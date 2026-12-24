@@ -3,8 +3,6 @@ XP History service — read-side queries for XP events with descriptions.
 """
 from __future__ import annotations
 
-import math
-from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -73,42 +71,6 @@ class XpHistoryService:
         """Return the last *limit* XP events for *user_id*, enriched with descriptions."""
         rows = self._base_query(user_id).limit(limit).all()
         return self._enrich(rows)
-
-    def list_paginated(
-        self,
-        user_id: int,
-        page: int = 1,
-        page_size: int = 20,
-        from_date: date | None = None,
-        to_date: date | None = None,
-        min_xp: int | None = None,
-        reason: str | None = None,
-    ) -> tuple[list[dict], int, int]:
-        """
-        Return (items, total_count, total_pages) for the given filters.
-
-        Dates are interpreted as MSK calendar days.
-        """
-        q = self._base_query(user_id)
-
-        if from_date:
-            from_dt = datetime(from_date.year, from_date.month, from_date.day, 0, 0, 0, tzinfo=MSK)
-            q = q.filter(XpEvent.created_at >= from_dt)
-        if to_date:
-            to_dt = datetime(to_date.year, to_date.month, to_date.day, 23, 59, 59, tzinfo=MSK)
-            q = q.filter(XpEvent.created_at <= to_dt)
-        if min_xp is not None:
-            q = q.filter(XpEvent.xp_amount >= min_xp)
-        if reason:
-            q = q.filter(XpEvent.reason == reason)
-
-        total = q.count()
-        total_pages = max(1, math.ceil(total / page_size))
-        page = max(1, min(page, total_pages))
-
-        rows = q.offset((page - 1) * page_size).limit(page_size).all()
-        items = self._enrich(rows)
-        return items, total, total_pages
 
     # ------------------------------------------------------------------
     # Internal helpers

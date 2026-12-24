@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.application.capital_history import capital_on_days, capital_series, current_capital
+from app.application.capital_history import capital_on_days, current_capital
 from app.infrastructure.db.models import (
     CollectionCategory,
     CollectionItem,
@@ -231,12 +231,6 @@ class TestDebtTimeline:
         for ago in range(45, -2, -1):
             day = _day(ago)
             assert timeline.net_before(day) == self._naive(debts, payments, day), day
-
-
-def test_series_covers_every_day(db_session):
-    _wallet(db_session, 1, 1_000)
-    series = capital_series(db_session, ACCT, _day(9))
-    assert [d for d, _ in series] == [_day(k) for k in range(9, -1, -1)]
 
 
 # ── Время с поясом, как отдаёт Postgres ──────────────────────────────────────

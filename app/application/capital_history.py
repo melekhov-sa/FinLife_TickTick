@@ -216,14 +216,3 @@ def capital_on_days(
     return result
 
 
-def capital_series(
-    db: Session, account_id: int, start: date, end: date | None = None,
-) -> list[tuple[date, Decimal]]:
-    """Капитал на конец каждого дня с start по end (не дальше сегодня)."""
-    today = today_local()
-    end = min(end or today, today)
-    if start > end:
-        return []
-    days = [start + timedelta(days=k) for k in range((end - start).days + 1)]
-    values = capital_on_days(db, account_id, days, today)
-    return [(d, values[d]) for d in days]
