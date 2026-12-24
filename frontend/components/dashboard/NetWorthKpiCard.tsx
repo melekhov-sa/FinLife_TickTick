@@ -17,7 +17,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Check, ChevronRight, Pencil, Target, TriangleAlert } from "lucide-react";
+import { Check, ChevronRight, Pencil, Target } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/primitives/Button";
 import { Switch } from "@/components/primitives/Switch";
@@ -284,23 +284,20 @@ function GoalBlock({ data, onEdit }: { data: CapitalGoalState; onEdit: () => voi
         </p>
       )}
 
-      <p className="mt-2 text-[11.5px] md:text-[12px] font-medium flex items-start gap-1.5"
-         style={{ color: reached || onTrack ? "var(--c-success-fg)" : "var(--c-warning-fg)" }}>
-        {reached || onTrack
-          ? <Check size={13} className="mt-0.5 shrink-0" aria-hidden />
-          : <TriangleAlert size={13} className="mt-0.5 shrink-0" aria-hidden />}
-        <span>
-          {reached
-            ? "Цель достигнута"
-            : onTrack
-              ? data.forecast_date
-                ? `Успеваете — при нынешнем темпе цель будет ${byMonth(data.forecast_date)}`
-                : "Успеваете"
+      {/* Отставание словами не пишем (юзер, 24.12): хватает полосы прогресса. */}
+      {(reached || onTrack) && (
+        <p className="mt-2 text-[11.5px] md:text-[12px] font-medium flex items-start gap-1.5"
+           style={{ color: "var(--c-success-fg)" }}>
+          <Check size={13} className="mt-0.5 shrink-0" aria-hidden />
+          <span>
+            {reached
+              ? "Цель достигнута"
               : data.forecast_date
-                ? `Отстаёте — при нынешнем темпе цель будет только ${byMonth(data.forecast_date)}`
-                : "Отстаёте — при нынешнем темпе цель не приближается"}
-        </span>
-      </p>
+                ? `Успеваете — при нынешнем темпе цель будет ${byMonth(data.forecast_date)}`
+                : "Успеваете"}
+          </span>
+        </p>
+      )}
       {!reached && (
         <p className="mt-0.5 text-[11px] tabular-nums" style={{ color: "var(--t-faint)" }}>
           Темп {formatRub(data.pace_per_month ?? 0, { sign: true })}/мес

@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { WalletItem, FinCategoryItem, SubscriptionItem } from "@/types/api";
 import { Select } from "@/components/ui/Select";
@@ -27,6 +25,9 @@ import { DateInput } from "@/components/primitives/DateInput";
 import { DateTimeInput } from "@/components/primitives/DateTimeInput";
 import { useToast } from "@/components/primitives/Toast";
 import { useSyncOnChange } from "@/hooks/useSyncOnChange";
+import { WalletRecentOps, useWalletRecentOps } from "@/components/modals/WalletRecentOps";
+import { findDuplicate } from "@/lib/walletRecentOps";
+import { todayISO } from "@/lib/utils";
 import type { Schemas } from "@/types/contract";
 
 type OpType = "INCOME" | "EXPENSE" | "TRANSFER";
@@ -123,7 +124,6 @@ const OP_TYPES: { value: OpType; label: string; activeColor: string }[] = [
 
 export function CreateOperationModal({ onClose, initialValues, occurrenceId, initialListId }: Props) {
   const qc = useQueryClient();
-  const router = useRouter();
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement | null>(null);
 
@@ -275,6 +275,16 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
     if (subSubscriptionId) parts.push("подписка");
     return parts.length ? parts.join(", ") : null;
   }, [description, occurredAt, budgetMonth, listId, subSubscriptionId]);
+
+  // Последние операции кошелька — сверять с выпиской банка. У перевода —
+  // кошелёк-источник (или куда, пока источник не выбран).
+  const recentWalletId: number | "" = !opType ? ""
+    : opType === "TRANSFER" ? (fromWalletId || toWalletId) : walletId;
+  const { data: recentOps, isLoading: recentLoading } = useWalletRecentOps(recentWalletId);
+  // Та же сумма в тот же день по этому кошельку — похоже, уже внесено.
+  const duplicate = recentOps
+    ? findDuplicate(recentOps, amount, occurredAt ? occurredAt.slice(0, 10) : todayISO())
+    : null;
 
   // Валюта у суммы — та же, что у выбранного кошелька; по умолчанию рубль.
   const amountCurrencySymbol = useMemo(() => {
@@ -712,23 +722,6 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
           }
         }}
       >
-        {/* ИИ-ввод: текст/SMS → готовые операции */}
-        {!occurrenceId && (
-          <button
-            type="button"
-            onClick={() => { onClose(); router.push("/quick-add"); }}
-            className="w-full flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-[12.5px] font-medium transition-colors nav-hover"
-            style={{
-              borderColor: "var(--app-accent-weak)",
-              background: "var(--app-accent-light, var(--app-accent-weak))",
-              color: "var(--app-accent-ink)",
-            }}
-          >
-            <Sparkles size={14} style={{ color: "var(--app-accent)" }} />
-            Быстрый ввод текстом — ИИ разберёт фразу или SMS банка
-          </button>
-        )}
-
         {/* Type picker */}
         <FormRow label="Тип">
           <div className="flex gap-1.5">
@@ -787,6 +780,13 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
               {fieldErrors.amount && (
                 <p role="alert" className="mt-2 text-center text-[12px] text-red-500">
                   {fieldErrors.amount}
+                </p>
+              )}
+              {duplicate && !fieldErrors.amount && (
+                <p className="mt-2 text-center text-[12px]" style={{ color: "var(--c-warning-fg)" }}>
+                  Уже есть операция на эту сумму в этот день:{" "}
+                  {new Date(duplicate.occurred_at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+                  {(duplicate.category_title || duplicate.description) && ` · ${duplicate.category_title || duplicate.description}`}
                 </p>
               )}
             </div>
@@ -1122,6 +1122,16 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
                 </FormRow>
               )}
             </FormDisclosure>
+
+            {recentWalletId !== "" && (
+              <WalletRecentOps
+                walletId={recentWalletId}
+                wallets={wallets ?? []}
+                items={recentOps}
+                loading={recentLoading}
+                amount={amount}
+              />
+            )}
           </>
         )}
 
