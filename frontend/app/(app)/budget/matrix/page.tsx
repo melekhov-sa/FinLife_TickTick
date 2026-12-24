@@ -33,6 +33,7 @@ import {
   type FactDetailTarget,
 } from "@/components/budget/matrixShared";
 import type { Schemas } from "@/types/contract";
+import { hideCollapsedChildren, isFactAlarming, monthState, type FactKind } from "@/lib/budgetMatrix";
 
 
 // ── Plan Edit Modal ──────────────────────────────────────────────────────────
@@ -46,6 +47,7 @@ const DENSITIES: Density[] = ["compact", "normal", "large"];
 const DENSITY_SCALE: Record<Density, number> = { compact: 1, normal: 13 / 12, large: 5 / 4 };
 const DENSITY_LABEL: Record<Density, string> = { compact: "Компактно", normal: "Обычно", large: "Крупно" };
 const DENSITY_KEY = "bgt_density";
+const COLLAPSED_KEY = "bgt_collapsed_groups";
 /** Колонка П/Ф на телефоне. */
 const MOBILE_COL = "calc(60px * var(--bgt-scale, 1))";
 /** Размеры текста этой страницы (классы text-[Npx]) — внутри .bgt-scale растут с множителем. */
@@ -504,6 +506,7 @@ function EditablePlanTd({
   editing,
   emphasize,
   extraStyle,
+  blank,
 }: {
   cell: BudgetCategoryCell;
   period: BudgetPeriod;
@@ -512,6 +515,8 @@ function EditablePlanTd({
   /** Топ-10 расходов периода: сумма плана жирнее и темнее. */
   emphasize?: boolean;
   extraStyle?: React.CSSProperties;
+  /** Месяц ещё не наступил: пустая клетка — пустая, без прочерка. */
+  blank?: boolean;
 }) {
   const canEdit = period.has_manual_plan && !!row.category_id && !row.is_group;
   const key = `cat:${row.category_id}:${row.kind}:${period.year}:${period.month}`;
@@ -549,14 +554,17 @@ function EditablePlanTd({
   }
 
   if (!hasPlan && !hasFact && !canEdit) {
-    return <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: "var(--bgt-dash)", ...extraStyle }}>{cell.plan_unknown ? <PlanDot /> : "—"}</td>;
+    return <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: "var(--bgt-dash)", ...extraStyle }}>{cell.plan_unknown ? <PlanDot /> : blank ? null : "—"}</td>;
   }
 
   return (
     <td
-      className="tabular-nums text-right px-2 py-1.5 text-[12px] relative group outline-none"
+      className={clsx("tabular-nums text-right px-2 py-1.5 text-[12px] relative group outline-none", canEdit && "cursor-pointer")}
       tabIndex={canEdit ? 0 : undefined}
       style={{ color: "var(--t-primary)", fontWeight: emphasize ? 700 : undefined, ...extraStyle }}
+      // Инлайн правит ручную строку; плановые операции добавляются сверху.
+      // Клик — по всей клетке: у пустой клетки будущего месяца нет текста, в который целиться.
+      onClick={canEdit ? () => editing.onInlineStart(key, cell.plan_manual) : undefined}
       onKeyDown={canEdit ? (e) => {
         if (/^[0-9]$/.test(e.key)) { e.preventDefault(); editing.onInlineStart(key, 0, e.key); }
         else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); editing.onInlineStart(key, cell.plan_manual); }
@@ -575,13 +583,8 @@ function EditablePlanTd({
         </button>
       )}
       <span
-        onClick={() => {
-          if (!canEdit) return;
-          // Инлайн правит ручную строку; плановые операции добавляются сверху
-          editing.onInlineStart(key, cell.plan_manual);
-        }}
         className={clsx(
-          canEdit && "cursor-pointer hover:text-[var(--app-accent)] transition-colors",
+          canEdit && "group-hover:text-[var(--app-accent)] transition-colors",
           hasNote && "border-b border-dotted border-amber-400/60"
         )}
         title={
@@ -590,7 +593,9 @@ function EditablePlanTd({
             : cell.note ? `📝 ${cell.note}` : (canEdit ? "Клик — изменить · N — с комментарием" : undefined)
         }
       >
-        {hasPlan ? fmt(cell.plan) : cell.plan_unknown ? <PlanDot /> : (canEdit ? <span style={{ opacity: 0.3 }}>—</span> : "—")}
+        {hasPlan ? fmt(cell.plan) : cell.plan_unknown ? <PlanDot /> : canEdit
+          ? <span className={blank ? "opacity-0 group-hover:opacity-30" : "opacity-30"}>—</span>
+          : (blank ? null : "—")}
         {hasNote && (
           <span
             className="text-[9px] text-amber-400 ml-0.5 align-super font-bold drop-shadow-[0_0_3px_rgba(251,191,36,0.6)] cursor-pointer"
@@ -606,13 +611,19 @@ function EditablePlanTd({
 function FactCell({
   cell,
   kind,
+  monthOver,
+  blank,
   isBold,
   onClick,
   extraStyle,
   totalCol,
 }: {
   cell: BudgetCell;
-  kind: "income" | "expense" | "neutral";
+  kind: FactKind;
+  /** Месяц (для колонки итога — весь период) закончился: только тогда «доход меньше плана» — красный. */
+  monthOver?: boolean;
+  /** Месяц ещё не наступил: пустая клетка без прочерка. */
+  blank?: boolean;
   isBold?: boolean;
   onClick?: () => void;
   extraStyle?: React.CSSProperties;
@@ -620,17 +631,10 @@ function FactCell({
 }) {
   const hasFact = cell.fact !== 0;
   const hasPlan = cell.plan !== 0;
-
-  let color = "var(--t-primary)";
-  if (hasFact && hasPlan) {
-    const isGood =
-      (kind === "income" && cell.fact >= cell.plan) ||
-      (kind === "expense" && cell.fact <= cell.plan);
-    color = isGood ? "rgb(22 163 74)" : "rgb(220 38 38)";
-  }
+  const color = isFactAlarming(kind, cell.fact, cell.plan, !!monthOver) ? "var(--c-danger-ink)" : "var(--t-primary)";
 
   if (!hasFact && !hasPlan) {
-    return <td className={clsx("tabular-nums text-right px-2 py-1.5 text-[12px]", totalCol && "bgt-tc-fact")} style={{ color: "var(--bgt-dash)", ...extraStyle }}>—</td>;
+    return <td className={clsx("tabular-nums text-right px-2 py-1.5 text-[12px]", totalCol && "bgt-tc-fact")} style={{ color: "var(--bgt-dash)", ...extraStyle }}>{blank ? null : "—"}</td>;
   }
 
   // Часть суммы могла быть переведена заранее — в прошлом месяце на этот.
@@ -809,6 +813,7 @@ function TotalsRow({
   periodCount,
   periods,
   remaining,
+  neutralFact,
 }: {
   label: string;
   totals: SectionTotals;
@@ -817,7 +822,12 @@ function TotalsRow({
   periods?: BudgetPeriod[];
   /** «Ост» раздела = Σ положительных остатков листовых статей (без минусов). */
   remaining?: number[];
+  /** Накопления, «взять из отложенного», долги: факт без оценки цветом. */
+  neutralFact?: boolean;
 }) {
+  const factKind: FactKind = neutralFact ? "neutral" : kind;
+  const shown = (periods ?? []).slice(0, periodCount);
+  const rangeOver = shown.length > 0 && shown.every((p) => monthState(p) === "over");
   return (
     <tr style={{ background: "var(--bgt-totals-bg)", borderTop: "2px solid var(--app-accent)", borderBottom: "2px solid var(--app-accent)" }}>
       <td
@@ -834,9 +844,10 @@ function TotalsRow({
       </td>
       {totals.cells.slice(0, periodCount).map((cell, i) => {
         const pk = periods?.[i] ? getPeriodKind(periods[i]) : "current";
+        const over = periods?.[i] ? monthState(periods[i]) === "over" : false;
         if (pk === "past") return (
           <React.Fragment key={i}>
-            <FactCell cell={cell} kind={kind} isBold />
+            <FactCell cell={cell} kind={factKind} monthOver isBold />
             <DeviationCell cell={cell} kind={kind} />
           </React.Fragment>
         );
@@ -845,7 +856,7 @@ function TotalsRow({
           return (
             <React.Fragment key={i}>
               <PlanTd cell={cell} isMuted />
-              <FactCell cell={cell} kind={kind} isBold />
+              <FactCell cell={cell} kind={factKind} monthOver={over} isBold />
               <td className="tabular-nums text-right px-2 py-2 text-[12px] font-semibold bg-[var(--app-accent-light)]" style={{ color: cell.plan ? "var(--t-secondary)" : "var(--bgt-dash)" }}>
                 {cell.plan ? fmt(r) : "—"}
               </td>
@@ -856,7 +867,7 @@ function TotalsRow({
         return <PlanTd key={i} cell={cell} isMuted />;
       })}
       <PlanTd cell={totals.total} isMuted extraStyle={{ background: "var(--bgt-totals-bg)" }} totalCol />
-      <FactCell cell={totals.total} kind={kind} isBold extraStyle={{ background: "var(--bgt-totals-bg)" }} totalCol />
+      <FactCell cell={totals.total} kind={factKind} monthOver={rangeOver} isBold extraStyle={{ background: "var(--bgt-totals-bg)" }} totalCol />
     </tr>
   );
 }
@@ -889,6 +900,8 @@ function CategoryDataRow({
   topExpenseByPeriod,
   topIncomeByPeriod,
   remainderOverride,
+  collapsed,
+  onToggleCollapse,
 }: {
   row: BudgetRow;
   periodCount: number;
@@ -899,7 +912,12 @@ function CategoryDataRow({
   topIncomeByPeriod?: Set<number>[];
   /** Для групп: остаток = Σ положительных остатков детей (иначе считаем по ячейке). */
   remainderOverride?: number[];
+  /** Группа свёрнута — подстатьи скрыты, в её строке их итог. */
+  collapsed?: boolean;
+  onToggleCollapse?: (categoryId: number) => void;
 }) {
+  const shown = periods.slice(0, periodCount);
+  const rangeOver = shown.length > 0 && shown.every((p) => monthState(p) === "over");
   const kind: "income" | "expense" | "neutral" =
     row.kind === "INCOME" ? "income" : "expense";
   const isTopLevel = row.is_group || row.parent_id === null;
@@ -913,7 +931,7 @@ function CategoryDataRow({
   return (
     <tr
       className={clsx(
-        "transition-colors",
+        "bgt-row transition-colors",
         dragOverState?.pos === "invalid" && "!bg-red-50 dark:!bg-red-500/[0.06]",
       )}
       style={
@@ -953,12 +971,30 @@ function CategoryDataRow({
               <GripVertical size={12} className="text-slate-300 shrink-0 pointer-events-none" />
             </span>
           )}
+          {row.is_group && row.category_id != null && onToggleCollapse ? (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onToggleCollapse(row.category_id!); }}
+              className="shrink-0 rounded hover:text-[var(--app-accent)] transition-colors"
+              style={{ color: "var(--t-muted)", lineHeight: 0 }}
+              aria-expanded={!collapsed}
+              title={collapsed ? "Показать подстатьи" : "Скрыть подстатьи"}
+            >
+              {collapsed ? <ChevronRightSm size={12} /> : <ChevronDown size={12} />}
+            </button>
+          ) : row.depth === 0 && onToggleCollapse ? (
+            // Место под стрелку — чтобы названия статей без подстатей стояли ровно с группами
+            <span className="w-3 shrink-0" aria-hidden />
+          ) : null}
           {row.depth > 0 && <span className="text-slate-300 text-[10px] mr-0.5">└</span>}
           {(() => {
             const e = (row.category_id != null ? editing.catVisual?.[row.category_id] : null) ?? getCategoryEmoji(row.title);
             return e ? <span className="text-[12px] leading-none shrink-0">{e}</span> : null;
           })()}
-          <span className={clsx("bgt-name", editing.hiddenCatIds?.has(row.category_id!) && "opacity-40 line-through")}>
+          <span
+            className={clsx("bgt-name", row.is_group && onToggleCollapse && "cursor-pointer", editing.hiddenCatIds?.has(row.category_id!) && "opacity-40 line-through")}
+            onClick={row.is_group && row.category_id != null && onToggleCollapse ? () => onToggleCollapse(row.category_id!) : undefined}
+          >
             {row.title}
           </span>
           {editing.showHidden && editing.toggleVisibility && row.category_id && (
@@ -982,6 +1018,8 @@ function CategoryDataRow({
       {row.cells.slice(0, periodCount).map((cell, i) => {
         const p = periods[i];
         const pk = getPeriodKind(p);
+        const ms = monthState(p);
+        const upcoming = ms === "upcoming";
         const canClickFact = !!row.category_id && cell.fact !== 0;
         const topSet = row.kind === "EXPENSE" ? topExpenseByPeriod?.[i] : topIncomeByPeriod?.[i];
         const emphasize = !!row.category_id && !!topSet?.has(row.category_id);
@@ -1000,7 +1038,7 @@ function CategoryDataRow({
         if (pk === "past") {
           return (
             <React.Fragment key={i}>
-              <FactCell cell={cell} kind={kind} onClick={factClick} extraStyle={periodBorder} />
+              <FactCell cell={cell} kind={kind} monthOver onClick={factClick} extraStyle={periodBorder} />
               <DeviationCell cell={cell} kind={kind} />
             </React.Fragment>
           );
@@ -1023,14 +1061,14 @@ function CategoryDataRow({
             : "var(--c-danger-ink)";
           return (
             <React.Fragment key={i}>
-              <EditablePlanTd cell={cell} period={p} row={row} editing={editing} emphasize={emphasize} extraStyle={periodBorder} />
-              <FactCell cell={cell} kind={kind} onClick={factClick} />
+              <EditablePlanTd cell={cell} period={p} row={row} editing={editing} emphasize={emphasize} extraStyle={periodBorder} blank={upcoming} />
+              <FactCell cell={cell} kind={kind} monthOver={ms === "over"} blank={upcoming} onClick={factClick} />
               <td
                 className="tabular-nums text-right px-2 py-1.5 text-[12px] bg-[var(--app-accent-light)]"
                 style={{ color }}
                 title={closed ? "Статья закрыта на этот месяц" : undefined}
               >
-                {closed ? "✓" : showDash ? "—" : fmt(remainder)}
+                {closed ? "✓" : showDash ? (upcoming ? null : "—") : fmt(remainder)}
               </td>
             </React.Fragment>
           );
@@ -1038,12 +1076,12 @@ function CategoryDataRow({
         // Future: П only
         return (
           <React.Fragment key={i}>
-            <EditablePlanTd cell={cell} period={p} row={row} editing={editing} emphasize={emphasize} extraStyle={periodBorder} />
+            <EditablePlanTd cell={cell} period={p} row={row} editing={editing} emphasize={emphasize} extraStyle={periodBorder} blank={upcoming} />
           </React.Fragment>
         );
       })}
       <PlanTd cell={row.total} extraStyle={{ borderLeft: "2px solid var(--bgt-sticky-border)", background: "var(--bgt-row-bg)" }} totalCol />
-      <FactCell cell={row.total} kind={kind} extraStyle={{ background: "var(--bgt-row-bg)" }} totalCol />
+      <FactCell cell={row.total} kind={kind} monthOver={rangeOver} extraStyle={{ background: "var(--bgt-row-bg)" }} totalCol />
     </tr>
   );
 }
@@ -1090,7 +1128,7 @@ function GoalDataRow({
 }) {
   return (
     <tr
-      className="transition-colors"
+      className="bgt-row transition-colors"
       style={
         dragOverPos === "before"
           ? { boxShadow: "inset 0 3px 0 var(--app-accent)" }
@@ -1150,6 +1188,7 @@ function GoalDataRow({
       {row.cells.slice(0, periodCount).map((cell, i) => {
         const p = periods?.[i];
         const pk = p ? getPeriodKind(p) : "current";
+        const upcoming = !!p && monthState(p) === "upcoming";
         const canEdit = !!p?.has_manual_plan && !!editing;
         const key = `goal:${row.goal_id}:${goalPlanType ?? "goal"}:${p?.year}:${p?.month}`;
         const isInlineEditing = canEdit && editing?.activeEditKey === key;
@@ -1171,7 +1210,7 @@ function GoalDataRow({
 
         if (pk === "past") return (
           <React.Fragment key={i}>
-            <FactCell cell={cell} kind={kind} extraStyle={pBorder} />
+            <FactCell cell={cell} kind="neutral" extraStyle={pBorder} />
             <DeviationCell cell={cell} kind={kind} />
           </React.Fragment>
         );
@@ -1220,7 +1259,9 @@ function GoalDataRow({
               } : undefined}
               title={cell.is_computed ? "Посчитано по накопительному плану цели" : undefined}
             >
-              {cell.plan ? fmt(cell.plan) : (canEdit ? <span style={{ opacity: 0.3 }}>—</span> : "—")}
+              {cell.plan ? fmt(cell.plan) : canEdit
+                ? <span className={upcoming ? "opacity-0 group-hover:opacity-30" : "opacity-30"}>—</span>
+                : (upcoming ? null : "—")}
               {cell.note && (
                 <span
                   className="text-[9px] text-amber-400 ml-0.5 align-super font-bold cursor-pointer"
@@ -1238,13 +1279,13 @@ function GoalDataRow({
           return (
             <React.Fragment key={i}>
               {planTd}
-              <FactCell cell={cell} kind={kind} />
+              <FactCell cell={cell} kind="neutral" blank={upcoming} />
               <td
                 className="tabular-nums text-right px-2 py-1.5 text-[12px]"
                 style={{ color: closed ? "var(--c-success-ink)" : !cell.plan ? "var(--bgt-dash)" : remainder > 0 ? "var(--t-primary)" : remainder === 0 ? "var(--t-muted)" : "var(--c-danger-ink)" }}
                 title={closed ? "Закрыто на этот месяц" : undefined}
               >
-                {closed ? "✓" : cell.plan ? fmt(remainder) : "—"}
+                {closed ? "✓" : cell.plan ? fmt(remainder) : (upcoming ? null : "—")}
               </td>
             </React.Fragment>
           );
@@ -1253,7 +1294,7 @@ function GoalDataRow({
         return <React.Fragment key={i}>{planTd}</React.Fragment>;
       })}
       <PlanTd cell={row.total} extraStyle={{ borderLeft: "2px solid var(--bgt-sticky-border)", background: "var(--bgt-row-bg)" }} totalCol />
-      <FactCell cell={row.total} kind={kind} extraStyle={{ background: "var(--bgt-row-bg)" }} totalCol />
+      <FactCell cell={row.total} kind="neutral" extraStyle={{ background: "var(--bgt-row-bg)" }} totalCol />
     </tr>
   );
 }
@@ -1473,17 +1514,14 @@ function DebtDataRow({
   row,
   periods,
   rangeCount,
-  kind,
 }: {
   row: BudgetDebtRow;
   periods: BudgetPeriod[];
   rangeCount: number;
-  /** income — деньги вернутся, expense — уйдут. От этого цвет факта. */
-  kind: "income" | "expense";
 }) {
   const cells = row.cells.slice(0, rangeCount);
   return (
-    <tr className="transition-colors">
+    <tr className="bgt-row transition-colors">
       <td
         className="text-[12px] py-1.5 px-3 sticky left-0 z-10 font-normal"
         style={{ color: "var(--t-secondary)", background: "var(--bgt-row-bg)", borderRight: "2px solid var(--bgt-sticky-border)" }}
@@ -1493,16 +1531,16 @@ function DebtDataRow({
       </td>
       {cells.map((cell, i) => {
         const pk = getPeriodKind(periods[i]);
+        const upcoming = monthState(periods[i]) === "upcoming";
         const pBorder = { borderLeft: "2px solid var(--bgt-cell-border-strong)" } as React.CSSProperties;
-        const factColor = cell.fact
-          ? (kind === "income" ? "rgb(22 163 74)" : "rgb(220 38 38)")
-          : "var(--bgt-dash)";
+        const dash = upcoming ? null : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
         const planEl = cell.plan
           ? <span style={{ color: "var(--t-muted)" }}>{fmt(cell.plan)}</span>
-          : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
+          : dash;
+        // Факт долга — обычным цветом: куда идут деньги, видно по разделу
         const factEl = cell.fact
-          ? <span style={{ color: factColor }}>{fmt(cell.fact)}</span>
-          : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
+          ? <span style={{ color: "var(--t-primary)" }}>{fmt(cell.fact)}</span>
+          : dash;
 
         if (pk === "past") return (
           <React.Fragment key={i}>
@@ -1516,27 +1554,25 @@ function DebtDataRow({
             <React.Fragment key={i}>
               <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>
               <td className="tabular-nums text-right px-2 py-1.5 text-[12px]">{factEl}</td>
-              <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: rem > 0 ? "var(--t-secondary)" : "var(--bgt-dash)" }}>{rem > 0 ? fmt(rem) : "—"}</td>
+              <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: rem > 0 ? "var(--t-secondary)" : "var(--bgt-dash)" }}>{rem > 0 ? fmt(rem) : (upcoming ? null : "—")}</td>
             </React.Fragment>
           );
         }
         return <td key={i} className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>;
       })}
       <td className="tabular-nums text-right px-2 py-1.5 text-[12px] bgt-tc-plan" style={{ color: row.total.plan ? "var(--t-muted)" : "var(--bgt-dash)", borderLeft: "2px solid var(--bgt-sticky-border)", background: "var(--bgt-row-bg)" }}>{row.total.plan ? fmt(row.total.plan) : "—"}</td>
-      <td className="tabular-nums text-right px-2 py-1.5 text-[12px] bgt-tc-fact" style={{ color: row.total.fact ? (kind === "income" ? "rgb(22 163 74)" : "rgb(220 38 38)") : "var(--bgt-dash)", background: "var(--bgt-row-bg)" }}>{row.total.fact ? fmt(row.total.fact) : "—"}</td>
+      <td className="tabular-nums text-right px-2 py-1.5 text-[12px] bgt-tc-fact" style={{ color: row.total.fact ? "var(--t-primary)" : "var(--bgt-dash)", background: "var(--bgt-row-bg)" }}>{row.total.fact ? fmt(row.total.fact) : "—"}</td>
     </tr>
   );
 }
 
-function MobileDebtRow({ row, focusIdx, kind }: {
+function MobileDebtRow({ row, focusIdx }: {
   row: BudgetDebtRow;
   focusIdx: number;
-  kind: "income" | "expense";
 }) {
   const cell = row.cells[focusIdx] ?? ({ plan: 0, fact: 0, deviation: 0 } as BudgetCell);
-  const factColor = cell.fact
-    ? (kind === "income" ? "rgb(22 163 74)" : "rgb(220 38 38)")
-    : "var(--bgt-dash)";
+  // Факт долга — обычным цветом: куда идут деньги, видно по разделу
+  const factColor = cell.fact ? "var(--t-primary)" : "var(--bgt-dash)";
   return (
     <div
       className="flex items-center gap-3 pl-4 pr-4 py-2.5 border-b"
@@ -1577,7 +1613,9 @@ function OtherRow({
   onPlanClick?: (target: OtherPlanTarget) => void;
   shownCategoryIds?: number[];
 }) {
-  const factColor = kind === "EXPENSE" ? "rgb(220 38 38)" : "var(--t-secondary)";
+  // Без оценки цветом: план «Прочих» собран из других статей, сравнивать
+  // с ним факт нельзя (поэтому и остаток ниже считает бэкенд).
+  const factColor = "var(--t-secondary)";
   const displayCells = (cells ?? periods.map(() => ({ plan: 0, fact: 0, deviation: 0 } as BudgetCell))).slice(0, rangeCount);
 
   return (
@@ -1591,10 +1629,11 @@ function OtherRow({
       {displayCells.map((cell, i) => {
         const pk = getPeriodKind(periods[i]);
         const p = periods[i];
+        const upcoming = monthState(p) === "upcoming";
         const pBorder = { borderLeft: "2px solid var(--bgt-cell-border-strong)" } as React.CSSProperties;
         const factEl = cell.fact
           ? <span onClick={() => onFactClick({ categoryId: -1, categoryTitle: label, kind, periodLabel: p.label, dateFrom: p.range_start, dateTo: p.range_end, factAmount: cell.fact, excludeCategoryIds: shownCategoryIds })} className="cursor-pointer hover:underline hover:text-[var(--app-accent)]" style={{ color: factColor }}>{fmt(cell.fact)}</span>
-          : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
+          : upcoming ? null : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
         // У «Прочих» тоже есть план — агрегат плановых операций скрытых/некатегоризованных статей
         // План «Прочих» — сумма нескольких статей без своей строки.
         // По клику показываем, каких именно.
@@ -1610,7 +1649,7 @@ function OtherRow({
               {fmt(cell.plan)}
             </span>
           )
-          : cell.plan_unknown ? <PlanDot /> : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
+          : cell.plan_unknown ? <PlanDot /> : upcoming ? null : <span style={{ color: "var(--bgt-dash)" }}>—</span>;
 
         if (pk === "past") return (
           <React.Fragment key={i}>
@@ -1627,7 +1666,7 @@ function OtherRow({
             <React.Fragment key={i}>
               <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={pBorder}>{planEl}</td>
               <td className="tabular-nums text-right px-2 py-1.5 text-[12px]">{factEl}</td>
-              <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: rem > 0 ? "var(--t-secondary)" : "var(--bgt-dash)" }}>{rem > 0 ? fmt(rem) : "—"}</td>
+              <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: rem > 0 ? "var(--t-secondary)" : "var(--bgt-dash)" }}>{rem > 0 ? fmt(rem) : (upcoming ? null : "—")}</td>
             </React.Fragment>
           );
         }
@@ -1665,12 +1704,14 @@ function MobileSecHead({ label, expanded, onToggle, action, hint }: {
   );
 }
 
-function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
+function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, onToggleCollapse }: {
   row: BudgetRow;
   focusPeriod: BudgetPeriod | undefined;
   focusIdx: number;
   editing: EditingProps;
   kind: "income" | "expense";
+  collapsed?: boolean;
+  onToggleCollapse?: (categoryId: number) => void;
 }) {
   const cell = row.cells[focusIdx] ?? EMPTY_CATEGORY_CELL;
   const canEdit = !!focusPeriod?.has_manual_plan && !!row.category_id && !row.is_group;
@@ -1681,11 +1722,8 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
   const hasFact = cell.fact !== 0;
   const pk = focusPeriod ? getPeriodKind(focusPeriod) : "current";
 
-  let factColor = "var(--t-primary)";
-  if (hasFact && hasPlan) {
-    const isGood = (kind === "income" && cell.fact >= cell.plan) || (kind === "expense" && cell.fact <= cell.plan);
-    factColor = isGood ? "var(--c-success-ink)" : "var(--c-danger-ink)";
-  }
+  const monthOver = !!focusPeriod && monthState(focusPeriod) === "over";
+  const factColor = isFactAlarming(kind, cell.fact, cell.plan, monthOver) ? "var(--c-danger-ink)" : "var(--t-primary)";
 
   const pct = hasPlan && pk !== "future" ? cell.fact / cell.plan : null;
   const barColor = kind === "expense"
@@ -1716,8 +1754,21 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
     >
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1 min-w-0">
+          {row.is_group && row.category_id != null && onToggleCollapse && (
+            <button
+              type="button"
+              onClick={() => onToggleCollapse(row.category_id!)}
+              className="shrink-0 -my-2 -ml-2 p-2"
+              style={{ color: "var(--t-muted)", lineHeight: 0 }}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? `Показать подстатьи «${row.title}»` : `Скрыть подстатьи «${row.title}»`}
+            >
+              {collapsed ? <ChevronRightSm size={14} /> : <ChevronDown size={14} />}
+            </button>
+          )}
           {row.depth > 0 && <span className="text-[10px] shrink-0" style={{ color: "var(--t-faint)" }}>└</span>}
           <span
+            onClick={row.is_group && row.category_id != null && onToggleCollapse ? () => onToggleCollapse(row.category_id!) : undefined}
             className={clsx(
               "text-[13px] min-w-0 line-clamp-2 break-words",
               isGroup ? "font-bold" : "font-normal",
@@ -1817,11 +1868,8 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
   const hasPlan = cell.plan !== 0;
   const hasFact = cell.fact !== 0;
 
-  let factColor = "var(--t-primary)";
-  if (hasFact && hasPlan) {
-    const isGood = (kind === "income" && cell.fact >= cell.plan) || (kind === "expense" && cell.fact <= cell.plan);
-    factColor = isGood ? "var(--c-success-ink)" : "var(--c-danger-ink)";
-  }
+  // Накопления и «взять из отложенного»: больше или меньше плана — не «плохо», цветом не оцениваем
+  const factColor = "var(--t-primary)";
 
   const pct = hasPlan && pk !== "future" ? cell.fact / cell.plan : null;
   const barColor = kind === "expense"
@@ -1927,18 +1975,19 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
   );
 }
 
-function MobileTotRow({ label, totals, kind }: {
+function MobileTotRow({ label, totals, kind, monthOver, neutralFact }: {
   label: string;
   totals: SectionTotals;
   kind: "income" | "expense" | "neutral";
+  monthOver?: boolean;
+  /** Накопления, «взять из отложенного», долги: факт без оценки цветом. */
+  neutralFact?: boolean;
 }) {
   const total = totals.total;
   const hasFact = total.fact !== 0;
   const hasPlan = total.plan !== 0;
-  const factColor = hasFact && hasPlan
-    ? ((kind === "income" && total.fact >= total.plan) || (kind === "expense" && total.fact <= total.plan)
-      ? "rgb(22 163 74)" : "rgb(220 38 38)")
-    : "var(--t-primary)";
+  const factColor = isFactAlarming(neutralFact ? "neutral" : kind, total.fact, total.plan, !!monthOver)
+    ? "var(--c-danger-ink)" : "var(--t-primary)";
 
   return (
     <div
@@ -1967,7 +2016,8 @@ function MobileOtherRow({ label, kind, cells, focusPeriod, focusIdx, onFactClick
   shownCategoryIds?: number[];
 }) {
   const cell = cells?.[focusIdx] ?? ({ plan: 0, fact: 0, deviation: 0 } as BudgetCell);
-  const factColor = kind === "EXPENSE" ? "rgb(220 38 38)" : "var(--t-secondary)";
+  // Без оценки цветом: план «Прочих» собран из других статей
+  const factColor = "var(--t-secondary)";
   const hasFact = cell.fact !== 0;
 
   return (
@@ -2072,6 +2122,21 @@ export default function BudgetMatrixPage() {
   const [factDetailTarget, setFactDetailTarget] = useState<FactDetailTarget | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [density, setDensityState] = useState<Density>(readDensity);
+  // Свёрнутые группы статей (Квартира, Подписки…) — на устройстве, как и разделы
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<number>>(() => {
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || "[]");
+      return new Set(Array.isArray(ids) ? ids.filter((x): x is number => typeof x === "number") : []);
+    } catch { return new Set(); }
+  });
+  function toggleGroup(categoryId: number) {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(categoryId)) next.delete(categoryId); else next.add(categoryId);
+      try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next])); } catch {}
+      return next;
+    });
+  }
   function setDensity(d: Density) {
     setDensityState(d);
     try { localStorage.setItem(DENSITY_KEY, d); } catch {}
@@ -2571,6 +2636,7 @@ export default function BudgetMatrixPage() {
     return 0;
   }, [periods]);
   const focusPeriod = periods[focusIdx];
+  const focusOver = !!focusPeriod && monthState(focusPeriod) === "over";
 
   const fmtPeriodLabel = periodShortLabel;
   const periodLabel = periods.length > 0
@@ -2801,9 +2867,11 @@ export default function BudgetMatrixPage() {
               {/* ДОХОДЫ */}
               <MobileSecHead label="Доходы" expanded={incomeOpen} onToggle={() => setIncomeOpen(!incomeOpen)} />
               {incomeOpen && <>
-                {data.income_rows.map((row, i) => (
+                {hideCollapsedChildren(data.income_rows, collapsedGroups).map((row, i) => (
                   <MobileCatRow
                     key={row.category_id ?? `m-inc-${i}`}
+                    collapsed={row.category_id != null && collapsedGroups.has(row.category_id)}
+                    onToggleCollapse={toggleGroup}
                     row={row}
                     focusPeriod={focusPeriod}
                     focusIdx={focusIdx}
@@ -2822,7 +2890,7 @@ export default function BudgetMatrixPage() {
                   shownCategoryIds={data.income_rows.map((r) => r.category_id).filter((id): id is number => id != null)}
                 />
               </>}
-              <MobileTotRow label="Итого доходы" totals={data.income_totals} kind="income" />
+              <MobileTotRow label="Итого доходы" totals={data.income_totals} kind="income" monthOver={focusOver} />
 
               {/* ВЗЯТЬ ИЗ ОТЛОЖЕННОГО */}
               {data.withdrawal_rows.length > 0 && <>
@@ -2839,15 +2907,17 @@ export default function BudgetMatrixPage() {
                     topSet={topWithdrawByPeriod[focusIdx]}
                   />
                 ))}
-                <MobileTotRow label="Итого взять" totals={data.withdrawal_totals} kind="income" />
+                <MobileTotRow neutralFact label="Итого взять" totals={data.withdrawal_totals} kind="income" />
               </>}
 
               {/* РАСХОДЫ */}
               <MobileSecHead label="Расходы" expanded={expenseOpen} onToggle={() => setExpenseOpen(!expenseOpen)} />
               {expenseOpen && <>
-                {data.expense_rows.map((row, i) => (
+                {hideCollapsedChildren(data.expense_rows, collapsedGroups).map((row, i) => (
                   <MobileCatRow
                     key={row.category_id ?? `m-exp-${i}`}
+                    collapsed={row.category_id != null && collapsedGroups.has(row.category_id)}
+                    onToggleCollapse={toggleGroup}
                     row={row}
                     focusPeriod={focusPeriod}
                     focusIdx={focusIdx}
@@ -2866,7 +2936,7 @@ export default function BudgetMatrixPage() {
                   shownCategoryIds={data.expense_rows.map((r) => r.category_id).filter((id): id is number => id != null)}
                 />
               </>}
-              <MobileTotRow label="Итого расходы" totals={data.expense_totals} kind="expense" />
+              <MobileTotRow label="Итого расходы" totals={data.expense_totals} kind="expense" monthOver={focusOver} />
 
               {/* ОТЛОЖИТЬ */}
               {data.goal_rows.length > 0 && <>
@@ -2902,7 +2972,7 @@ export default function BudgetMatrixPage() {
                     })}
                   />
                 ))}
-                <MobileTotRow label="Итого отложить" totals={data.goal_totals} kind="expense" />
+                <MobileTotRow neutralFact label="Итого отложить" totals={data.goal_totals} kind="expense" />
               </>}
 
               {/* РЕЗУЛЬТАТ */}
@@ -2912,18 +2982,18 @@ export default function BudgetMatrixPage() {
               {data.debt_lent?.rows.length ? <>
                 <MobileSecHead label="Возвращение долгов" hint="мне вернут" expanded={debtInOpen} onToggle={() => setDebtInOpen(!debtInOpen)} />
                 {debtInOpen && data.debt_lent.rows.map((row) => (
-                  <MobileDebtRow key={`m-dl-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="income" />
+                  <MobileDebtRow key={`m-dl-${row.debt_id}`} row={row} focusIdx={focusIdx} />
                 ))}
-                <MobileTotRow label="Итого вернут" totals={data.debt_lent} kind="income" />
+                <MobileTotRow neutralFact label="Итого вернут" totals={data.debt_lent} kind="income" />
               </> : null}
 
               {/* ДОЛГИ (я должен) */}
               {data.debt_borrowed?.rows.length ? <>
                 <MobileSecHead label="Долги" hint="я отдам" expanded={debtOutOpen} onToggle={() => setDebtOutOpen(!debtOutOpen)} />
                 {debtOutOpen && data.debt_borrowed.rows.map((row) => (
-                  <MobileDebtRow key={`m-db-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="expense" />
+                  <MobileDebtRow key={`m-db-${row.debt_id}`} row={row} focusIdx={focusIdx} />
                 ))}
-                <MobileTotRow label="Итого отдать" totals={data.debt_borrowed} kind="expense" />
+                <MobileTotRow neutralFact label="Итого отдать" totals={data.debt_borrowed} kind="expense" />
               </> : null}
             </>
           )}
@@ -2951,7 +3021,11 @@ export default function BudgetMatrixPage() {
           {data && (
             <div className="min-w-max">
               <style>{`
-                .bgt-matrix { border-spacing: 0; }
+                .bgt-matrix { border-spacing: 0; --bgt-zebra: color-mix(in srgb, var(--t-primary) 4%, transparent); }
+                /* Зебра: каждая вторая строка статей чуть темнее — глаз не теряет
+                   строку на 15+ колонках. Слоем поверх фона (background-image),
+                   чтобы не спорить с заливкой текущего месяца и закреплённых колонок. */
+                .bgt-matrix tr.bgt-row:nth-child(even of .bgt-row) > td { background-image: linear-gradient(var(--bgt-zebra), var(--bgt-zebra)) !important; }
                 .bgt-matrix td, .bgt-matrix th { border: 1px solid var(--bgt-cell-border); }
                 .bgt-matrix td { font-size: calc(13px * var(--bgt-scale, 1)); padding: 3px 7px; color: var(--t-primary); }
                 .bgt-matrix td:first-child { border-right: 2px solid var(--bgt-sticky-border) !important; background: var(--bgt-row-bg); position: sticky; left: 0; z-index: 5; font-size: calc(12px * var(--bgt-scale, 1)); }
@@ -3028,9 +3102,11 @@ export default function BudgetMatrixPage() {
                     expanded={incomeOpen}
                     onToggle={() => setIncomeOpen(!incomeOpen)}
                   />
-                  {incomeOpen && data.income_rows.map((row, i) => (
+                  {incomeOpen && hideCollapsedChildren(data.income_rows, collapsedGroups).map((row, i) => (
                     <CategoryDataRow
                       key={row.category_id ?? `inc-${i}`}
+                      collapsed={row.category_id != null && collapsedGroups.has(row.category_id)}
+                      onToggleCollapse={toggleGroup}
                       row={row}
                       periodCount={rangeCount}
                       periods={periods}
@@ -3116,6 +3192,7 @@ export default function BudgetMatrixPage() {
                         kind="income"
                         periodCount={rangeCount}
                         periods={periods}
+                        neutralFact
                         remaining={rem.section.withdrawal}
                       />
                     </>
@@ -3128,9 +3205,11 @@ export default function BudgetMatrixPage() {
                     expanded={expenseOpen}
                     onToggle={() => setExpenseOpen(!expenseOpen)}
                   />
-                  {expenseOpen && data.expense_rows.map((row, i) => (
+                  {expenseOpen && hideCollapsedChildren(data.expense_rows, collapsedGroups).map((row, i) => (
                     <CategoryDataRow
                       key={row.category_id ?? `exp-${i}`}
+                      collapsed={row.category_id != null && collapsedGroups.has(row.category_id)}
+                      onToggleCollapse={toggleGroup}
                       row={row}
                       periodCount={rangeCount}
                       periods={periods}
@@ -3232,6 +3311,7 @@ export default function BudgetMatrixPage() {
                         kind="expense"
                         periodCount={rangeCount}
                         periods={periods}
+                        neutralFact
                         remaining={rem.section.goal}
                       />
                     </>
@@ -3265,7 +3345,6 @@ export default function BudgetMatrixPage() {
                           row={row}
                           periods={periods}
                           rangeCount={rangeCount}
-                          kind="income"
                         />
                       ))}
                       {/* Итог виден и у свёрнутого блока — как у доходов
@@ -3277,6 +3356,7 @@ export default function BudgetMatrixPage() {
                         kind="income"
                         periodCount={rangeCount}
                         periods={periods}
+                        neutralFact
                         remaining={rem.section.debtIn}
                       />
                     </>
@@ -3298,7 +3378,6 @@ export default function BudgetMatrixPage() {
                           row={row}
                           periods={periods}
                           rangeCount={rangeCount}
-                          kind="expense"
                         />
                       ))}
                       <TotalsRow
@@ -3307,6 +3386,7 @@ export default function BudgetMatrixPage() {
                         kind="expense"
                         periodCount={rangeCount}
                         periods={periods}
+                        neutralFact
                         remaining={rem.section.debtOut}
                       />
                     </>
