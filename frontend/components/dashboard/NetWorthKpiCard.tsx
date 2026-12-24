@@ -284,7 +284,7 @@ function GoalBlock({ data, onEdit }: { data: CapitalGoalState; onEdit: () => voi
         </p>
       )}
 
-      {/* Отставание словами не пишем (юзер, 24.12): хватает полосы прогресса. */}
+      {/* Отставание и темп словами не пишем (юзер, 24.12): хватает полосы прогресса. */}
       {(reached || onTrack) && (
         <p className="mt-2 text-[11.5px] md:text-[12px] font-medium flex items-start gap-1.5"
            style={{ color: "var(--c-success-fg)" }}>
@@ -296,12 +296,6 @@ function GoalBlock({ data, onEdit }: { data: CapitalGoalState; onEdit: () => voi
                 ? `Успеваете — при нынешнем темпе цель будет ${byMonth(data.forecast_date)}`
                 : "Успеваете"}
           </span>
-        </p>
-      )}
-      {!reached && (
-        <p className="mt-0.5 text-[11px] tabular-nums" style={{ color: "var(--t-faint)" }}>
-          Темп {formatRub(data.pace_per_month ?? 0, { sign: true })}/мес
-          {(data.need_per_month ?? 0) > 0 ? ` · нужно ${formatRub(data.need_per_month ?? 0)}/мес` : ""}
         </p>
       )}
     </div>
