@@ -76,16 +76,19 @@ def test_ui_prefs_roundtrip(client, user):
 
 
 def test_notification_settings_defaults(client, db_session):
-    db_session.add(NotificationRule(id=1, code="task_due", title="Срок задачи",
-                                    description=None, enabled=True, params_json={}))
+    # На Postgres миграции уже засевают правила — своё добавляем рядом,
+    # без фиксированного id, и ищем его в списке.
+    rule = NotificationRule(code="test_contract_rule", title="Проверка",
+                            description=None, enabled=True, params_json={})
+    db_session.add(rule)
     db_session.flush()
     resp = client.get("/api/v2/notification-settings")
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert data["enabled"] is True
     assert data["telegram_connected"] is False
-    assert data["rules"] == [{"id": 1, "code": "task_due", "title": "Срок задачи",
-                              "description": None, "enabled": True}]
+    assert {"id": rule.id, "code": "test_contract_rule", "title": "Проверка",
+            "description": None, "enabled": True} in data["rules"]
     assert data["kinds"] and set(data["kinds"][0]) == {"code", "title", "enabled", "silent"}
 
 
