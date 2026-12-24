@@ -19,6 +19,7 @@ import { ProgressBar } from "@/components/primitives/ProgressBar";
 import { Tooltip } from "@/components/primitives/Tooltip";
 import { EmptyState } from "@/components/primitives/EmptyState";
 import { SectionHeader as SectionHeaderPrimitive } from "@/components/primitives/SectionHeader";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,15 +63,7 @@ interface TripTaskItem {
   completed_at: string | null;
 }
 
-interface TripTransactionItem {
-  transaction_id: number;
-  operation_type: string;
-  amount: string;
-  currency: string;
-  description: string;
-  occurred_at: string;
-  category_title: string | null;
-}
+type TripTransactionItem = Schemas["TransactionItem"];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

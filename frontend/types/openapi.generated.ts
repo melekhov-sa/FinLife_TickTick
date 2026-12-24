@@ -4611,6 +4611,19 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** CountItemOut */
+        CountItemOut: {
+            /** Id */
+            id: number | null;
+            /** Title */
+            title: string;
+            /** Emoji */
+            emoji: string | null;
+            /** Count */
+            count: number;
+            /** Share */
+            share: number;
+        };
         /** CounterOut */
         CounterOut: {
             /** Id */
@@ -5016,6 +5029,16 @@ export interface components {
              */
             shopping_items: components["schemas"]["ShoppingItem"][];
         };
+        /** DayValueOut */
+        DayValueOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+        };
         /** DebtIn */
         DebtIn: {
             /** Direction */
@@ -5279,6 +5302,63 @@ export interface components {
             /** Is Enabled */
             is_enabled: boolean;
         };
+        /** EventSeriesPointOut */
+        EventSeriesPointOut: {
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Count */
+            count: number;
+            /** Future */
+            future: boolean;
+        };
+        /** EventStatsOut */
+        EventStatsOut: {
+            period: components["schemas"]["StatsPeriodOut"];
+            /** Insights */
+            insights: components["schemas"]["InsightOut"][];
+            totals: components["schemas"]["EventTotalsOut"];
+            /** Series */
+            series: components["schemas"]["EventSeriesPointOut"][];
+            /** Calendar */
+            calendar: components["schemas"]["DayValueOut"][];
+            /** Weekdays */
+            weekdays: components["schemas"]["WeekdayCountOut"][];
+            /** Categories */
+            categories: components["schemas"]["CountItemOut"][];
+            /** Upcoming */
+            upcoming: components["schemas"]["StatsEventItemOut"][];
+            /** Birthdays */
+            birthdays: components["schemas"]["StatsEventItemOut"][];
+        };
+        /** EventTotalsOut */
+        EventTotalsOut: {
+            /** Total */
+            total: number;
+            /** Past */
+            past: number;
+            /** Upcoming */
+            upcoming: number;
+            /** Completed */
+            completed: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Compared */
+            compared: number;
+            /** Prev Compared */
+            prev_compared: number;
+            /** Free Days */
+            free_days: number;
+        };
         /** ExpiringDoc */
         ExpiringDoc: {
             /** Id */
@@ -5479,6 +5559,20 @@ export interface components {
             /** Detail */
             detail: components["schemas"]["ValidationError"][];
         };
+        /** HabitDayOut */
+        HabitDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+            /** Due */
+            due: number;
+            /** Rate */
+            rate: number | null;
+        };
         /** HabitItem */
         HabitItem: {
             /** Habit Id */
@@ -5522,6 +5616,82 @@ export interface components {
             /** Today Count */
             today_count: number;
         };
+        /** HabitRowOut */
+        HabitRowOut: {
+            /** Habit Id */
+            habit_id: number;
+            /** Title */
+            title: string;
+            /** Emoji */
+            emoji: string | null;
+            /** Done */
+            done: number;
+            /** Due */
+            due: number;
+            /** Skipped */
+            skipped: number;
+            /** Rate */
+            rate: number | null;
+            /** Prev Rate */
+            prev_rate: number | null;
+            /** Current Streak */
+            current_streak: number;
+            /** Best Streak */
+            best_streak: number;
+            /** Archived */
+            archived: boolean;
+        };
+        /** HabitSeriesPointOut */
+        HabitSeriesPointOut: {
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Rate */
+            rate: number | null;
+            /** Done */
+            done: number | null;
+        };
+        /** HabitStatsOut */
+        HabitStatsOut: {
+            period: components["schemas"]["StatsPeriodOut"];
+            /** Insights */
+            insights: components["schemas"]["InsightOut"][];
+            totals: components["schemas"]["HabitTotalsOut"];
+            /** Habits */
+            habits: components["schemas"]["HabitRowOut"][];
+            /** Series */
+            series: components["schemas"]["HabitSeriesPointOut"][];
+            /** Calendar */
+            calendar: components["schemas"]["HabitDayOut"][];
+            /** Weekdays */
+            weekdays: components["schemas"]["WeekdayRateOut"][];
+        };
+        /** HabitTotalsOut */
+        HabitTotalsOut: {
+            /** Rate */
+            rate: number | null;
+            /** Prev Rate */
+            prev_rate: number | null;
+            /** Done */
+            done: number;
+            /** Missed */
+            missed: number;
+            /** Skipped */
+            skipped: number;
+            /** Perfect Days */
+            perfect_days: number;
+            /** Habits */
+            habits: number;
+        };
         /** HistoryItem */
         HistoryItem: {
             /** Id */
@@ -5547,6 +5717,23 @@ export interface components {
             icon: string;
             /** Theme */
             theme: string;
+        };
+        /** HourCountOut */
+        HourCountOut: {
+            /** Hour */
+            hour: number;
+            /** Count */
+            count: number;
+        };
+        /** InsightOut */
+        InsightOut: {
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "good" | "bad" | "neutral";
+            /** Text */
+            text: string;
         };
         /** ItemCreate */
         ItemCreate: {
@@ -5912,6 +6099,159 @@ export interface components {
             /** Payment Per Month */
             payment_per_month: number | null;
         };
+        /** MoneyCapitalOut */
+        MoneyCapitalOut: {
+            /** Start */
+            start: number | null;
+            /** End */
+            end: number | null;
+            /** Change */
+            change: number | null;
+            /** Points */
+            points: components["schemas"]["DayValueOut"][];
+        };
+        /** MoneyCategoryOut */
+        MoneyCategoryOut: {
+            /** Id */
+            id: number | null;
+            /** Title */
+            title: string;
+            /** Emoji */
+            emoji: string | null;
+            /** Color */
+            color: string | null;
+            /** Amount */
+            amount: number;
+            /** Share */
+            share: number;
+            /** Prev Amount */
+            prev_amount: number;
+            /** Change */
+            change: number;
+            /** Change Pct */
+            change_pct: number | null;
+        };
+        /** MoneyCumulativeOut */
+        MoneyCumulativeOut: {
+            /** Current */
+            current: number[];
+            /** Previous */
+            previous: number[];
+        };
+        /** MoneyForecastOut */
+        MoneyForecastOut: {
+            /** Expense */
+            expense: number;
+            /** Vs Avg Pct */
+            vs_avg_pct: number | null;
+        };
+        /** MoneyMandatoryOut */
+        MoneyMandatoryOut: {
+            /** Amount */
+            amount: number;
+            /** Share */
+            share: number | null;
+            /** Share Of Income */
+            share_of_income: number | null;
+        };
+        /** MoneySeriesPointOut */
+        MoneySeriesPointOut: {
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Income */
+            income: number | null;
+            /** Expense */
+            expense: number | null;
+        };
+        /** MoneyStatsOut */
+        MoneyStatsOut: {
+            period: components["schemas"]["StatsPeriodOut"];
+            /** Insights */
+            insights: components["schemas"]["InsightOut"][];
+            totals: components["schemas"]["MoneyTotalsOut"];
+            forecast: components["schemas"]["MoneyForecastOut"] | null;
+            /** Series */
+            series: components["schemas"]["MoneySeriesPointOut"][];
+            cumulative: components["schemas"]["MoneyCumulativeOut"];
+            /** Calendar */
+            calendar: components["schemas"]["DayValueOut"][];
+            /** Categories */
+            categories: components["schemas"]["MoneyCategoryOut"][];
+            /** Income Sources */
+            income_sources: components["schemas"]["MoneyCategoryOut"][];
+            mandatory: components["schemas"]["MoneyMandatoryOut"] | null;
+            /** Weekdays */
+            weekdays: components["schemas"]["MoneyWeekdayOut"][];
+            /** Top Expenses */
+            top_expenses: components["schemas"]["MoneyTopExpenseOut"][];
+            capital: components["schemas"]["MoneyCapitalOut"];
+        };
+        /** MoneyTopExpenseOut */
+        MoneyTopExpenseOut: {
+            /** Transaction Id */
+            transaction_id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: number;
+            /** Description */
+            description: string;
+            /** Category */
+            category: string;
+            /** Emoji */
+            emoji: string | null;
+        };
+        /** MoneyTotalsOut */
+        MoneyTotalsOut: {
+            /** Income */
+            income: number;
+            /** Expense */
+            expense: number;
+            /** Net */
+            net: number;
+            /** Savings Rate */
+            savings_rate: number | null;
+            /** Prev Income */
+            prev_income: number;
+            /** Prev Expense */
+            prev_expense: number;
+            /** Prev Net */
+            prev_net: number;
+            /** Prev Savings Rate */
+            prev_savings_rate: number | null;
+            /** Avg Income */
+            avg_income: number | null;
+            /** Avg Expense */
+            avg_expense: number | null;
+            /** Avg Periods */
+            avg_periods: number;
+            /** Per Day Expense */
+            per_day_expense: number;
+            /** No Spend Days */
+            no_spend_days: number;
+        };
+        /** MoneyWeekdayOut */
+        MoneyWeekdayOut: {
+            /** Day */
+            day: string;
+            /** Total */
+            total: number;
+            /** Avg */
+            avg: number;
+        };
         /** MovePresetRequest */
         MovePresetRequest: {
             /** Direction */
@@ -5966,6 +6306,20 @@ export interface components {
             /** Masked */
             masked: string | null;
         };
+        /** OverdueTaskOut */
+        OverdueTaskOut: {
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Days */
+            days: number;
+        };
         /** ParseRequest */
         ParseRequest: {
             /** Text */
@@ -5992,6 +6346,84 @@ export interface components {
             /** Api Key */
             api_key: string;
         };
+        /** PlanDayGroupOut */
+        PlanDayGroupOut: {
+            /** Date */
+            date: string | null;
+            /** Date Label */
+            date_label: string;
+            /** Is Today */
+            is_today: boolean;
+            /** Is Overdue Group */
+            is_overdue_group: boolean;
+            /** Day Type */
+            day_type: string;
+            holiday: components["schemas"]["PlanHoliday"] | null;
+            /** Vacation */
+            vacation: boolean;
+            /** Entries */
+            entries: components["schemas"]["PlanEntryOut"][];
+        };
+        /** PlanEntryOut */
+        PlanEntryOut: {
+            /** Kind */
+            kind: string;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Date */
+            date: string | null;
+            /** Time */
+            time: string | null;
+            /** Is Done */
+            is_done: boolean;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** Status */
+            status: string | null;
+            /** Category Emoji */
+            category_emoji: string | null;
+            /** Category Title */
+            category_title: string | null;
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+        };
+        /** PlanHoliday */
+        PlanHoliday: {
+            /** Name */
+            name: string;
+            /** Icon */
+            icon: string;
+            /** Theme */
+            theme: string;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Tab */
+            tab: string;
+            /** Range Days */
+            range_days: number;
+            /** Today */
+            today: string;
+            summary: components["schemas"]["PlanSummaryOut"];
+            today_progress: components["schemas"]["PlanProgressOut"];
+            /** Day Groups */
+            day_groups: components["schemas"]["PlanDayGroupOut"][];
+            /** Done Today */
+            done_today: components["schemas"]["PlanEntryOut"][];
+        };
+        /** PlanProgressOut */
+        PlanProgressOut: {
+            /** Total */
+            total: number;
+            /** Done */
+            done: number;
+            /** Left */
+            left: number;
+        };
         /**
          * PlanShare
          * @description Вклад одного накопительного плана в месяц.
@@ -6009,6 +6441,17 @@ export interface components {
             target_month: string;
             /** Repeat Yearly */
             repeat_yearly: boolean;
+        };
+        /** PlanSummaryOut */
+        PlanSummaryOut: {
+            /** Today Count */
+            today_count: number;
+            /** Week Count */
+            week_count: number;
+            /** Overdue Count */
+            overdue_count: number;
+            /** Done Today Count */
+            done_today_count: number;
         };
         /** PlannedOpCreate */
         PlannedOpCreate: {
@@ -6233,6 +6676,19 @@ export interface components {
             /** Rec Interval */
             rec_interval?: number | null;
         };
+        /** RecurringScheduleOut */
+        RecurringScheduleOut: {
+            /** Scheduled */
+            scheduled: number;
+            /** Done */
+            done: number;
+            /** Skipped */
+            skipped: number;
+            /** Missed */
+            missed: number;
+            /** Rate */
+            rate: number | null;
+        };
         /** ReminderPresetItem */
         ReminderPresetItem: {
             /** Id */
@@ -6274,6 +6730,15 @@ export interface components {
         RescheduleTaskOccurrenceRequest: {
             /** New Date */
             new_date: string;
+        };
+        /** RescheduleTopOut */
+        RescheduleTopOut: {
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+            /** Count */
+            count: number;
         };
         /** ReserveRequest */
         ReserveRequest: {
@@ -6543,6 +7008,78 @@ export interface components {
             /** Top */
             top: components["schemas"]["SlowPath"][];
         };
+        /** StatsEventItemOut */
+        StatsEventItemOut: {
+            /** Event Id */
+            event_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Time */
+            time: string | null;
+            /** Days Until */
+            days_until: number;
+            /** Emoji */
+            emoji: string | null;
+            /** Birthday Age */
+            birthday_age: number | null;
+        };
+        /** StatsPeriodOut */
+        StatsPeriodOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "week" | "month" | "quarter" | "year";
+            /** Offset */
+            offset: number;
+            /** Label */
+            label: string;
+            /** Prev Label */
+            prev_label: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            /**
+             * Prev Start
+             * Format: date
+             */
+            prev_start: string;
+            /**
+             * Prev To
+             * Format: date
+             */
+            prev_to: string;
+            /** Is Current */
+            is_current: boolean;
+            /** Days Elapsed */
+            days_elapsed: number;
+            /** Days Total */
+            days_total: number;
+        };
+        /** StreakOut */
+        StreakOut: {
+            /** Current */
+            current: number;
+            /** Best */
+            best: number;
+        };
         /** SubscribeRequest */
         SubscribeRequest: {
             /** Endpoint */
@@ -6639,6 +7176,13 @@ export interface components {
              */
             tag_ids: number[];
         };
+        /** TaskOverdueOut */
+        TaskOverdueOut: {
+            /** Count */
+            count: number;
+            /** Items */
+            items: components["schemas"]["OverdueTaskOut"][];
+        };
         /** TaskReminderItem */
         TaskReminderItem: {
             /** Id */
@@ -6649,6 +7193,47 @@ export interface components {
             offset_minutes: number;
             /** Fixed Time */
             fixed_time: string | null;
+        };
+        /** TaskSeriesPointOut */
+        TaskSeriesPointOut: {
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Done */
+            done: number | null;
+            /** Created */
+            created: number | null;
+        };
+        /** TaskStatsOut */
+        TaskStatsOut: {
+            period: components["schemas"]["StatsPeriodOut"];
+            /** Insights */
+            insights: components["schemas"]["InsightOut"][];
+            totals: components["schemas"]["TaskTotalsOut"];
+            overdue: components["schemas"]["TaskOverdueOut"];
+            recurring_schedule: components["schemas"]["RecurringScheduleOut"];
+            /** Series */
+            series: components["schemas"]["TaskSeriesPointOut"][];
+            /** Calendar */
+            calendar: components["schemas"]["DayValueOut"][];
+            /** Weekdays */
+            weekdays: components["schemas"]["WeekdayCountOut"][];
+            /** Hours */
+            hours: components["schemas"]["HourCountOut"][];
+            /** Categories */
+            categories: components["schemas"]["CountItemOut"][];
+            streak: components["schemas"]["StreakOut"];
+            /** Reschedule Top */
+            reschedule_top: components["schemas"]["RescheduleTopOut"][];
         };
         /** TaskTemplateItem */
         TaskTemplateItem: {
@@ -6679,6 +7264,33 @@ export interface components {
             is_archived: boolean;
             /** Next Occurrence */
             next_occurrence: string | null;
+        };
+        /** TaskTotalsOut */
+        TaskTotalsOut: {
+            /** Done */
+            done: number;
+            /** Prev Done */
+            prev_done: number;
+            /** One Off */
+            one_off: number;
+            /** Recurring */
+            recurring: number;
+            /** Created */
+            created: number;
+            /** Prev Created */
+            prev_created: number;
+            /** On Time Rate */
+            on_time_rate: number | null;
+            /** Prev On Time Rate */
+            prev_on_time_rate: number | null;
+            /** With Due */
+            with_due: number;
+            /** Avg Per Day */
+            avg_per_day: number;
+            /** Reschedules */
+            reschedules: number;
+            /** Prev Reschedules */
+            prev_reschedules: number;
         };
         /** TelegramIn */
         TelegramIn: {
@@ -6751,6 +7363,50 @@ export interface components {
             token: string;
             /** Enabled */
             enabled: boolean;
+        };
+        /** TransactionItem */
+        TransactionItem: {
+            /** Transaction Id */
+            transaction_id: number;
+            /** Operation Type */
+            operation_type: string;
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /** Wallet Id */
+            wallet_id: number | null;
+            /** From Wallet Id */
+            from_wallet_id: number | null;
+            /** To Wallet Id */
+            to_wallet_id: number | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Category Title */
+            category_title: string | null;
+            /** Description */
+            description: string;
+            /** Occurred At */
+            occurred_at: string;
+            /** Budget Month */
+            budget_month: string | null;
+        };
+        /** TransactionsPage */
+        TransactionsPage: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Per Page */
+            per_page: number;
+            /** Pages */
+            pages: number;
+            /** Totals */
+            totals: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["TransactionItem"][];
         };
         /** UiPrefsIn */
         UiPrefsIn: {
@@ -7160,6 +7816,20 @@ export interface components {
              * @default false
              */
             is_completed: boolean;
+        };
+        /** WeekdayCountOut */
+        WeekdayCountOut: {
+            /** Day */
+            day: string;
+            /** Count */
+            count: number;
+        };
+        /** WeekdayRateOut */
+        WeekdayRateOut: {
+            /** Day */
+            day: string;
+            /** Rate */
+            rate: number | null;
         };
         /** WidgetOut */
         WidgetOut: {
@@ -10981,9 +11651,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TransactionsPage"];
                 };
             };
             /** @description Validation Error */
@@ -11179,7 +11847,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PlanOut"];
                 };
             };
             /** @description Validation Error */
@@ -15889,7 +16557,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MoneyStatsOut"];
                 };
             };
             /** @description Validation Error */
@@ -15921,7 +16589,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["TaskStatsOut"];
                 };
             };
             /** @description Validation Error */
@@ -15953,7 +16621,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EventStatsOut"];
                 };
             };
             /** @description Validation Error */
@@ -15985,7 +16653,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["HabitStatsOut"];
                 };
             };
             /** @description Validation Error */

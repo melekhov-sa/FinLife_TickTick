@@ -3,19 +3,9 @@
 import { useMemo } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { clsx } from "clsx";
+import type * as PlanTypes from "@/components/plan/types";
 
-interface PlanEntry {
-  kind: string;
-  id: number;
-  title: string;
-  date: string | null;
-  time: string | null;
-  is_done: boolean;
-  is_overdue: boolean;
-  status: string | null;
-  category_emoji: string | null;
-  meta: Record<string, unknown>;
-}
+type PlanEntry = PlanTypes.PlanEntry;
 
 interface Props {
   dateISO: string;

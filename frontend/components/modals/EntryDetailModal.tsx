@@ -15,18 +15,12 @@ import { Button } from "@/components/primitives/Button";
 import { DateInput } from "@/components/primitives/DateInput";
 import { TimeInput } from "@/components/primitives/TimeInput";
 import { useToast } from "@/components/primitives/Toast";
+import type * as PlanTypes from "@/components/plan/types";
 
-interface PlanEntry {
-  id: number;
-  kind: string;
-  title: string;
-  date?: string | null;
-  time: string | null;
-  is_done: boolean;
-  is_overdue: boolean;
-  category_emoji: string | null;
-  meta: Record<string, unknown>;
-}
+// Окно открывают и из «Плана», и с главной (там запись дашборда без status) —
+// поэтому только общие поля, но из контракта.
+type PlanEntry = Pick<PlanTypes.PlanEntry,
+  "id" | "kind" | "title" | "date" | "time" | "is_done" | "is_overdue" | "category_emoji" | "meta">;
 
 interface TripListOption {
   id: number;

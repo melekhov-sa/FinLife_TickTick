@@ -946,7 +946,7 @@ export default function PlanPage() {
           date_label: formatDayHeader(iso),
           is_today: iso === today,
           is_overdue_group: false,
-          day_type: existing?.day_type,
+          day_type: existing?.day_type ?? "work",  // пустой день: без отметки выходного, как и раньше
           holiday: existing?.holiday ?? staticHoliday ?? null,
           vacation: existing?.vacation ?? isVacationDay(iso),
           entries: [],

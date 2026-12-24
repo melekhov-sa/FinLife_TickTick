@@ -2,36 +2,13 @@
 
 import { useMemo } from "react";
 import { CalendarDayCell, type PlanEntry, type VacationSpan } from "./CalendarDayCell";
+import type * as PlanTypes from "@/components/plan/types";
 
 const RU_MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 
-interface HolidayInfo {
-  name: string;
-  icon: string;
-  theme: string;
-}
+type DayGroup = PlanTypes.DayGroup;
 
-interface DayGroup {
-  date: string | null;
-  date_label: string;
-  is_today: boolean;
-  is_overdue_group: boolean;
-  day_type?: string;
-  holiday?: HolidayInfo | null;
-  vacation?: boolean;
-  entries: PlanEntry[];
-}
-
-interface PlanData {
-  tab: string;
-  range_days: number;
-  today: string;
-  day_groups: DayGroup[];
-  done_today: PlanEntry[];
-  // summary is opaque to the calendar — allow any shape
-  summary: unknown;
-  today_progress: { total: number; done: number; left: number };
-}
+type PlanData = PlanTypes.PlanData;
 
 interface CalendarMonthViewProps {
   monthStart: Date;

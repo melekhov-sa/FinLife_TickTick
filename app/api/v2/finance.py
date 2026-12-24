@@ -497,7 +497,16 @@ class TransactionItem(BaseModel):
     budget_month: str | None = None  # YYYY-MM-DD (1-е число), NULL = по дате
 
 
-@router.get("/transactions", response_model=dict)
+class TransactionsPage(BaseModel):
+    total: int
+    page: int
+    per_page: int
+    pages: int
+    totals: dict[str, float]  # сумма по типу операции: INCOME / EXPENSE / TRANSFER
+    items: list[TransactionItem]
+
+
+@router.get("/transactions", response_model=TransactionsPage)
 def list_transactions(
     request: Request,
     operation_type: str | None = Query(None),

@@ -1,3 +1,4 @@
+import type { Schemas } from "@/types/contract";
 /**
  * Типы и общие константы страницы «План».
  *
@@ -6,18 +7,7 @@
  * определения. Теперь они в одном месте и видны всем частям явно.
  */
 
-export interface PlanEntry {
-  kind: string;
-  id: number;
-  title: string;
-  date: string | null;
-  time: string | null;
-  is_done: boolean;
-  is_overdue: boolean;
-  status: string | null;
-  category_emoji: string | null;
-  meta: Record<string, unknown>;
-}
+export type PlanEntry = Schemas["PlanEntryOut"];
 
 /**
  * Можно ли подвинуть запись на другой день.
@@ -40,22 +30,9 @@ export function canRescheduleEntry(entry: { kind: string; is_done: boolean }): b
   ) && !entry.is_done;
 }
 
-export interface HolidayInfo {
-  name: string;
-  icon: string;
-  theme: string;
-}
+export type HolidayInfo = Schemas["PlanHoliday"];
 
-export interface DayGroup {
-  date: string | null;
-  date_label: string;
-  is_today: boolean;
-  is_overdue_group: boolean;
-  day_type?: string;
-  holiday?: HolidayInfo | null;
-  vacation?: boolean;
-  entries: PlanEntry[];
-}
+export type DayGroup = Schemas["PlanDayGroupOut"];
 
 // Federal-holiday theme → Tailwind classes for card, border and badge
 export const HOLIDAY_THEME_CLS: Record<string, { bg: string; border: string; badgeBg: string; badgeText: string }> = {
@@ -80,22 +57,9 @@ export const VACATION_THEME = {
   badgeText: "text-cyan-700 dark:text-cyan-300",
 };
 
-export interface PlanSummary {
-  today_count: number;
-  week_count: number;
-  overdue_count: number;
-  done_today_count: number;
-}
+export type PlanSummary = Schemas["PlanSummaryOut"];
 
-export interface PlanData {
-  tab: string;
-  range_days: number;
-  today: string;
-  summary: PlanSummary;
-  today_progress: { total: number; done: number; left: number };
-  day_groups: DayGroup[];
-  done_today: PlanEntry[];
-}
+export type PlanData = Schemas["PlanOut"];
 
 export const TABS = [
   { value: "active",  label: "Активные" },

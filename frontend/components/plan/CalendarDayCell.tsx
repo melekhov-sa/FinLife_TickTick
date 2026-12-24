@@ -4,39 +4,13 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { clsx } from "clsx";
 import { getHolidayRU } from "@/lib/holidays";
 import { canRescheduleEntry } from "@/components/plan/types";
+import type * as PlanTypes from "@/components/plan/types";
 
 export interface VacationSpan { start: string; end: string; }
 
-export interface PlanEntry {
-  kind: string;
-  id: number;
-  title: string;
-  date: string | null;
-  time: string | null;
-  is_done: boolean;
-  is_overdue: boolean;
-  status: string | null;
-  category_emoji: string | null;
-  category_title?: string | null;
-  meta: Record<string, unknown>;
-}
+export type PlanEntry = PlanTypes.PlanEntry;
 
-interface HolidayInfo {
-  name: string;
-  icon: string;
-  theme: string;
-}
-
-interface DayGroup {
-  date: string | null;
-  date_label: string;
-  is_today: boolean;
-  is_overdue_group: boolean;
-  day_type?: string;
-  holiday?: HolidayInfo | null;
-  vacation?: boolean;
-  entries: PlanEntry[];
-}
+type DayGroup = PlanTypes.DayGroup;
 
 interface CalendarDayCellProps {
   dateISO: string;

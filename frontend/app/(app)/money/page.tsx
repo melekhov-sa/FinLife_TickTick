@@ -30,30 +30,11 @@ import { FormRow } from "@/components/ui/FormRow";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { Table, type TableColumn } from "@/components/primitives/Table";
 import { Badge } from "@/components/primitives/Badge";
+import type { Schemas } from "@/types/contract";
 
-interface TransactionItem {
-  transaction_id: number;
-  operation_type: string;
-  amount: string;
-  currency: string;
-  wallet_id: number | null;
-  from_wallet_id: number | null;
-  to_wallet_id: number | null;
-  category_id: number | null;
-  category_title: string | null;
-  description: string;
-  occurred_at: string;
-  budget_month: string | null;
-}
+type TransactionItem = Schemas["TransactionItem"];
 
-interface TransactionsResponse {
-  total: number;
-  page: number;
-  per_page: number;
-  pages: number;
-  totals: Record<string, number>;
-  items: TransactionItem[];
-}
+type TransactionsResponse = Schemas["TransactionsPage"];
 
 const OP_TYPE_COLORS: Record<string, string> = {
   INCOME:   "text-emerald-400",

@@ -5136,9 +5136,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "object",
-         "additionalProperties": true,
-         "title": "Response List Transactions Api V2 Transactions Get"
+         "$ref": "#/components/schemas/TransactionsPage"
         }
        }
       }
@@ -5406,7 +5404,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/PlanOut"
+        }
        }
       }
      },
@@ -11922,7 +11922,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/MoneyStatsOut"
+        }
        }
       }
      },
@@ -11982,7 +11984,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/TaskStatsOut"
+        }
        }
       }
      },
@@ -12042,7 +12046,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/EventStatsOut"
+        }
        }
       }
      },
@@ -12102,7 +12108,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/HabitStatsOut"
+        }
        }
       }
      },
@@ -13681,6 +13689,53 @@
     "title": "ContinuePlanBody",
     "description": "Следующий цикл той же покупки с уточнённой суммой."
    },
+   "CountItemOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "share": {
+      "type": "number",
+      "title": "Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "emoji",
+     "count",
+     "share"
+    ],
+    "title": "CountItemOut"
+   },
    "CounterOut": {
     "properties": {
      "id": {
@@ -15091,6 +15146,25 @@
     ],
     "title": "DashboardResponse"
    },
+   "DayValueOut": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "value"
+    ],
+    "title": "DayValueOut"
+   },
    "DebtIn": {
     "properties": {
      "direction": {
@@ -15970,6 +16044,161 @@
     ],
     "title": "EventReminderItem"
    },
+   "EventSeriesPointOut": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "future": {
+      "type": "boolean",
+      "title": "Future"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "start",
+     "end",
+     "count",
+     "future"
+    ],
+    "title": "EventSeriesPointOut"
+   },
+   "EventStatsOut": {
+    "properties": {
+     "period": {
+      "$ref": "#/components/schemas/StatsPeriodOut"
+     },
+     "insights": {
+      "items": {
+       "$ref": "#/components/schemas/InsightOut"
+      },
+      "type": "array",
+      "title": "Insights"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/EventTotalsOut"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/EventSeriesPointOut"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "calendar": {
+      "items": {
+       "$ref": "#/components/schemas/DayValueOut"
+      },
+      "type": "array",
+      "title": "Calendar"
+     },
+     "weekdays": {
+      "items": {
+       "$ref": "#/components/schemas/WeekdayCountOut"
+      },
+      "type": "array",
+      "title": "Weekdays"
+     },
+     "categories": {
+      "items": {
+       "$ref": "#/components/schemas/CountItemOut"
+      },
+      "type": "array",
+      "title": "Categories"
+     },
+     "upcoming": {
+      "items": {
+       "$ref": "#/components/schemas/StatsEventItemOut"
+      },
+      "type": "array",
+      "title": "Upcoming"
+     },
+     "birthdays": {
+      "items": {
+       "$ref": "#/components/schemas/StatsEventItemOut"
+      },
+      "type": "array",
+      "title": "Birthdays"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "insights",
+     "totals",
+     "series",
+     "calendar",
+     "weekdays",
+     "categories",
+     "upcoming",
+     "birthdays"
+    ],
+    "title": "EventStatsOut"
+   },
+   "EventTotalsOut": {
+    "properties": {
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "past": {
+      "type": "integer",
+      "title": "Past"
+     },
+     "upcoming": {
+      "type": "integer",
+      "title": "Upcoming"
+     },
+     "completed": {
+      "type": "integer",
+      "title": "Completed"
+     },
+     "cancelled": {
+      "type": "integer",
+      "title": "Cancelled"
+     },
+     "compared": {
+      "type": "integer",
+      "title": "Compared"
+     },
+     "prev_compared": {
+      "type": "integer",
+      "title": "Prev Compared"
+     },
+     "free_days": {
+      "type": "integer",
+      "title": "Free Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "past",
+     "upcoming",
+     "completed",
+     "cancelled",
+     "compared",
+     "prev_compared",
+     "free_days"
+    ],
+    "title": "EventTotalsOut"
+   },
    "ExpiringDoc": {
     "properties": {
      "id": {
@@ -16526,6 +16755,42 @@
      "detail"
     ]
    },
+   "HabitDayOut": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "value": {
+      "type": "integer",
+      "title": "Value"
+     },
+     "due": {
+      "type": "integer",
+      "title": "Due"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "value",
+     "due",
+     "rate"
+    ],
+    "title": "HabitDayOut"
+   },
    "HabitItem": {
     "properties": {
      "habit_id": {
@@ -16686,6 +16951,252 @@
     ],
     "title": "HabitItem"
    },
+   "HabitRowOut": {
+    "properties": {
+     "habit_id": {
+      "type": "integer",
+      "title": "Habit Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "done": {
+      "type": "integer",
+      "title": "Done"
+     },
+     "due": {
+      "type": "integer",
+      "title": "Due"
+     },
+     "skipped": {
+      "type": "integer",
+      "title": "Skipped"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     },
+     "prev_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Rate"
+     },
+     "current_streak": {
+      "type": "integer",
+      "title": "Current Streak"
+     },
+     "best_streak": {
+      "type": "integer",
+      "title": "Best Streak"
+     },
+     "archived": {
+      "type": "boolean",
+      "title": "Archived"
+     }
+    },
+    "type": "object",
+    "required": [
+     "habit_id",
+     "title",
+     "emoji",
+     "done",
+     "due",
+     "skipped",
+     "rate",
+     "prev_rate",
+     "current_streak",
+     "best_streak",
+     "archived"
+    ],
+    "title": "HabitRowOut"
+   },
+   "HabitSeriesPointOut": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     },
+     "done": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "start",
+     "end",
+     "rate",
+     "done"
+    ],
+    "title": "HabitSeriesPointOut"
+   },
+   "HabitStatsOut": {
+    "properties": {
+     "period": {
+      "$ref": "#/components/schemas/StatsPeriodOut"
+     },
+     "insights": {
+      "items": {
+       "$ref": "#/components/schemas/InsightOut"
+      },
+      "type": "array",
+      "title": "Insights"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/HabitTotalsOut"
+     },
+     "habits": {
+      "items": {
+       "$ref": "#/components/schemas/HabitRowOut"
+      },
+      "type": "array",
+      "title": "Habits"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/HabitSeriesPointOut"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "calendar": {
+      "items": {
+       "$ref": "#/components/schemas/HabitDayOut"
+      },
+      "type": "array",
+      "title": "Calendar"
+     },
+     "weekdays": {
+      "items": {
+       "$ref": "#/components/schemas/WeekdayRateOut"
+      },
+      "type": "array",
+      "title": "Weekdays"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "insights",
+     "totals",
+     "habits",
+     "series",
+     "calendar",
+     "weekdays"
+    ],
+    "title": "HabitStatsOut"
+   },
+   "HabitTotalsOut": {
+    "properties": {
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     },
+     "prev_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Rate"
+     },
+     "done": {
+      "type": "integer",
+      "title": "Done"
+     },
+     "missed": {
+      "type": "integer",
+      "title": "Missed"
+     },
+     "skipped": {
+      "type": "integer",
+      "title": "Skipped"
+     },
+     "perfect_days": {
+      "type": "integer",
+      "title": "Perfect Days"
+     },
+     "habits": {
+      "type": "integer",
+      "title": "Habits"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rate",
+     "prev_rate",
+     "done",
+     "missed",
+     "skipped",
+     "perfect_days",
+     "habits"
+    ],
+    "title": "HabitTotalsOut"
+   },
    "HistoryItem": {
     "properties": {
      "id": {
@@ -16751,6 +17262,47 @@
      "theme"
     ],
     "title": "HolidayInfo"
+   },
+   "HourCountOut": {
+    "properties": {
+     "hour": {
+      "type": "integer",
+      "title": "Hour"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "hour",
+     "count"
+    ],
+    "title": "HourCountOut"
+   },
+   "InsightOut": {
+    "properties": {
+     "tone": {
+      "type": "string",
+      "enum": [
+       "good",
+       "bad",
+       "neutral"
+      ],
+      "title": "Tone"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tone",
+     "text"
+    ],
+    "title": "InsightOut"
    },
    "ItemCreate": {
     "properties": {
@@ -18298,6 +18850,546 @@
     ],
     "title": "MemberItem"
    },
+   "MoneyCapitalOut": {
+    "properties": {
+     "start": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
+     "end": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
+     "change": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/DayValueOut"
+      },
+      "type": "array",
+      "title": "Points"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "end",
+     "change",
+     "points"
+    ],
+    "title": "MoneyCapitalOut"
+   },
+   "MoneyCategoryOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "share": {
+      "type": "number",
+      "title": "Share"
+     },
+     "prev_amount": {
+      "type": "number",
+      "title": "Prev Amount"
+     },
+     "change": {
+      "type": "number",
+      "title": "Change"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "emoji",
+     "color",
+     "amount",
+     "share",
+     "prev_amount",
+     "change",
+     "change_pct"
+    ],
+    "title": "MoneyCategoryOut"
+   },
+   "MoneyCumulativeOut": {
+    "properties": {
+     "current": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array",
+      "title": "Current"
+     },
+     "previous": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array",
+      "title": "Previous"
+     }
+    },
+    "type": "object",
+    "required": [
+     "current",
+     "previous"
+    ],
+    "title": "MoneyCumulativeOut"
+   },
+   "MoneyForecastOut": {
+    "properties": {
+     "expense": {
+      "type": "number",
+      "title": "Expense"
+     },
+     "vs_avg_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vs Avg Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "expense",
+     "vs_avg_pct"
+    ],
+    "title": "MoneyForecastOut"
+   },
+   "MoneyMandatoryOut": {
+    "properties": {
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share"
+     },
+     "share_of_income": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share Of Income"
+     }
+    },
+    "type": "object",
+    "required": [
+     "amount",
+     "share",
+     "share_of_income"
+    ],
+    "title": "MoneyMandatoryOut"
+   },
+   "MoneySeriesPointOut": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     },
+     "income": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Income"
+     },
+     "expense": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expense"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "start",
+     "end",
+     "income",
+     "expense"
+    ],
+    "title": "MoneySeriesPointOut"
+   },
+   "MoneyStatsOut": {
+    "properties": {
+     "period": {
+      "$ref": "#/components/schemas/StatsPeriodOut"
+     },
+     "insights": {
+      "items": {
+       "$ref": "#/components/schemas/InsightOut"
+      },
+      "type": "array",
+      "title": "Insights"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/MoneyTotalsOut"
+     },
+     "forecast": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoneyForecastOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/MoneySeriesPointOut"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "cumulative": {
+      "$ref": "#/components/schemas/MoneyCumulativeOut"
+     },
+     "calendar": {
+      "items": {
+       "$ref": "#/components/schemas/DayValueOut"
+      },
+      "type": "array",
+      "title": "Calendar"
+     },
+     "categories": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyCategoryOut"
+      },
+      "type": "array",
+      "title": "Categories"
+     },
+     "income_sources": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyCategoryOut"
+      },
+      "type": "array",
+      "title": "Income Sources"
+     },
+     "mandatory": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoneyMandatoryOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "weekdays": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyWeekdayOut"
+      },
+      "type": "array",
+      "title": "Weekdays"
+     },
+     "top_expenses": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyTopExpenseOut"
+      },
+      "type": "array",
+      "title": "Top Expenses"
+     },
+     "capital": {
+      "$ref": "#/components/schemas/MoneyCapitalOut"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "insights",
+     "totals",
+     "forecast",
+     "series",
+     "cumulative",
+     "calendar",
+     "categories",
+     "income_sources",
+     "mandatory",
+     "weekdays",
+     "top_expenses",
+     "capital"
+    ],
+    "title": "MoneyStatsOut"
+   },
+   "MoneyTopExpenseOut": {
+    "properties": {
+     "transaction_id": {
+      "type": "integer",
+      "title": "Transaction Id"
+     },
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     }
+    },
+    "type": "object",
+    "required": [
+     "transaction_id",
+     "date",
+     "amount",
+     "description",
+     "category",
+     "emoji"
+    ],
+    "title": "MoneyTopExpenseOut"
+   },
+   "MoneyTotalsOut": {
+    "properties": {
+     "income": {
+      "type": "number",
+      "title": "Income"
+     },
+     "expense": {
+      "type": "number",
+      "title": "Expense"
+     },
+     "net": {
+      "type": "number",
+      "title": "Net"
+     },
+     "savings_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Savings Rate"
+     },
+     "prev_income": {
+      "type": "number",
+      "title": "Prev Income"
+     },
+     "prev_expense": {
+      "type": "number",
+      "title": "Prev Expense"
+     },
+     "prev_net": {
+      "type": "number",
+      "title": "Prev Net"
+     },
+     "prev_savings_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Savings Rate"
+     },
+     "avg_income": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Income"
+     },
+     "avg_expense": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Expense"
+     },
+     "avg_periods": {
+      "type": "integer",
+      "title": "Avg Periods"
+     },
+     "per_day_expense": {
+      "type": "number",
+      "title": "Per Day Expense"
+     },
+     "no_spend_days": {
+      "type": "integer",
+      "title": "No Spend Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "income",
+     "expense",
+     "net",
+     "savings_rate",
+     "prev_income",
+     "prev_expense",
+     "prev_net",
+     "prev_savings_rate",
+     "avg_income",
+     "avg_expense",
+     "avg_periods",
+     "per_day_expense",
+     "no_spend_days"
+    ],
+    "title": "MoneyTotalsOut"
+   },
+   "MoneyWeekdayOut": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "title": "Day"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "avg": {
+      "type": "number",
+      "title": "Avg"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "total",
+     "avg"
+    ],
+    "title": "MoneyWeekdayOut"
+   },
    "MovePresetRequest": {
     "properties": {
      "direction": {
@@ -18485,6 +19577,35 @@
     ],
     "title": "OpenAIConfigResponse"
    },
+   "OverdueTaskOut": {
+    "properties": {
+     "task_id": {
+      "type": "integer",
+      "title": "Task Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "due_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Due Date"
+     },
+     "days": {
+      "type": "integer",
+      "title": "Days"
+     }
+    },
+    "type": "object",
+    "required": [
+     "task_id",
+     "title",
+     "due_date",
+     "days"
+    ],
+    "title": "OverdueTaskOut"
+   },
    "ParseRequest": {
     "properties": {
      "text": {
@@ -18569,6 +19690,262 @@
     ],
     "title": "PatchOpenAIKeyRequest"
    },
+   "PlanDayGroupOut": {
+    "properties": {
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "date_label": {
+      "type": "string",
+      "title": "Date Label"
+     },
+     "is_today": {
+      "type": "boolean",
+      "title": "Is Today"
+     },
+     "is_overdue_group": {
+      "type": "boolean",
+      "title": "Is Overdue Group"
+     },
+     "day_type": {
+      "type": "string",
+      "title": "Day Type"
+     },
+     "holiday": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PlanHoliday"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "vacation": {
+      "type": "boolean",
+      "title": "Vacation"
+     },
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/PlanEntryOut"
+      },
+      "type": "array",
+      "title": "Entries"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "date_label",
+     "is_today",
+     "is_overdue_group",
+     "day_type",
+     "holiday",
+     "vacation",
+     "entries"
+    ],
+    "title": "PlanDayGroupOut"
+   },
+   "PlanEntryOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time"
+     },
+     "is_done": {
+      "type": "boolean",
+      "title": "Is Done"
+     },
+     "is_overdue": {
+      "type": "boolean",
+      "title": "Is Overdue"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     },
+     "category_emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Emoji"
+     },
+     "category_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Title"
+     },
+     "meta": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Meta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "id",
+     "title",
+     "date",
+     "time",
+     "is_done",
+     "is_overdue",
+     "status",
+     "category_emoji",
+     "category_title",
+     "meta"
+    ],
+    "title": "PlanEntryOut"
+   },
+   "PlanHoliday": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "icon": {
+      "type": "string",
+      "title": "Icon"
+     },
+     "theme": {
+      "type": "string",
+      "title": "Theme"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "icon",
+     "theme"
+    ],
+    "title": "PlanHoliday"
+   },
+   "PlanOut": {
+    "properties": {
+     "tab": {
+      "type": "string",
+      "title": "Tab"
+     },
+     "range_days": {
+      "type": "integer",
+      "title": "Range Days"
+     },
+     "today": {
+      "type": "string",
+      "title": "Today"
+     },
+     "summary": {
+      "$ref": "#/components/schemas/PlanSummaryOut"
+     },
+     "today_progress": {
+      "$ref": "#/components/schemas/PlanProgressOut"
+     },
+     "day_groups": {
+      "items": {
+       "$ref": "#/components/schemas/PlanDayGroupOut"
+      },
+      "type": "array",
+      "title": "Day Groups"
+     },
+     "done_today": {
+      "items": {
+       "$ref": "#/components/schemas/PlanEntryOut"
+      },
+      "type": "array",
+      "title": "Done Today"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tab",
+     "range_days",
+     "today",
+     "summary",
+     "today_progress",
+     "day_groups",
+     "done_today"
+    ],
+    "title": "PlanOut"
+   },
+   "PlanProgressOut": {
+    "properties": {
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "done": {
+      "type": "integer",
+      "title": "Done"
+     },
+     "left": {
+      "type": "integer",
+      "title": "Left"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "done",
+     "left"
+    ],
+    "title": "PlanProgressOut"
+   },
    "PlanShare": {
     "properties": {
      "plan_id": {
@@ -18607,6 +19984,34 @@
     ],
     "title": "PlanShare",
     "description": "Вклад одного накопительного плана в месяц."
+   },
+   "PlanSummaryOut": {
+    "properties": {
+     "today_count": {
+      "type": "integer",
+      "title": "Today Count"
+     },
+     "week_count": {
+      "type": "integer",
+      "title": "Week Count"
+     },
+     "overdue_count": {
+      "type": "integer",
+      "title": "Overdue Count"
+     },
+     "done_today_count": {
+      "type": "integer",
+      "title": "Done Today Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "today_count",
+     "week_count",
+     "overdue_count",
+     "done_today_count"
+    ],
+    "title": "PlanSummaryOut"
    },
    "PlannedOpCreate": {
     "properties": {
@@ -19421,6 +20826,46 @@
     "title": "RecurrenceInput",
     "description": "Повторение события в терминах интерфейса.\n\nfreq = None означает «не повторять»: правило отвязывается, будущие\nпорождённые им вхождения удаляются."
    },
+   "RecurringScheduleOut": {
+    "properties": {
+     "scheduled": {
+      "type": "integer",
+      "title": "Scheduled"
+     },
+     "done": {
+      "type": "integer",
+      "title": "Done"
+     },
+     "skipped": {
+      "type": "integer",
+      "title": "Skipped"
+     },
+     "missed": {
+      "type": "integer",
+      "title": "Missed"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scheduled",
+     "done",
+     "skipped",
+     "missed",
+     "rate"
+    ],
+    "title": "RecurringScheduleOut"
+   },
    "ReminderPresetItem": {
     "properties": {
      "id": {
@@ -19523,6 +20968,29 @@
      "new_date"
     ],
     "title": "RescheduleTaskOccurrenceRequest"
+   },
+   "RescheduleTopOut": {
+    "properties": {
+     "task_id": {
+      "type": "integer",
+      "title": "Task Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "task_id",
+     "title",
+     "count"
+    ],
+    "title": "RescheduleTopOut"
    },
    "ReserveRequest": {
     "properties": {
@@ -20227,6 +21695,168 @@
     ],
     "title": "SlowSummary"
    },
+   "StatsEventItemOut": {
+    "properties": {
+     "event_id": {
+      "type": "integer",
+      "title": "Event Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time"
+     },
+     "days_until": {
+      "type": "integer",
+      "title": "Days Until"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "birthday_age": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birthday Age"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_id",
+     "title",
+     "date",
+     "time",
+     "days_until",
+     "emoji",
+     "birthday_age"
+    ],
+    "title": "StatsEventItemOut"
+   },
+   "StatsPeriodOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "week",
+       "month",
+       "quarter",
+       "year"
+      ],
+      "title": "Kind"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "prev_label": {
+      "type": "string",
+      "title": "Prev Label"
+     },
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     },
+     "to": {
+      "type": "string",
+      "format": "date",
+      "title": "To"
+     },
+     "prev_start": {
+      "type": "string",
+      "format": "date",
+      "title": "Prev Start"
+     },
+     "prev_to": {
+      "type": "string",
+      "format": "date",
+      "title": "Prev To"
+     },
+     "is_current": {
+      "type": "boolean",
+      "title": "Is Current"
+     },
+     "days_elapsed": {
+      "type": "integer",
+      "title": "Days Elapsed"
+     },
+     "days_total": {
+      "type": "integer",
+      "title": "Days Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "offset",
+     "label",
+     "prev_label",
+     "start",
+     "end",
+     "to",
+     "prev_start",
+     "prev_to",
+     "is_current",
+     "days_elapsed",
+     "days_total"
+    ],
+    "title": "StatsPeriodOut"
+   },
+   "StreakOut": {
+    "properties": {
+     "current": {
+      "type": "integer",
+      "title": "Current"
+     },
+     "best": {
+      "type": "integer",
+      "title": "Best"
+     }
+    },
+    "type": "object",
+    "required": [
+     "current",
+     "best"
+    ],
+    "title": "StreakOut"
+   },
    "SubscribeRequest": {
     "properties": {
      "endpoint": {
@@ -20559,6 +22189,27 @@
     ],
     "title": "TaskItem"
    },
+   "TaskOverdueOut": {
+    "properties": {
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/OverdueTaskOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "count",
+     "items"
+    ],
+    "title": "TaskOverdueOut"
+   },
    "TaskReminderItem": {
     "properties": {
      "id": {
@@ -20593,6 +22244,139 @@
      "fixed_time"
     ],
     "title": "TaskReminderItem"
+   },
+   "TaskSeriesPointOut": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     },
+     "done": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Done"
+     },
+     "created": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "start",
+     "end",
+     "done",
+     "created"
+    ],
+    "title": "TaskSeriesPointOut"
+   },
+   "TaskStatsOut": {
+    "properties": {
+     "period": {
+      "$ref": "#/components/schemas/StatsPeriodOut"
+     },
+     "insights": {
+      "items": {
+       "$ref": "#/components/schemas/InsightOut"
+      },
+      "type": "array",
+      "title": "Insights"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/TaskTotalsOut"
+     },
+     "overdue": {
+      "$ref": "#/components/schemas/TaskOverdueOut"
+     },
+     "recurring_schedule": {
+      "$ref": "#/components/schemas/RecurringScheduleOut"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/components/schemas/TaskSeriesPointOut"
+      },
+      "type": "array",
+      "title": "Series"
+     },
+     "calendar": {
+      "items": {
+       "$ref": "#/components/schemas/DayValueOut"
+      },
+      "type": "array",
+      "title": "Calendar"
+     },
+     "weekdays": {
+      "items": {
+       "$ref": "#/components/schemas/WeekdayCountOut"
+      },
+      "type": "array",
+      "title": "Weekdays"
+     },
+     "hours": {
+      "items": {
+       "$ref": "#/components/schemas/HourCountOut"
+      },
+      "type": "array",
+      "title": "Hours"
+     },
+     "categories": {
+      "items": {
+       "$ref": "#/components/schemas/CountItemOut"
+      },
+      "type": "array",
+      "title": "Categories"
+     },
+     "streak": {
+      "$ref": "#/components/schemas/StreakOut"
+     },
+     "reschedule_top": {
+      "items": {
+       "$ref": "#/components/schemas/RescheduleTopOut"
+      },
+      "type": "array",
+      "title": "Reschedule Top"
+     }
+    },
+    "type": "object",
+    "required": [
+     "period",
+     "insights",
+     "totals",
+     "overdue",
+     "recurring_schedule",
+     "series",
+     "calendar",
+     "weekdays",
+     "hours",
+     "categories",
+     "streak",
+     "reschedule_top"
+    ],
+    "title": "TaskStatsOut"
    },
    "TaskTemplateItem": {
     "properties": {
@@ -20699,6 +22483,88 @@
      "next_occurrence"
     ],
     "title": "TaskTemplateItem"
+   },
+   "TaskTotalsOut": {
+    "properties": {
+     "done": {
+      "type": "integer",
+      "title": "Done"
+     },
+     "prev_done": {
+      "type": "integer",
+      "title": "Prev Done"
+     },
+     "one_off": {
+      "type": "integer",
+      "title": "One Off"
+     },
+     "recurring": {
+      "type": "integer",
+      "title": "Recurring"
+     },
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     },
+     "prev_created": {
+      "type": "integer",
+      "title": "Prev Created"
+     },
+     "on_time_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "On Time Rate"
+     },
+     "prev_on_time_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev On Time Rate"
+     },
+     "with_due": {
+      "type": "integer",
+      "title": "With Due"
+     },
+     "avg_per_day": {
+      "type": "number",
+      "title": "Avg Per Day"
+     },
+     "reschedules": {
+      "type": "integer",
+      "title": "Reschedules"
+     },
+     "prev_reschedules": {
+      "type": "integer",
+      "title": "Prev Reschedules"
+     }
+    },
+    "type": "object",
+    "required": [
+     "done",
+     "prev_done",
+     "one_off",
+     "recurring",
+     "created",
+     "prev_created",
+     "on_time_rate",
+     "prev_on_time_rate",
+     "with_due",
+     "avg_per_day",
+     "reschedules",
+     "prev_reschedules"
+    ],
+    "title": "TaskTotalsOut"
    },
    "TelegramIn": {
     "properties": {
@@ -20906,6 +22772,160 @@
      "enabled"
     ],
     "title": "TokenResponse"
+   },
+   "TransactionItem": {
+    "properties": {
+     "transaction_id": {
+      "type": "integer",
+      "title": "Transaction Id"
+     },
+     "operation_type": {
+      "type": "string",
+      "title": "Operation Type"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "wallet_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wallet Id"
+     },
+     "from_wallet_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Wallet Id"
+     },
+     "to_wallet_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Wallet Id"
+     },
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "category_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Title"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "occurred_at": {
+      "type": "string",
+      "title": "Occurred At"
+     },
+     "budget_month": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget Month"
+     }
+    },
+    "type": "object",
+    "required": [
+     "transaction_id",
+     "operation_type",
+     "amount",
+     "currency",
+     "wallet_id",
+     "from_wallet_id",
+     "to_wallet_id",
+     "category_id",
+     "category_title",
+     "description",
+     "occurred_at",
+     "budget_month"
+    ],
+    "title": "TransactionItem"
+   },
+   "TransactionsPage": {
+    "properties": {
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "per_page": {
+      "type": "integer",
+      "title": "Per Page"
+     },
+     "pages": {
+      "type": "integer",
+      "title": "Pages"
+     },
+     "totals": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Totals"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TransactionItem"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "page",
+     "per_page",
+     "pages",
+     "totals",
+     "items"
+    ],
+    "title": "TransactionsPage"
    },
    "UiPrefsIn": {
     "properties": {
@@ -22522,6 +24542,49 @@
      "is_completed"
     ],
     "title": "WeekEvent"
+   },
+   "WeekdayCountOut": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "title": "Day"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "count"
+    ],
+    "title": "WeekdayCountOut"
+   },
+   "WeekdayRateOut": {
+    "properties": {
+     "day": {
+      "type": "string",
+      "title": "Day"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     }
+    },
+    "type": "object",
+    "required": [
+     "day",
+     "rate"
+    ],
+    "title": "WeekdayRateOut"
    },
    "WidgetOut": {
     "properties": {

@@ -24,6 +24,7 @@ import {
   type PlanEditTarget, type EditingProps,
   type FactDetailTarget,
 } from "@/components/budget/matrixShared";
+import type { Schemas } from "@/types/contract";
 
 
 // ── Plan Edit Modal ──────────────────────────────────────────────────────────
@@ -358,18 +359,11 @@ function PlanEditModal({
 // ── Fact Detail Modal ────────────────────────────────────────────────────────
 
 
-interface TransactionRow {
-  id: number;
-  description: string | null;
-  amount: string;
-  occurred_at: string;
-  wallet_title: string | null;
-}
 
 function FactDetailModal({ target, onClose }: { target: FactDetailTarget; onClose: () => void }) {
   const { inset: kbInset } = useKeyboardInset();
   const overlayRef = useRef<HTMLDivElement>(null);
-  const { data, isPending } = useQuery<{ items: TransactionRow[]; total: number }>({
+  const { data, isPending } = useQuery<Schemas["TransactionsPage"]>({
     queryKey: ["budget-fact-detail", target.categoryId, target.dateFrom, target.dateTo, target.kind, target.excludeCategoryIds?.join(",")],
     queryFn: () => {
       const excl = target.excludeCategoryIds;
@@ -414,14 +408,13 @@ function FactDetailModal({ target, onClose }: { target: FactDetailTarget; onClos
             <p className="text-[13px] py-8 text-center" style={{ color: "var(--t-faint)" }}>Нет операций за этот период</p>
           )}
           {items.map((tx) => (
-            <div key={tx.id} className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-white/[0.05] last:border-0">
+            <div key={tx.transaction_id} className="flex items-center justify-between py-2.5 border-b border-slate-100 dark:border-white/[0.05] last:border-0">
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium truncate" style={{ color: "var(--t-primary)" }}>
                   {tx.description || "Без описания"}
                 </p>
                 <p className="text-[11px] mt-0.5" style={{ color: "var(--t-faint)" }}>
                   {new Date(tx.occurred_at).toLocaleDateString("ru-RU")}
-                  {tx.wallet_title && ` · ${tx.wallet_title}`}
                 </p>
               </div>
               <span className={clsx("text-[14px] font-semibold tabular-nums shrink-0 ml-3",

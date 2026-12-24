@@ -2,7 +2,10 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
@@ -12,6 +15,62 @@ from app.application.occurrence_generator import OccurrenceGenerator
 from app.utils.clock import today_local
 
 router = APIRouter()
+
+
+# ── Модель ответа (из неё сайт получает типы — types/openapi.generated.ts) ────
+
+class PlanHoliday(BaseModel):
+    name: str
+    icon: str
+    theme: str
+
+
+class PlanEntryOut(BaseModel):
+    kind: str  # task | task_occ | habit | event | planned_op
+    id: int
+    title: str
+    date: str | None
+    time: str | None  # «HH:MM»
+    is_done: bool
+    is_overdue: bool
+    status: str | None
+    category_emoji: str | None
+    category_title: str | None
+    meta: dict[str, Any]
+
+
+class PlanDayGroupOut(BaseModel):
+    date: str | None
+    date_label: str
+    is_today: bool
+    is_overdue_group: bool
+    day_type: str
+    holiday: PlanHoliday | None
+    vacation: bool
+    entries: list[PlanEntryOut]
+
+
+class PlanSummaryOut(BaseModel):
+    today_count: int
+    week_count: int
+    overdue_count: int
+    done_today_count: int
+
+
+class PlanProgressOut(BaseModel):
+    total: int
+    done: int
+    left: int
+
+
+class PlanOut(BaseModel):
+    tab: str
+    range_days: int
+    today: str
+    summary: PlanSummaryOut
+    today_progress: PlanProgressOut
+    day_groups: list[PlanDayGroupOut]
+    done_today: list[PlanEntryOut]
 
 
 def _serialize_value(v):
@@ -62,7 +121,7 @@ def _serialize_group(group: dict) -> dict:
     }
 
 
-@router.get("/plan")
+@router.get("/plan", response_model=PlanOut)
 def get_plan(
     request: Request,
     tab: str = Query("active", pattern="^(active|done|archive)$"),
