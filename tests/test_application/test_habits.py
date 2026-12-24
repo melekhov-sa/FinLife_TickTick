@@ -7,8 +7,6 @@ from datetime import date, timedelta
 from app.infrastructure.db.models import HabitModel, HabitOccurrence, RecurrenceRuleModel
 from app.application.habits import (
     CreateHabitUseCase,
-    ToggleHabitOccurrenceUseCase,
-    UnarchiveHabitUseCase,
     HabitValidationError,
 )
 
@@ -76,95 +74,6 @@ def weekly_habit(db_session, sample_account_id):
 
 # --- Toggle tests ---
 
-class TestToggleOccurrence:
-    def test_toggle_active_to_done(self, db_session, sample_account_id, daily_habit):
-        """Toggle ACTIVE -> DONE within 14 days."""
-        today = date(2026, 2, 14)
-        occ = db_session.query(HabitOccurrence).filter(
-            HabitOccurrence.scheduled_date == today
-        ).first()
-
-        uc = ToggleHabitOccurrenceUseCase(db_session)
-        result = uc.execute(occ.id, sample_account_id, today=today)
-        assert result == "DONE"
-
-        db_session.expire_all()
-        occ = db_session.query(HabitOccurrence).filter(HabitOccurrence.id == occ.id).first()
-        assert occ.status == "DONE"
-
-    def test_toggle_done_to_active(self, db_session, sample_account_id, daily_habit):
-        """Toggle DONE -> ACTIVE."""
-        today = date(2026, 2, 14)
-        occ = db_session.query(HabitOccurrence).filter(
-            HabitOccurrence.scheduled_date == today
-        ).first()
-        occ.status = "DONE"
-        db_session.flush()
-
-        uc = ToggleHabitOccurrenceUseCase(db_session)
-        result = uc.execute(occ.id, sample_account_id, today=today)
-        assert result == "ACTIVE"
-
-    def test_toggle_yesterday_ok(self, db_session, sample_account_id, daily_habit):
-        """Toggle yesterday within 14-day window."""
-        today = date(2026, 2, 14)
-        occ = db_session.query(HabitOccurrence).filter(
-            HabitOccurrence.scheduled_date == today - timedelta(days=1)
-        ).first()
-
-        uc = ToggleHabitOccurrenceUseCase(db_session)
-        result = uc.execute(occ.id, sample_account_id, today=today)
-        assert result == "DONE"
-
-    def test_toggle_13_days_ago_ok(self, db_session, sample_account_id, daily_habit):
-        """Toggle 13 days ago (boundary of 14-day window)."""
-        today = date(2026, 2, 14)
-        target = today - timedelta(days=13)
-        occ = db_session.query(HabitOccurrence).filter(
-            HabitOccurrence.scheduled_date == target
-        ).first()
-
-        uc = ToggleHabitOccurrenceUseCase(db_session)
-        result = uc.execute(occ.id, sample_account_id, today=today)
-        assert result == "DONE"
-
-    def test_toggle_14_days_ago_fails(self, db_session, sample_account_id, daily_habit):
-        """Toggle 14 days ago -> error (outside 14-day window)."""
-        today = date(2026, 2, 14)
-        target = today - timedelta(days=14)
-        occ = db_session.query(HabitOccurrence).filter(
-            HabitOccurrence.scheduled_date == target
-        ).first()
-
-        uc = ToggleHabitOccurrenceUseCase(db_session)
-        with pytest.raises(HabitValidationError, match="14 дней"):
-            uc.execute(occ.id, sample_account_id, today=today)
-
-    def test_toggle_future_fails(self, db_session, sample_account_id):
-        """Toggle future date -> error."""
-        today = date(2026, 2, 14)
-        rule = RecurrenceRuleModel(
-            rule_id=10, account_id=sample_account_id,
-            freq="DAILY", interval=1, start_date=date(2026, 1, 1),
-        )
-        db_session.add(rule)
-        habit = HabitModel(
-            habit_id=10, account_id=sample_account_id,
-            title="Future", rule_id=10, active_from=date(2026, 1, 1),
-            is_archived=False, current_streak=0, best_streak=0, done_count_30d=0,
-        )
-        db_session.add(habit)
-        future_occ = HabitOccurrence(
-            account_id=sample_account_id, habit_id=10,
-            scheduled_date=today + timedelta(days=1), status="ACTIVE",
-        )
-        db_session.add(future_occ)
-        db_session.flush()
-
-        uc = ToggleHabitOccurrenceUseCase(db_session)
-        with pytest.raises(HabitValidationError, match="будущих"):
-            uc.execute(future_occ.id, sample_account_id, today=today)
-
 
 # --- Today filter tests ---
 
@@ -208,21 +117,3 @@ class TestCreateValidation:
 
 # --- Unarchive tests ---
 
-class TestUnarchive:
-    def test_unarchive_restores_habit(self, db_session, sample_account_id, daily_habit):
-        """Unarchive sets is_archived=False."""
-        daily_habit.is_archived = True
-        db_session.flush()
-
-        # Need event log entry for the archive to work through projector
-        uc = UnarchiveHabitUseCase(db_session)
-        uc.execute(daily_habit.habit_id, sample_account_id)
-        db_session.expire_all()
-        habit = db_session.query(HabitModel).filter(HabitModel.habit_id == 1).first()
-        assert habit.is_archived is False
-
-    def test_unarchive_not_archived_fails(self, db_session, sample_account_id, daily_habit):
-        """Unarchive active habit -> error."""
-        uc = UnarchiveHabitUseCase(db_session)
-        with pytest.raises(HabitValidationError, match="не в архиве"):
-            uc.execute(daily_habit.habit_id, sample_account_id)

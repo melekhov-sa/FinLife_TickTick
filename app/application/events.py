@@ -1,7 +1,7 @@
 """Event use cases - calendar events, occurrences, reminders, filter presets"""
-from datetime import date, time, datetime, timedelta
+from datetime import date, time, datetime
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_, and_, Integer
+from sqlalchemy import func, Integer
 
 from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import (
@@ -26,55 +26,6 @@ ALL_DAY_START_HOUR = 9  # for reminder calculations
 
 class EventValidationError(ValueError):
     pass
-
-
-def validate_event_form(
-    event_type: str,
-    title: str,
-    recurrence_type: str = "",
-    start_date: str = "",
-    rec_month: int | None = None,
-    rec_day: int | None = None,
-    rec_weekdays: list[str] | None = None,
-    rec_interval: int = 1,
-    rec_start_date: str = "",
-) -> str | None:
-    """Validate event creation form. Returns error message or None."""
-    if not title.strip():
-        return "Название обязательно"
-
-    if event_type == "onetime":
-        if not start_date.strip():
-            return "Дата начала обязательна для однократного события"
-    elif event_type == "recurring":
-        if not recurrence_type:
-            return "Выберите тип повтора"
-        if recurrence_type == "yearly":
-            if rec_month is None or rec_day is None:
-                return "Укажите месяц и день для ежегодного события"
-            if rec_month < 1 or rec_month > 12:
-                return "Месяц должен быть от 1 до 12"
-            if rec_day < 1 or rec_day > 31:
-                return "День должен быть от 1 до 31"
-        elif recurrence_type == "monthly":
-            if rec_day is None:
-                return "Укажите день месяца"
-            if rec_day < 1 or rec_day > 31:
-                return "День должен быть от 1 до 31"
-        elif recurrence_type == "weekly":
-            if not rec_weekdays:
-                return "Выберите хотя бы один день недели"
-        elif recurrence_type == "interval":
-            if rec_interval < 1:
-                return "Интервал должен быть >= 1"
-            if not rec_start_date.strip():
-                return "Дата начала обязательна"
-        else:
-            return f"Неверный тип повтора: {recurrence_type}"
-    else:
-        return f"Неверный тип события: {event_type}"
-
-    return None
 
 
 def rebuild_event_occurrences(db: Session, event_id: int, account_id: int, today: date) -> int:
@@ -257,56 +208,6 @@ class UpdateEventUseCase:
             actor_user_id=actor_user_id,
         )
         EventsProjector(self.db).run(account_id, event_types=["calendar_event_updated"])
-
-
-class DeactivateEventUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, event_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        ev = self.db.query(CalendarEventModel).filter(
-            CalendarEventModel.event_id == event_id,
-            CalendarEventModel.account_id == account_id,
-        ).first()
-        if not ev:
-            raise EventValidationError(f"Событие #{event_id} не найдено")
-        if not ev.is_active:
-            raise EventValidationError("Событие уже деактивировано")
-
-        payload = CalendarEvent.deactivate(event_id)
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="calendar_event_deactivated",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        EventsProjector(self.db).run(account_id, event_types=["calendar_event_deactivated"])
-
-
-class ReactivateEventUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, event_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        ev = self.db.query(CalendarEventModel).filter(
-            CalendarEventModel.event_id == event_id,
-            CalendarEventModel.account_id == account_id,
-        ).first()
-        if not ev:
-            raise EventValidationError(f"Событие #{event_id} не найдено")
-        if ev.is_active:
-            raise EventValidationError("Событие уже активно")
-
-        payload = CalendarEvent.reactivate(event_id)
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="calendar_event_reactivated",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        EventsProjector(self.db).run(account_id, event_types=["calendar_event_reactivated"])
 
 
 # ============================================================================
@@ -500,53 +401,6 @@ class DeleteDefaultReminderUseCase:
 # ============================================================================
 # Query Helpers
 # ============================================================================
-
-def get_today_events(db: Session, account_id: int, today: date) -> list[EventOccurrenceModel]:
-    """Today: start_date == today OR (period spanning today). No past. No cancelled."""
-    return db.query(EventOccurrenceModel).filter(
-        EventOccurrenceModel.account_id == account_id,
-        EventOccurrenceModel.is_cancelled == False,
-        or_(
-            EventOccurrenceModel.start_date == today,
-            and_(
-                EventOccurrenceModel.start_date <= today,
-                EventOccurrenceModel.end_date != None,
-                EventOccurrenceModel.end_date >= today,
-            ),
-        ),
-    ).order_by(EventOccurrenceModel.start_date.asc(), EventOccurrenceModel.start_time.asc().nullslast()).all()
-
-
-def get_7days_events(db: Session, account_id: int, today: date) -> list[EventOccurrenceModel]:
-    """7 days: start_date in [today..today+7] OR period intersecting [today..today+7]. No cancelled."""
-    window_end = today + timedelta(days=7)
-    return db.query(EventOccurrenceModel).filter(
-        EventOccurrenceModel.account_id == account_id,
-        EventOccurrenceModel.is_cancelled == False,
-        or_(
-            and_(
-                EventOccurrenceModel.start_date >= today,
-                EventOccurrenceModel.start_date <= window_end,
-            ),
-            and_(
-                EventOccurrenceModel.start_date <= window_end,
-                EventOccurrenceModel.end_date != None,
-                EventOccurrenceModel.end_date >= today,
-            ),
-        ),
-    ).order_by(EventOccurrenceModel.start_date.asc(), EventOccurrenceModel.start_time.asc().nullslast()).all()
-
-
-def get_history_events(db: Session, account_id: int, today: date, limit: int = 50) -> list[EventOccurrenceModel]:
-    """History: past events (start_date < today and no active end_date)."""
-    return db.query(EventOccurrenceModel).filter(
-        EventOccurrenceModel.account_id == account_id,
-        EventOccurrenceModel.start_date < today,
-        or_(
-            EventOccurrenceModel.end_date == None,
-            EventOccurrenceModel.end_date < today,
-        ),
-    ).order_by(EventOccurrenceModel.start_date.desc()).limit(limit).all()
 
 
 def compute_event_start_dt(start_date: date, start_time: time | None) -> datetime:

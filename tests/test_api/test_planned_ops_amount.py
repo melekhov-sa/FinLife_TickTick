@@ -13,11 +13,10 @@ from fastapi.testclient import TestClient
 
 from app.application.budget_matrix import BudgetMatrixService
 from app.application.notification_engine import _run_payment_due_tomorrow
-from app.application.operation_templates import ConfirmOperationOccurrenceUseCase
 from app.application.plan import _op_occ_to_item
 from app.infrastructure.db.models import (
     CategoryInfo, NotificationModel, OperationOccurrence, OperationTemplateModel,
-    RecurrenceRuleModel, TransactionFeed, WalletBalance,
+    RecurrenceRuleModel, WalletBalance,
 )
 from app.infrastructure.db.session import get_db
 from app.main import app
@@ -202,15 +201,6 @@ class TestOverrideIsUsedEverywhere:
              patch("app.application.occurrence_generator.OccurrenceGenerator.generate_operation_occurrences"):
             items = client.get("/api/v2/planned-ops/upcoming").json()
         assert [Decimal(i["amount"]) for i in items if i["id"] == o.id] == [Decimal("15")]
-
-    def test_confirm_takes_occurrence_amount(self, db):
-        t = _template(db, amount="10")
-        o = _occ(db, t, date(2026, 1, 10))
-        o.amount_override = Decimal("15")
-        db.flush()
-        tx_id = ConfirmOperationOccurrenceUseCase(db).execute(o.id, ACCT, actor_user_id=ACCT)
-        tx = db.query(TransactionFeed).filter(TransactionFeed.transaction_id == tx_id).one()
-        assert tx.amount == Decimal("15")
 
     def test_payment_due_tomorrow_text(self, db):
         from tests.test_application.test_notifications import _seed_rules, _settings

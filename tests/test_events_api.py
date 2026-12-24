@@ -218,41 +218,6 @@ class TestEventListing:
 # ── Validation tests ──────────────────────────────────────────────────────────
 
 
-class TestEventValidation:
-
-    def test_empty_title_rejected(self):
-        from app.application.events import validate_event_form
-        err = validate_event_form(event_type="onetime", title="", start_date="2026-04-04")
-        assert err is not None
-        assert "Название" in err
-
-    def test_whitespace_title_rejected(self):
-        from app.application.events import validate_event_form
-        assert validate_event_form(event_type="onetime", title="   ", start_date="2026-04-04") is not None
-
-    def test_onetime_without_date_rejected(self):
-        from app.application.events import validate_event_form
-        err = validate_event_form(event_type="onetime", title="Встреча", start_date="")
-        assert err is not None and "Дата" in err
-
-    def test_valid_onetime_accepted(self):
-        from app.application.events import validate_event_form
-        assert validate_event_form(event_type="onetime", title="Встреча", start_date="2026-04-04") is None
-
-    def test_recurring_weekly_without_weekdays_rejected(self):
-        from app.application.events import validate_event_form
-        err = validate_event_form(event_type="recurring", title="Спорт", recurrence_type="weekly", rec_weekdays=[])
-        assert err is not None and "день" in err.lower()
-
-    def test_recurring_monthly_without_day_rejected(self):
-        from app.application.events import validate_event_form
-        assert validate_event_form(event_type="recurring", title="Оплата", recurrence_type="monthly", rec_day=None) is not None
-
-    def test_invalid_event_type_rejected(self):
-        from app.application.events import validate_event_form
-        assert validate_event_form(event_type="unknown", title="Test", start_date="2026-01-01") is not None
-
-
 # ── Dashboard "today" block tests ────────────────────────────────────────────
 
 

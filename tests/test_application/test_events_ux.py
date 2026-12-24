@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.application.events import (
-    CreateEventUseCase, validate_event_form, rebuild_event_occurrences,
+    CreateEventUseCase, rebuild_event_occurrences,
     EventValidationError,
 )
 from app.application.recurrence_rules import (
@@ -31,94 +31,6 @@ def _add_category(db: Session, title: str = "Test", emoji: str = "") -> int:
 # ===========================================================================
 # Validation tests
 # ===========================================================================
-
-class TestValidation:
-    def test_validate_onetime_requires_start_date(self):
-        err = validate_event_form(
-            event_type="onetime", title="Test", start_date="",
-        )
-        assert err is not None
-        assert "Дата начала" in err
-
-    def test_validate_onetime_valid(self):
-        err = validate_event_form(
-            event_type="onetime", title="Test", start_date="2026-02-14",
-        )
-        assert err is None
-
-    def test_validate_onetime_requires_title(self):
-        err = validate_event_form(
-            event_type="onetime", title="", start_date="2026-02-14",
-        )
-        assert err is not None
-        assert "Название" in err
-
-    def test_validate_yearly_requires_month_and_day(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="yearly", rec_month=None, rec_day=None,
-        )
-        assert err is not None
-        assert "месяц" in err.lower() or "день" in err.lower()
-
-    def test_validate_yearly_valid(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="yearly", rec_month=2, rec_day=14,
-        )
-        assert err is None
-
-    def test_validate_monthly_requires_day(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="monthly", rec_day=None,
-        )
-        assert err is not None
-        assert "день" in err.lower()
-
-    def test_validate_monthly_valid(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="monthly", rec_day=15,
-        )
-        assert err is None
-
-    def test_validate_weekly_requires_weekdays(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="weekly", rec_weekdays=None,
-        )
-        assert err is not None
-        assert "день недели" in err.lower()
-
-    def test_validate_weekly_valid(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="weekly", rec_weekdays=["MO", "WE"],
-        )
-        assert err is None
-
-    def test_validate_interval_requires_start(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="interval", rec_interval=3, rec_start_date="",
-        )
-        assert err is not None
-        assert "Дата начала" in err
-
-    def test_validate_interval_valid(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test",
-            recurrence_type="interval", rec_interval=3, rec_start_date="2026-02-14",
-        )
-        assert err is None
-
-    def test_validate_recurring_requires_type(self):
-        err = validate_event_form(
-            event_type="recurring", title="Test", recurrence_type="",
-        )
-        assert err is not None
-        assert "тип повтора" in err.lower()
 
 
 # ===========================================================================

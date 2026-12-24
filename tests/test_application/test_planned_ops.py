@@ -1,19 +1,14 @@
 """Tests for Planned Operations — CRUD, versioning, archive/unarchive, confirm/skip."""
 import pytest
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 
 
 from app.infrastructure.db.models import (
-    WalletBalance, CategoryInfo, OperationTemplateModel, OperationOccurrence,
+    WalletBalance, CategoryInfo, OperationTemplateModel,
 )
 from app.application.operation_templates import (
     CreateOperationTemplateUseCase,
-    UpdateOperationTemplateUseCase,
-    ArchiveOperationTemplateUseCase,
-    UnarchiveOperationTemplateUseCase,
-    ConfirmOperationOccurrenceUseCase,
-    SkipOperationOccurrenceUseCase,
     OperationTemplateValidationError,
 )
 
@@ -155,250 +150,20 @@ class TestNoTransfer:
 # 4. Versioning
 # ======================================================================
 
-class TestVersioning:
-    def test_no_confirmed_occurrences_updates_in_place(self, db_session, wallets, expense_category):
-        """Without confirmed occurrences, money field changes are in-place."""
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        result = UpdateOperationTemplateUseCase(db_session).execute(
-            template_id=tid, account_id=ACCOUNT,
-            amount="700",
-        )
-        assert result is None  # no new version
-        tmpl = _get_template(db_session, tid)
-        assert tmpl.amount == Decimal("700")
-
-    def test_confirmed_occurrences_creates_new_version(self, db_session, wallets, expense_category):
-        """With confirmed occurrences, money field changes create a new version."""
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        # Simulate a confirmed occurrence
-        db_session.add(OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="DONE",
-        ))
-        db_session.flush()
-
-        new_tid = UpdateOperationTemplateUseCase(db_session).execute(
-            template_id=tid, account_id=ACCOUNT,
-            version_from_date="2026-04-01",
-            amount="700",
-        )
-        assert new_tid is not None
-        assert new_tid != tid
-
-    def test_new_version_closes_old_active_until(self, db_session, wallets, expense_category):
-        """Old version gets active_until = version_from_date - 1 day."""
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        db_session.add(OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="DONE",
-        ))
-        db_session.flush()
-
-        UpdateOperationTemplateUseCase(db_session).execute(
-            template_id=tid, account_id=ACCOUNT,
-            version_from_date="2026-04-01",
-            amount="700",
-        )
-        old = _get_template(db_session, tid)
-        assert old.active_until == date(2026, 3, 31)
-
-    def test_new_version_has_correct_active_from(self, db_session, wallets, expense_category):
-        """New version starts at version_from_date."""
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        db_session.add(OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="SKIPPED",
-        ))
-        db_session.flush()
-
-        new_tid = UpdateOperationTemplateUseCase(db_session).execute(
-            template_id=tid, account_id=ACCOUNT,
-            version_from_date="2026-05-01",
-            amount="800",
-        )
-        new_tmpl = _get_template(db_session, new_tid)
-        assert new_tmpl.active_from == date(2026, 5, 1)
-        assert new_tmpl.amount == Decimal("800")
-
-    def test_light_changes_always_in_place(self, db_session, wallets, expense_category):
-        """Title/note changes are always in-place, even with confirmed occurrences."""
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        db_session.add(OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="DONE",
-        ))
-        db_session.flush()
-
-        result = UpdateOperationTemplateUseCase(db_session).execute(
-            template_id=tid, account_id=ACCOUNT,
-            title="Ужин",
-            note="В ресторане",
-        )
-        assert result is None  # no new version
-        tmpl = _get_template(db_session, tid)
-        assert tmpl.title == "Ужин"
-        assert tmpl.note == "В ресторане"
-
-    def test_version_from_date_required_with_confirmed(self, db_session, wallets, expense_category):
-        """Money change with confirmed but no version_from_date raises error."""
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        db_session.add(OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="DONE",
-        ))
-        db_session.flush()
-
-        with pytest.raises(OperationTemplateValidationError, match="дату начала новой версии"):
-            UpdateOperationTemplateUseCase(db_session).execute(
-                template_id=tid, account_id=ACCOUNT,
-                amount="700",
-            )
-
 
 # ======================================================================
 # 5. Archive / Unarchive
 # ======================================================================
-
-class TestArchiveUnarchive:
-    def test_archive_sets_is_archived(self, db_session, wallets, expense_category):
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        ArchiveOperationTemplateUseCase(db_session).execute(tid, ACCOUNT)
-        tmpl = _get_template(db_session, tid)
-        assert tmpl.is_archived is True
-
-    def test_archive_already_archived_fails(self, db_session, wallets, expense_category):
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        ArchiveOperationTemplateUseCase(db_session).execute(tid, ACCOUNT)
-        with pytest.raises(OperationTemplateValidationError, match="уже в архиве"):
-            ArchiveOperationTemplateUseCase(db_session).execute(tid, ACCOUNT)
-
-    def test_unarchive_restores(self, db_session, wallets, expense_category):
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        ArchiveOperationTemplateUseCase(db_session).execute(tid, ACCOUNT)
-        UnarchiveOperationTemplateUseCase(db_session).execute(tid, ACCOUNT)
-        tmpl = _get_template(db_session, tid)
-        assert tmpl.is_archived is False
-
-    def test_unarchive_already_active_fails(self, db_session, wallets, expense_category):
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        with pytest.raises(OperationTemplateValidationError, match="уже активен"):
-            UnarchiveOperationTemplateUseCase(db_session).execute(tid, ACCOUNT)
 
 
 # ======================================================================
 # 6. Confirm occurrence
 # ======================================================================
 
-class TestConfirmOccurrence:
-    def test_confirm_marks_done(self, db_session, wallets, expense_category):
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        occ = OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="ACTIVE",
-        )
-        db_session.add(occ)
-        db_session.flush()
-
-        tx_id = ConfirmOperationOccurrenceUseCase(db_session).execute(
-            occ.id, ACCOUNT, actor_user_id=ACCOUNT,
-        )
-        assert tx_id > 0
-        db_session.expire_all()
-        updated_occ = db_session.query(OperationOccurrence).filter(
-            OperationOccurrence.id == occ.id,
-        ).first()
-        assert updated_occ.status == "DONE"
-        assert updated_occ.transaction_id == tx_id
-
-    def test_confirm_already_done_fails(self, db_session, wallets, expense_category):
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        occ = OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="DONE",
-        )
-        db_session.add(occ)
-        db_session.flush()
-
-        with pytest.raises(OperationTemplateValidationError, match="только активную"):
-            ConfirmOperationOccurrenceUseCase(db_session).execute(
-                occ.id, ACCOUNT, actor_user_id=ACCOUNT,
-            )
-
 
 # ======================================================================
 # 7. Skip occurrence
 # ======================================================================
-
-class TestSkipOccurrence:
-    def test_skip_marks_skipped(self, db_session, wallets, expense_category):
-        tid = CreateOperationTemplateUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Обед", freq="MONTHLY",
-            interval=1, start_date="2026-03-01", kind="EXPENSE",
-            amount="500", wallet_id=1, category_id=2,
-        )
-        occ = OperationOccurrence(
-            account_id=ACCOUNT, template_id=tid,
-            scheduled_date=date(2026, 3, 1), status="ACTIVE",
-        )
-        db_session.add(occ)
-        db_session.flush()
-
-        SkipOperationOccurrenceUseCase(db_session).execute(
-            occ.id, ACCOUNT, actor_user_id=ACCOUNT,
-        )
-        db_session.expire_all()
-        updated_occ = db_session.query(OperationOccurrence).filter(
-            OperationOccurrence.id == occ.id,
-        ).first()
-        assert updated_occ.status == "SKIPPED"
 
 
 # ======================================================================

@@ -1,5 +1,4 @@
 """Habit use cases: создание, архив, отметки, счётчики, вехи серий."""
-from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.infrastructure.eventlog.repository import EventLogRepository
@@ -109,76 +108,6 @@ class CreateHabitUseCase:
             payload_key='habit_id',
             column=HabitModel.habit_id,
         )
-
-
-class UnarchiveHabitUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, habit_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        habit = self.db.query(HabitModel).filter(
-            HabitModel.habit_id == habit_id,
-            HabitModel.account_id == account_id,
-        ).first()
-        if not habit:
-            raise HabitValidationError(f"Привычка #{habit_id} не найдена")
-        if not habit.is_archived:
-            raise HabitValidationError("Привычка не в архиве")
-
-        payload = Habit.unarchive(habit_id)
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="habit_unarchived",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        HabitsProjector(self.db).run(account_id, event_types=["habit_unarchived"])
-
-
-class ToggleHabitOccurrenceUseCase:
-    """Toggle occurrence: ACTIVE/SKIPPED -> DONE, DONE -> ACTIVE. 14-day window only."""
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, occurrence_id: int, account_id: int, today: date | None = None,
-                actor_user_id: int | None = None) -> str:
-        if today is None:
-            today = today_local()
-
-        occ = self.db.query(HabitOccurrence).filter(
-            HabitOccurrence.id == occurrence_id,
-            HabitOccurrence.account_id == account_id,
-        ).first()
-        if not occ:
-            raise HabitValidationError(f"Occurrence #{occurrence_id} не найден")
-
-        earliest = today - timedelta(days=TOGGLE_WINDOW_DAYS - 1)
-        if occ.scheduled_date < earliest:
-            raise HabitValidationError("Нельзя менять статус старше 14 дней")
-        if occ.scheduled_date > today:
-            raise HabitValidationError("Нельзя менять статус будущих дат")
-
-        if occ.status == "DONE":
-            payload = HabitOccurrenceEvent.reset(occ.habit_id, occurrence_id, occ.scheduled_date.isoformat())
-            event_type = "habit_occurrence_reset"
-            new_status = "ACTIVE"
-        else:
-            payload = HabitOccurrenceEvent.complete(occ.habit_id, occurrence_id, occ.scheduled_date.isoformat())
-            event_type = "habit_occurrence_completed"
-            new_status = "DONE"
-
-        self.event_repo.append_event(
-            account_id=account_id, event_type=event_type,
-            payload=payload, actor_user_id=actor_user_id,
-        )
-        with one_save(self.db):
-            HabitsProjector(self.db).run(account_id, event_types=[event_type])
-            if event_type == "habit_occurrence_completed":
-                XpProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
-                ActivityProjector(self.db).run(account_id, event_types=["habit_occurrence_completed"])
-        return new_status
 
 
 class CompleteHabitOccurrenceUseCase:

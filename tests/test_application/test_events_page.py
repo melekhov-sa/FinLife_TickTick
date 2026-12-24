@@ -4,8 +4,7 @@ from app.infrastructure.db.models import (
     CalendarEventModel, WorkCategory, RecurrenceRuleModel,
 )
 from app.application.events import (
-    CreateEventUseCase, DeactivateEventUseCase, ReactivateEventUseCase,
-    EventValidationError,
+    CreateEventUseCase, EventValidationError,
 )
 
 ACCOUNT = 1
@@ -116,70 +115,6 @@ class TestCreateRecurring:
 # ======================================================================
 # 3. Archive and reactivate
 # ======================================================================
-
-class TestArchiveReactivate:
-    def test_deactivate_removes_from_active(self, db_session):
-        """Deactivation removes event from active list."""
-        _setup_category(db_session)
-        event_id = CreateEventUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Спорт", category_id=1,
-            actor_user_id=ACCOUNT,
-            occ_start_date="2027-01-15",
-        )
-        DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
-        assert len(_active_events(db_session)) == 0
-
-    def test_deactivate_appears_in_archived(self, db_session):
-        """Deactivated event appears in archived list."""
-        _setup_category(db_session)
-        event_id = CreateEventUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Спорт", category_id=1,
-            actor_user_id=ACCOUNT,
-            occ_start_date="2027-01-15",
-        )
-        DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
-        archived = _archived_events(db_session)
-        assert len(archived) == 1
-        assert archived[0].event_id == event_id
-
-    def test_reactivate_returns_to_active(self, db_session):
-        """Reactivation returns event to active list."""
-        _setup_category(db_session)
-        event_id = CreateEventUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Музыка", category_id=1,
-            actor_user_id=ACCOUNT,
-            occ_start_date="2027-01-15",
-        )
-        DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
-        assert len(_active_events(db_session)) == 0
-
-        ReactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
-        active = _active_events(db_session)
-        assert len(active) == 1
-        assert active[0].title == "Музыка"
-
-    def test_reactivate_already_active_fails(self, db_session):
-        """Reactivating an already active event raises error."""
-        _setup_category(db_session)
-        event_id = CreateEventUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Чтение", category_id=1,
-            actor_user_id=ACCOUNT,
-            occ_start_date="2027-01-15",
-        )
-        with pytest.raises(EventValidationError):
-            ReactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
-
-    def test_deactivate_already_deactivated_fails(self, db_session):
-        """Double deactivation raises error."""
-        _setup_category(db_session)
-        event_id = CreateEventUseCase(db_session).execute(
-            account_id=ACCOUNT, title="Дом", category_id=1,
-            actor_user_id=ACCOUNT,
-            occ_start_date="2027-01-15",
-        )
-        DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
-        with pytest.raises(EventValidationError):
-            DeactivateEventUseCase(db_session).execute(event_id, ACCOUNT, actor_user_id=ACCOUNT)
 
 
 # ======================================================================
