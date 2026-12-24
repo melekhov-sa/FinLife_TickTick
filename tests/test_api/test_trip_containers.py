@@ -271,6 +271,34 @@ class TestSummaryTransactions:
         assert Decimal(summary["fact_amount"]) == Decimal("15000")
         assert summary["txn_count"] == 1
 
+    def test_period_days_are_moscow_days(self, db_session):
+        """Последний день поездки — целиком, по Москве.
+
+        Граница сравнивалась с датой без пояса: база читала её как полночь
+        UTC, и трата 14 июля в 20:00 по Москве (17:00 UTC) выпадала из
+        «потрачено», а 1 июля в 01:00 по Москве (30 июня 22:00 UTC) — тоже.
+        """
+        svc = SharedListService(db_session)
+        lst = svc.create_list(
+            ACCT, "Trip", "trip",
+            period_from=date(2026, 7, 1),
+            period_to=date(2026, 7, 14),
+        )
+        list_id = lst["id"]
+
+        first_night = datetime(2026, 6, 30, 22, 0, tzinfo=timezone.utc)   # 1.07 01:00 МСК
+        last_evening = datetime(2026, 7, 14, 17, 0, tzinfo=timezone.utc)  # 14.07 20:00 МСК
+        day_after = datetime(2026, 7, 14, 21, 30, tzinfo=timezone.utc)    # 15.07 00:30 МСК
+
+        _make_txn(db_session, ACCT, list_id, 100, occurred_at=first_night)
+        _make_txn(db_session, ACCT, list_id, 200, occurred_at=last_evening)
+        _make_txn(db_session, ACCT, list_id, 4000, occurred_at=day_after)
+        db_session.commit()
+
+        summary = svc.get_summary(ACCT, list_id)
+        assert Decimal(summary["fact_amount"]) == Decimal("300")
+        assert summary["txn_count"] == 2
+
     def test_no_period_includes_all_transactions(self, db_session):
         svc = SharedListService(db_session)
         lst = svc.create_list(ACCT, "Trip", "trip")

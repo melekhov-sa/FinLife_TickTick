@@ -41,11 +41,7 @@ interface ReminderEntry {
   offset_minutes: number;
 }
 
-interface TripListOption {
-  id: number;
-  title: string;
-  list_type: string;
-}
+type TripListOption = Pick<Schemas["ListCard"], "id" | "title" | "list_type">;
 
 // ── Constants ──────────────────────────────────────────────────────────────
 

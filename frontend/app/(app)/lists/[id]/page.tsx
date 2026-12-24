@@ -19,55 +19,15 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
 import { useToast } from "@/components/primitives/Toast";
 import { EmptyState } from "@/components/primitives/EmptyState";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface ListGroup {
-  id: number;
-  title: string;
-  sort_order: number;
-  color: string | null;
-}
-
-interface ListItem {
-  id: number;
-  list_id: number;
-  group_id: number | null;
-  title: string;
-  note: string | null;
-  url: string | null;
-  image_url: string | null;
-  price: string | null;
-  currency: string;
-  status: string;
-  reserved_by: string | null;
-  planned_op_template_id: number | null;
-  sort_order: number;
-  completed_at: string | null;
-  created_at: string | null;
-}
-
-interface StatusDef {
-  key: string;
-  label: string;
-  color: string;
-}
-
-interface SharedListFull {
-  id: number;
-  title: string;
-  description: string | null;
-  list_type: string;
-  slug: string;
-  is_public: boolean;
-  custom_statuses: StatusDef[] | null;
-  groups: ListGroup[];
-  items: ListItem[];
-  // Trip-specific fields (only populated for list_type === "trip")
-  budget_amount: string | null;
-  period_from: string | null;
-  period_to: string | null;
-}
+type ListGroup = Schemas["ListGroupOut"];
+type ListItem = Schemas["ListItemOut"];
+type StatusDef = Schemas["ListStatusDef"];
+/** budget_amount/period_* заполнены только у поездок (list_type === "trip"). */
+type SharedListFull = Schemas["SharedListOut"];
 
 type ViewMode = "list" | "grid" | "kanban";
 

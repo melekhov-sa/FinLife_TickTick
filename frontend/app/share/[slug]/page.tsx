@@ -5,30 +5,12 @@ import { useParams } from "next/navigation";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { Check, ExternalLink, Gift, ShoppingBag, Map, ImagePlus } from "lucide-react";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface ListGroup {
-  id: number;
-  title: string;
-  sort_order: number;
-  color: string | null;
-}
-
-interface ListItem {
-  id: number;
-  list_id: number;
-  group_id: number | null;
-  title: string;
-  note: string | null;
-  url: string | null;
-  image_url: string | null;
-  price: string | null;
-  currency: string;
-  status: string;
-  reserved_by: string | null;
-  sort_order: number;
-}
+type ListGroup = Schemas["ListGroupOut"];
+type ListItem = Schemas["PublicListItem"];
 
 function itemImageUrl(item: ListItem): string | null {
   if (!item.image_url) return null;
@@ -36,16 +18,7 @@ function itemImageUrl(item: ListItem): string | null {
   return `${base}${item.image_url}`;
 }
 
-interface SharedListPublic {
-  id: number;
-  title: string;
-  description: string | null;
-  list_type: string;
-  slug: string;
-  is_public: boolean;
-  groups: ListGroup[];
-  items: ListItem[];
-}
+type SharedListPublic = Schemas["PublicList"];
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 

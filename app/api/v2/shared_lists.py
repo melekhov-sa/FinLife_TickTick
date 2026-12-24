@@ -1,5 +1,5 @@
 """Shared Lists API — wishlist, giftlist, roadmap, trip with public sharing."""
-from datetime import date
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Request, HTTPException
@@ -18,6 +18,12 @@ router = APIRouter()
 
 # ── Schemas ──────────────────────────────────────────────────────────────────
 
+class ListStatusDef(BaseModel):
+    key: str
+    label: str
+    color: str
+
+
 class CreateListRequest(BaseModel):
     title: str
     list_type: str  # wishlist | giftlist | roadmap | trip
@@ -31,7 +37,7 @@ class UpdateListRequest(BaseModel):
     title: str | None = None
     description: str | None = None
     is_public: bool | None = None
-    custom_statuses: list[dict] | None = None
+    custom_statuses: list[ListStatusDef] | None = None
     budget_amount: str | None = None
     period_from: str | None = None
     period_to: str | None = None
@@ -92,9 +98,124 @@ class ReserveRequest(BaseModel):
     reserved_by: str
 
 
+# ── Модели ответа ────────────────────────────────────────────────────────────
+# Суммы списков исторически уходят строкой («1500.00») — сайт так их и читает.
+
+class ListCard(BaseModel):
+    """Строка на странице «Списки»."""
+    id: int
+    title: str
+    description: str | None
+    list_type: str
+    slug: str
+    is_public: bool
+    item_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ListGroupOut(BaseModel):
+    id: int
+    title: str
+    sort_order: int
+    color: str | None
+
+
+class ListItemOut(BaseModel):
+    id: int
+    list_id: int
+    group_id: int | None
+    title: str
+    note: str | None
+    url: str | None
+    image_url: str | None
+    price: str | None
+    currency: str
+    want_by: str | None
+    task_id: int | None
+    status: str
+    reserved_by: str | None
+    planned_op_template_id: int | None
+    sort_order: int
+    completed_at: str | None
+    created_at: str | None
+
+
+class SharedListOut(BaseModel):
+    id: int
+    account_id: int
+    title: str
+    description: str | None
+    list_type: str
+    slug: str
+    is_public: bool
+    custom_statuses: list[ListStatusDef] | None
+    budget_amount: str | None
+    period_from: str | None
+    period_to: str | None
+    created_at: datetime
+    updated_at: datetime
+    groups: list[ListGroupOut]
+    items: list[ListItemOut]
+
+
+class PublicListItem(BaseModel):
+    """Позиция в публичной ссылке: только то, что видно гостю.
+
+    Список полей — явный: гость не должен видеть ни id задач и плановых
+    операций владельца, ни его дат. Новое поле позиции само сюда не попадёт.
+    """
+    id: int
+    list_id: int
+    group_id: int | None
+    title: str
+    note: str | None
+    url: str | None
+    image_url: str | None
+    price: str | None
+    currency: str
+    status: str
+    reserved_by: str | None  # имя гостя, который забронировал подарок
+    sort_order: int
+
+
+class PublicList(BaseModel):
+    id: int
+    title: str
+    description: str | None
+    list_type: str
+    slug: str
+    is_public: bool
+    groups: list[ListGroupOut]
+    items: list[PublicListItem]
+
+
+class ListPlanItemOut(BaseModel):
+    id: int
+    list_id: int
+    title: str
+    amount: str
+    sort_order: int
+    created_at: str | None
+
+
+class ListSummaryOut(BaseModel):
+    """Сводка поездки: бюджет, план, факт, задачи."""
+    budget_amount: str | None
+    plan_total: str
+    plan_items_count: int
+    effective_budget: str | None  # план по статьям, а без них — бюджет; может не быть
+    fact_amount: str
+    tasks_total: int
+    tasks_done: int
+    txn_count: int
+    period_from: str | None
+    period_to: str | None
+
+
 # ── Authenticated endpoints ──────────────────────────────────────────────────
 
-@router.get("/lists")
+@router.get("/lists", response_model=list[ListCard])
 def get_lists(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     svc = SharedListService(db)
@@ -117,8 +238,8 @@ def create_list(body: CreateListRequest, request: Request, db: Session = Depends
             budget_amount = Decimal(body.budget_amount)
         except InvalidOperation:
             raise HTTPException(400, "Invalid budget_amount")
-    period_from = date.fromisoformat(body.period_from) if body.period_from else None
-    period_to = date.fromisoformat(body.period_to) if body.period_to else None
+    period_from = parse_date(body.period_from, "начало поездки")
+    period_to = parse_date(body.period_to, "конец поездки")
     svc = SharedListService(db)
     return svc.create_list(
         user_id, body.title, body.list_type, body.description,
@@ -126,7 +247,7 @@ def create_list(body: CreateListRequest, request: Request, db: Session = Depends
     )
 
 
-@router.get("/lists/{list_id}")
+@router.get("/lists/{list_id}", response_model=SharedListOut)
 def get_list(list_id: int, request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     svc = SharedListService(db)
@@ -150,9 +271,9 @@ def update_list(list_id: int, body: UpdateListRequest, request: Request, db: Ses
             except InvalidOperation:
                 raise HTTPException(400, "Invalid budget_amount")
     if "period_from" in updates:
-        updates["period_from"] = date.fromisoformat(updates["period_from"]) if updates["period_from"] else None
+        updates["period_from"] = parse_date(updates["period_from"], "начало поездки")
     if "period_to" in updates:
-        updates["period_to"] = date.fromisoformat(updates["period_to"]) if updates["period_to"] else None
+        updates["period_to"] = parse_date(updates["period_to"], "конец поездки")
     result = svc.update_list(user_id, list_id, **updates)
     if not result:
         raise HTTPException(404, "List not found")
@@ -260,7 +381,7 @@ def reorder_items(list_id: int, body: ReorderRequest, request: Request, db: Sess
 
 # ── Plan items ───────────────────────────────────────────────────────────────
 
-@router.get("/lists/{list_id}/plan-items")
+@router.get("/lists/{list_id}/plan-items", response_model=list[ListPlanItemOut])
 def get_plan_items(list_id: int, request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     svc = SharedListService(db)
@@ -311,7 +432,7 @@ def delete_plan_item(list_id: int, item_id: int, request: Request, db: Session =
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 
-@router.get("/lists/{list_id}/summary")
+@router.get("/lists/{list_id}/summary", response_model=ListSummaryOut)
 def get_list_summary(list_id: int, request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     svc = SharedListService(db)
@@ -325,7 +446,7 @@ def get_list_summary(list_id: int, request: Request, db: Session = Depends(get_d
 
 # Публичные адреса: лимит на IP и общий потолок — от перебора ссылок
 # с разных адресов (см. rate_limit.py).
-@router.get("/share/{slug}", dependencies=[
+@router.get("/share/{slug}", response_model=PublicList, dependencies=[
     Depends(limit("share", 120, 600, key=by_ip)),
     Depends(limit("share_all", 1000, 600, key=everyone)),
 ])
@@ -334,12 +455,10 @@ def get_shared_list(slug: str, db: Session = Depends(get_db)):
     result = svc.get_list_by_slug(slug)
     if not result:
         raise HTTPException(404, "List not found or not public")
-    # Strip account_id from public response
-    result.pop("account_id", None)
-    return result
+    return result  # лишнее (account_id, id задач, даты) отрежет PublicList
 
 
-@router.post("/share/{slug}/items/{item_id}/reserve", dependencies=[
+@router.post("/share/{slug}/items/{item_id}/reserve", response_model=PublicListItem, dependencies=[
     Depends(limit("share_reserve", 20, 600, key=by_ip)),
     Depends(limit("share_reserve_all", 200, 600, key=everyone)),
 ])

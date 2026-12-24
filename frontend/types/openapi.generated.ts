@@ -4303,6 +4303,56 @@ export interface components {
              */
             file: string;
         };
+        /** BudgetMatrixOut */
+        BudgetMatrixOut: {
+            /**
+             * Grain
+             * @enum {string}
+             */
+            grain: "day" | "week" | "month" | "year";
+            /** Range Count */
+            range_count: number;
+            /** Periods */
+            periods: components["schemas"]["MatrixPeriod"][];
+            /** Income Rows */
+            income_rows: components["schemas"]["MatrixCategoryRow"][];
+            /** Expense Rows */
+            expense_rows: components["schemas"]["MatrixCategoryRow"][];
+            other_income: components["schemas"]["MatrixSection"];
+            other_expense: components["schemas"]["MatrixSection"];
+            income_totals: components["schemas"]["MatrixSection"];
+            expense_totals: components["schemas"]["MatrixSection"];
+            result: components["schemas"]["MatrixResult"];
+            /** Goal Rows */
+            goal_rows: components["schemas"]["MatrixGoalRow"][];
+            goal_totals: components["schemas"]["MatrixSection"];
+            /** Credit Row */
+            credit_row: null;
+            /** Withdrawal Rows */
+            withdrawal_rows: components["schemas"]["MatrixGoalRow"][];
+            withdrawal_totals: components["schemas"]["MatrixSection"];
+            debt_lent: components["schemas"]["MatrixDebtSection"];
+            debt_borrowed: components["schemas"]["MatrixDebtSection"];
+            /** Avg Months */
+            avg_months: number;
+            /** Wallet Balance */
+            wallet_balance: number;
+            /**
+             * Hidden Category Ids
+             * @default []
+             */
+            hidden_category_ids: number[];
+            /**
+             * Hidden Goal Ids
+             * @default []
+             */
+            hidden_goal_ids: number[];
+            /**
+             * Hidden Withdrawal Goal Ids
+             * @default []
+             */
+            hidden_withdrawal_goal_ids: number[];
+        };
         /** BudgetPlanLine */
         BudgetPlanLine: {
             /** Category Id */
@@ -5902,6 +5952,134 @@ export interface components {
             /** Xp This Month */
             xp_this_month: number;
         };
+        /**
+         * ListCard
+         * @description Строка на странице «Списки».
+         */
+        ListCard: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** List Type */
+            list_type: string;
+            /** Slug */
+            slug: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ListGroupOut */
+        ListGroupOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Color */
+            color: string | null;
+        };
+        /** ListItemOut */
+        ListItemOut: {
+            /** Id */
+            id: number;
+            /** List Id */
+            list_id: number;
+            /** Group Id */
+            group_id: number | null;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string | null;
+            /** Url */
+            url: string | null;
+            /** Image Url */
+            image_url: string | null;
+            /** Price */
+            price: string | null;
+            /** Currency */
+            currency: string;
+            /** Want By */
+            want_by: string | null;
+            /** Task Id */
+            task_id: number | null;
+            /** Status */
+            status: string;
+            /** Reserved By */
+            reserved_by: string | null;
+            /** Planned Op Template Id */
+            planned_op_template_id: number | null;
+            /** Sort Order */
+            sort_order: number;
+            /** Completed At */
+            completed_at: string | null;
+            /** Created At */
+            created_at: string | null;
+        };
+        /** ListPlanItemOut */
+        ListPlanItemOut: {
+            /** Id */
+            id: number;
+            /** List Id */
+            list_id: number;
+            /** Title */
+            title: string;
+            /** Amount */
+            amount: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Created At */
+            created_at: string | null;
+        };
+        /** ListStatusDef */
+        ListStatusDef: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Color */
+            color: string;
+        };
+        /**
+         * ListSummaryOut
+         * @description Сводка поездки: бюджет, план, факт, задачи.
+         */
+        ListSummaryOut: {
+            /** Budget Amount */
+            budget_amount: string | null;
+            /** Plan Total */
+            plan_total: string;
+            /** Plan Items Count */
+            plan_items_count: number;
+            /** Effective Budget */
+            effective_budget: string | null;
+            /** Fact Amount */
+            fact_amount: string;
+            /** Tasks Total */
+            tasks_total: number;
+            /** Tasks Done */
+            tasks_done: number;
+            /** Txn Count */
+            txn_count: number;
+            /** Period From */
+            period_from: string | null;
+            /** Period To */
+            period_to: string | null;
+        };
         /** LookupResult */
         LookupResult: {
             /** Title */
@@ -5975,6 +6153,213 @@ export interface components {
             done_date?: string | null;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * MatrixCategoryCell
+         * @description Ячейка строки статьи: у неё всегда полный набор полей.
+         */
+        MatrixCategoryCell: {
+            /** Plan */
+            plan: number;
+            /** Fact */
+            fact: number;
+            /** Deviation */
+            deviation: number;
+            /**
+             * Plan Manual
+             * @description Вписано руками.
+             */
+            plan_manual: number;
+            /**
+             * Plan Planned
+             * @description Из плановых операций.
+             */
+            plan_planned: number;
+            /**
+             * Note
+             * @description Заметка к плану, пустая строка — нет заметки.
+             */
+            note: string;
+            /**
+             * Plan Unknown
+             * @description Есть плановая операция без суммы — точка вместо «—». У группы поднимается с любой подстатьи.
+             */
+            plan_unknown: boolean;
+            /**
+             * Is Computed
+             * @description План взят из накопительного плана цели (трата из накоплений), а не вписан руками.
+             */
+            is_computed: boolean;
+        };
+        /** MatrixCategoryRow */
+        MatrixCategoryRow: {
+            /** Category Id */
+            category_id: number;
+            /** Title */
+            title: string;
+            /** Is System */
+            is_system: boolean;
+            /** Is Credit */
+            is_credit: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "INCOME" | "EXPENSE";
+            /** Parent Id */
+            parent_id: number | null;
+            /** Depth */
+            depth: number;
+            /**
+             * Is Group
+             * @default false
+             */
+            is_group: boolean;
+            /**
+             * Is Child
+             * @default false
+             */
+            is_child: boolean;
+            /** Cells */
+            cells: components["schemas"]["MatrixCategoryCell"][];
+            total: components["schemas"]["MatrixCell"];
+            /**
+             * Avg Fact
+             * @description Средний месячный факт за avg_months закрытых месяцев.
+             */
+            avg_fact: number;
+            /**
+             * Avg Months Used
+             * @description В скольких из этих месяцев факт вообще был — иначе редкая статья молча выглядела бы дешевле, чем она есть.
+             */
+            avg_months_used: number;
+        };
+        /** MatrixCell */
+        MatrixCell: {
+            /** Plan */
+            plan: number;
+            /** Fact */
+            fact: number;
+            /** Deviation */
+            deviation: number;
+            /**
+             * Plan Manual
+             * @description Вписано руками. Нет у целей и долгов.
+             */
+            plan_manual: number | null;
+            /**
+             * Plan Planned
+             * @description Из плановых операций. Нет у целей и долгов.
+             */
+            plan_planned: number | null;
+            /**
+             * Note
+             * @description Заметка к плану (статьи и снятия).
+             */
+            note: string | null;
+            /**
+             * Plan Unknown
+             * @description Есть плановая операция без суммы — сайт рисует точку вместо «—».
+             */
+            plan_unknown: boolean | null;
+            /**
+             * Is Computed
+             * @description План посчитан накопительным планом цели, а не вписан руками — показывается иначе, иначе непонятно, откуда сумма, которую не вводили.
+             */
+            is_computed: boolean | null;
+            /**
+             * Plan Rest
+             * @description Только «Прочие»: остаток, посчитанный по каждой статье отдельно (сумма положительных). Простое план − факт тут врёт: факт одной статьи гасил бы план другой.
+             */
+            plan_rest: number | null;
+            /**
+             * Fact Prepaid
+             * @description Цели: сколько из факта переведено заранее, до начала месяца (операции с выбранным «месяцем бюджета»).
+             */
+            fact_prepaid: number | null;
+        };
+        /** MatrixDebtRow */
+        MatrixDebtRow: {
+            /** Debt Id */
+            debt_id: number;
+            /** Title */
+            title: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Is Closed */
+            is_closed: boolean;
+            /** Cells */
+            cells: components["schemas"]["MatrixCell"][];
+            total: components["schemas"]["MatrixCell"];
+        };
+        /** MatrixDebtSection */
+        MatrixDebtSection: {
+            /** Rows */
+            rows: components["schemas"]["MatrixDebtRow"][];
+            /** Cells */
+            cells: components["schemas"]["MatrixCell"][];
+            total: components["schemas"]["MatrixCell"];
+        };
+        /** MatrixGoalRow */
+        MatrixGoalRow: {
+            /** Goal Id */
+            goal_id: number;
+            /** Title */
+            title: string;
+            /** Currency */
+            currency: string | null;
+            /** Cells */
+            cells: components["schemas"]["MatrixCell"][];
+            total: components["schemas"]["MatrixCell"];
+            /** Avg Fact */
+            avg_fact: number | null;
+            /** Avg Months Used */
+            avg_months_used: number | null;
+        };
+        /** MatrixPeriod */
+        MatrixPeriod: {
+            /** Index */
+            index: number;
+            /** Label */
+            label: string;
+            /** Short Label */
+            short_label: string;
+            /** Range Start */
+            range_start: string;
+            /** Range End */
+            range_end: string;
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Has Manual Plan */
+            has_manual_plan: boolean;
+            /**
+             * Has Fact
+             * @description В периоде есть хоть какой-то факт. У будущих месяцев это значит, что деньги внесены заранее — колонку показывать целиком.
+             */
+            has_fact: boolean;
+        };
+        /** MatrixResult */
+        MatrixResult: {
+            /** Cells */
+            cells: components["schemas"]["MatrixResultCell"][];
+            total: components["schemas"]["MatrixResultCell"];
+        };
+        /** MatrixResultCell */
+        MatrixResultCell: {
+            /** Plan */
+            plan: number;
+            /** Fact */
+            fact: number;
+        };
+        /** MatrixSection */
+        MatrixSection: {
+            /** Cells */
+            cells: components["schemas"]["MatrixCell"][];
+            total: components["schemas"]["MatrixCell"];
+            /** Avg Total */
+            avg_total: number | null;
         };
         /** MediaCreate */
         MediaCreate: {
@@ -6642,6 +7027,58 @@ export interface components {
             /** Duplicate Hint */
             duplicate_hint: string | null;
         };
+        /** PublicList */
+        PublicList: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** List Type */
+            list_type: string;
+            /** Slug */
+            slug: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Groups */
+            groups: components["schemas"]["ListGroupOut"][];
+            /** Items */
+            items: components["schemas"]["PublicListItem"][];
+        };
+        /**
+         * PublicListItem
+         * @description Позиция в публичной ссылке: только то, что видно гостю.
+         *
+         *     Список полей — явный: гость не должен видеть ни id задач и плановых
+         *     операций владельца, ни его дат. Новое поле позиции само сюда не попадёт.
+         */
+        PublicListItem: {
+            /** Id */
+            id: number;
+            /** List Id */
+            list_id: number;
+            /** Group Id */
+            group_id: number | null;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string | null;
+            /** Url */
+            url: string | null;
+            /** Image Url */
+            image_url: string | null;
+            /** Price */
+            price: string | null;
+            /** Currency */
+            currency: string;
+            /** Status */
+            status: string;
+            /** Reserved By */
+            reserved_by: string | null;
+            /** Sort Order */
+            sort_order: number;
+        };
         /** PushKeys */
         PushKeys: {
             /** P256Dh */
@@ -6967,6 +7404,45 @@ export interface components {
              * @default false
              */
             ch_email: boolean;
+        };
+        /** SharedListOut */
+        SharedListOut: {
+            /** Id */
+            id: number;
+            /** Account Id */
+            account_id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** List Type */
+            list_type: string;
+            /** Slug */
+            slug: string;
+            /** Is Public */
+            is_public: boolean;
+            /** Custom Statuses */
+            custom_statuses: components["schemas"]["ListStatusDef"][] | null;
+            /** Budget Amount */
+            budget_amount: string | null;
+            /** Period From */
+            period_from: string | null;
+            /** Period To */
+            period_to: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Groups */
+            groups: components["schemas"]["ListGroupOut"][];
+            /** Items */
+            items: components["schemas"]["ListItemOut"][];
         };
         /** ShoppingItem */
         ShoppingItem: {
@@ -7601,9 +8077,7 @@ export interface components {
             /** Is Public */
             is_public?: boolean | null;
             /** Custom Statuses */
-            custom_statuses?: {
-                [key: string]: unknown;
-            }[] | null;
+            custom_statuses?: components["schemas"]["ListStatusDef"][] | null;
             /** Budget Amount */
             budget_amount?: string | null;
             /** Period From */
@@ -12030,7 +12504,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BudgetMatrixOut"];
                 };
             };
             /** @description Validation Error */
@@ -13581,7 +14055,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListCard"][];
                 };
             };
         };
@@ -13636,7 +14110,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SharedListOut"];
                 };
             };
             /** @description Validation Error */
@@ -14005,7 +14479,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListPlanItemOut"][];
                 };
             };
             /** @description Validation Error */
@@ -14139,7 +14613,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["ListSummaryOut"];
                 };
             };
             /** @description Validation Error */
@@ -14170,7 +14644,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PublicList"];
                 };
             };
             /** @description Validation Error */
@@ -14206,7 +14680,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PublicListItem"];
                 };
             };
             /** @description Validation Error */

@@ -16,18 +16,9 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
 import { EmptyState } from "@/components/primitives/EmptyState";
 import { SectionHeader } from "@/components/primitives/SectionHeader";
+import type { Schemas } from "@/types/contract";
 
-interface SharedListSummary {
-  id: number;
-  title: string;
-  description: string | null;
-  list_type: string;
-  slug: string;
-  is_public: boolean;
-  item_count: number;
-  created_at: string;
-  updated_at: string;
-}
+type SharedListSummary = Schemas["ListCard"];
 
 const TYPE_META: Record<string, { icon: typeof ShoppingBag; label: string; color: string }> = {
   shopping:  { icon: ShoppingCart, label: "Покупки",  color: "text-orange-500" },

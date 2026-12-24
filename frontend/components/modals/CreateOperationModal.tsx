@@ -106,11 +106,7 @@ interface Props {
   initialListId?: number | null;
 }
 
-interface TripListOption {
-  id: number;
-  title: string;
-  list_type: string;
-}
+type TripListOption = Pick<Schemas["ListCard"], "id" | "title" | "list_type">;
 
 function fmtBalance(balance: string, currency: string): string {
   const n = parseFloat(balance);

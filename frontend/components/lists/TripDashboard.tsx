@@ -23,37 +23,13 @@ import type { Schemas } from "@/types/contract";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-export interface TripList {
-  id: number;
-  title: string;
-  description: string | null;
-  list_type: string;
-  slug: string;
-  is_public: boolean;
-  budget_amount: string | null;
-  period_from: string | null;
-  period_to: string | null;
-}
+export type TripList = Pick<
+  Schemas["SharedListOut"],
+  "id" | "title" | "description" | "list_type" | "slug" | "is_public" | "budget_amount" | "period_from" | "period_to"
+>;
 
-interface PlanItem {
-  id: number;
-  title: string;
-  amount: string;
-  sort_order: number;
-}
-
-interface TripSummary {
-  budget_amount: string | null;
-  plan_total: string;
-  plan_items_count: number;
-  effective_budget: string;
-  fact_amount: string;
-  tasks_total: number;
-  tasks_done: number;
-  txn_count: number;
-  period_from: string | null;
-  period_to: string | null;
-}
+type PlanItem = Schemas["ListPlanItemOut"];
+type TripSummary = Schemas["ListSummaryOut"];
 
 interface TripTaskItem {
   task_id: number;

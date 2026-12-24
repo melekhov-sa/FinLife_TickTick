@@ -64,17 +64,12 @@ UNTYPED_GET = {
     "/api/v2/analytics/wallet-balances",
     "/api/v2/budget",
     "/api/v2/budget/closures",
-    "/api/v2/budget/matrix",
     "/api/v2/budget/other-breakdown",
     "/api/v2/budget/plan-suggestion",
     "/api/v2/debts",
     "/api/v2/event-templates",
     "/api/v2/events/{event_id}",
     "/api/v2/events/{event_id}/recurrence",
-    "/api/v2/lists",
-    "/api/v2/lists/{list_id}",
-    "/api/v2/lists/{list_id}/plan-items",
-    "/api/v2/lists/{list_id}/summary",
     "/api/v2/notification-settings",
     "/api/v2/plan-accuracy",
     "/api/v2/plan-accuracy/chronic",
@@ -84,7 +79,6 @@ UNTYPED_GET = {
     "/api/v2/push/status",
     "/api/v2/push/vapid-key",
     "/api/v2/search",
-    "/api/v2/share/{slug}",
 }
 
 

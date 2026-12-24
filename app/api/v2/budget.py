@@ -3,10 +3,12 @@ GET /api/v2/budget?year=YYYY&month=M  — plan-vs-actual summary for one month.
 GET /api/v2/budget/matrix             — full multi-period budget matrix.
 POST /api/v2/budget/plan              — save plan lines for a month.
 """
+from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
@@ -14,6 +16,158 @@ from app.api.v2.deps import get_user_id
 from app.utils.clock import today_local
 
 router = APIRouter()
+
+
+# ── Матрица бюджета: модель ответа ────────────────────────────────────────────
+# Форма снята с BudgetMatrixService по всем тестам бюджета; те же тесты
+# прогоняют каждый результат сервиса через эту модель (tests/test_application/
+# conftest.py): поле, которого тут нет, модель молча вырезала бы из ответа —
+# страж это ловит. У ячеек разных разделов разный набор полей — лишние None.
+
+class MatrixCell(BaseModel):
+    plan: float
+    fact: float
+    deviation: float
+    plan_manual: float | None = Field(None, description="Вписано руками. Нет у целей и долгов.")
+    plan_planned: float | None = Field(None, description="Из плановых операций. Нет у целей и долгов.")
+    note: str | None = Field(None, description="Заметка к плану (статьи и снятия).")
+    plan_unknown: bool | None = Field(
+        None, description="Есть плановая операция без суммы — сайт рисует точку вместо «—».")
+    is_computed: bool | None = Field(
+        None, description="План посчитан накопительным планом цели, а не вписан руками — "
+        "показывается иначе, иначе непонятно, откуда сумма, которую не вводили.")
+    plan_rest: float | None = Field(
+        None, description="Только «Прочие»: остаток, посчитанный по каждой статье отдельно "
+        "(сумма положительных). Простое план − факт тут врёт: факт одной статьи гасил бы план другой.")
+    fact_prepaid: float | None = Field(
+        None, description="Цели: сколько из факта переведено заранее, до начала месяца "
+        "(операции с выбранным «месяцем бюджета»).")
+
+
+class MatrixCategoryCell(BaseModel):
+    """Ячейка строки статьи: у неё всегда полный набор полей."""
+    plan: float
+    fact: float
+    deviation: float
+    plan_manual: float = Field(description="Вписано руками.")
+    plan_planned: float = Field(description="Из плановых операций.")
+    note: str = Field(description="Заметка к плану, пустая строка — нет заметки.")
+    plan_unknown: bool = Field(description="Есть плановая операция без суммы — точка вместо «—». "
+                               "У группы поднимается с любой подстатьи.")
+    is_computed: bool = Field(description="План взят из накопительного плана цели (трата из "
+                              "накоплений), а не вписан руками.")
+
+
+class MatrixResultCell(BaseModel):
+    plan: float
+    fact: float
+
+
+class MatrixPeriod(BaseModel):
+    index: int
+    label: str
+    short_label: str
+    range_start: str
+    range_end: str
+    year: int
+    month: int
+    has_manual_plan: bool
+    has_fact: bool = Field(description="В периоде есть хоть какой-то факт. У будущих месяцев это "
+                           "значит, что деньги внесены заранее — колонку показывать целиком.")
+
+
+class MatrixCategoryRow(BaseModel):
+    category_id: int
+    title: str
+    is_system: bool
+    is_credit: bool
+    kind: Literal["INCOME", "EXPENSE"]
+    parent_id: int | None
+    depth: int
+    # Статья с подстатьями — заголовок группы: её план и факт — сумма детей,
+    # план в ней не правится. Подстатьи в итоги раздела не идут (is_child).
+    is_group: bool = False
+    is_child: bool = False
+    cells: list[MatrixCategoryCell]
+    total: MatrixCell
+    avg_fact: float = Field(description="Средний месячный факт за avg_months закрытых месяцев.")
+    avg_months_used: int = Field(description="В скольких из этих месяцев факт вообще был — иначе "
+                                 "редкая статья молча выглядела бы дешевле, чем она есть.")
+
+
+class MatrixSection(BaseModel):
+    cells: list[MatrixCell]
+    total: MatrixCell
+    avg_total: float | None = None
+
+
+class MatrixResult(BaseModel):
+    cells: list[MatrixResultCell]
+    total: MatrixResultCell
+
+
+class MatrixGoalRow(BaseModel):
+    goal_id: int
+    title: str
+    currency: str | None = None  # у строк снятий нет
+    cells: list[MatrixCell]
+    total: MatrixCell
+    avg_fact: float | None = None
+    avg_months_used: int | None = None
+
+
+class MatrixDebtRow(BaseModel):
+    debt_id: int
+    title: str
+    due_date: str | None
+    is_closed: bool
+    cells: list[MatrixCell]
+    total: MatrixCell
+
+
+class MatrixDebtSection(BaseModel):
+    rows: list[MatrixDebtRow]
+    cells: list[MatrixCell]
+    total: MatrixCell
+
+
+class BudgetMatrixOut(BaseModel):
+    grain: Literal["day", "week", "month", "year"]
+    range_count: int
+    periods: list[MatrixPeriod]
+    income_rows: list[MatrixCategoryRow]
+    expense_rows: list[MatrixCategoryRow]
+    other_income: MatrixSection
+    other_expense: MatrixSection
+    income_totals: MatrixSection
+    expense_totals: MatrixSection
+    result: MatrixResult
+    goal_rows: list[MatrixGoalRow]
+    goal_totals: MatrixSection
+    credit_row: None = None  # кредит давно идёт строкой расходов; поле для старых клиентов
+    withdrawal_rows: list[MatrixGoalRow]
+    withdrawal_totals: MatrixSection
+    # Долги со сроком: «вернут» и «отдать» — только те, у которых есть дата.
+    debt_lent: MatrixDebtSection
+    debt_borrowed: MatrixDebtSection
+    avg_months: int
+    wallet_balance: float
+    hidden_category_ids: list[int] = []
+    hidden_goal_ids: list[int] = []
+    hidden_withdrawal_goal_ids: list[int] = []
+
+
+def jsonable_matrix(obj):
+    """Decimal → float, дата → ISO: так матрица уходила на сайт всегда."""
+    if isinstance(obj, dict):
+        return {k: jsonable_matrix(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [jsonable_matrix(v) for v in obj]
+    if isinstance(obj, Decimal):
+        return float(obj)
+    if isinstance(obj, date):
+        return obj.isoformat()
+    return obj
 
 
 @router.get("/budget")
@@ -31,7 +185,7 @@ def budget_summary(
     return build_month_summary(db, user_id, year or today.year, month or today.month)
 
 
-@router.get("/budget/matrix")
+@router.get("/budget/matrix", response_model=BudgetMatrixOut)
 def budget_matrix(
     request: Request,
     grain: str = Query("month"),
@@ -104,18 +258,7 @@ def budget_matrix(
         avg_months=avg_months,
     )
 
-    def serialize(obj):
-        if isinstance(obj, dict):
-            return {k: serialize(v) for k, v in obj.items()}
-        elif isinstance(obj, list):
-            return [serialize(v) for v in obj]
-        elif isinstance(obj, Decimal):
-            return float(obj)
-        elif isinstance(obj, date_type):
-            return obj.isoformat()
-        return obj
-
-    result = serialize(view)
+    result = jsonable_matrix(view)
     # Include hidden IDs so frontend can mark them
     if show_hidden and variant_id_resolved:
         all_hidden_cats = get_hidden_category_ids(db, variant_id_resolved)

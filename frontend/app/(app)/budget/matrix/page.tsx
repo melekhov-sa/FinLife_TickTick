@@ -8,7 +8,15 @@ import Link from "next/link";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { getCategoryEmoji } from "@/lib/categoryEmoji";
 import { api } from "@/lib/api";
-import type { BudgetMatrix, BudgetCell, BudgetRow, BudgetGoalRow, BudgetDebtRow, BudgetPeriod, BudgetSectionTotals } from "@/types/api";
+import type { BudgetMatrix, BudgetCell, BudgetCategoryCell, BudgetRow, BudgetGoalRow, BudgetDebtRow, BudgetPeriod, BudgetSectionTotals } from "@/types/api";
+
+/** Итоги раздела. У долгов среднего нет намеренно — поля может не быть. */
+type SectionTotals = Pick<BudgetSectionTotals, "cells" | "total"> & { avg_total?: number | null };
+
+const EMPTY_CATEGORY_CELL: BudgetCategoryCell = {
+  plan: 0, fact: 0, deviation: 0, plan_manual: 0, plan_planned: 0,
+  note: "", plan_unknown: false, is_computed: false,
+};
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
@@ -470,7 +478,7 @@ function EditablePlanTd({
   emphasize,
   extraStyle,
 }: {
-  cell: BudgetCell;
+  cell: BudgetCategoryCell;
   period: BudgetPeriod;
   row: BudgetRow;
   editing: EditingProps;
@@ -746,7 +754,7 @@ function SectionHeaderRow({
  * Прочерк значит «трат по статье не было», а не «мало»: ноль тут
  * осмысленная величина, и выглядеть он должен иначе, чем сумма.
  */
-function AvgFact({ value, monthsUsed, bold }: { value?: number; monthsUsed?: number; bold?: boolean }) {
+function AvgFact({ value, monthsUsed, bold }: { value?: number | null; monthsUsed?: number | null; bold?: boolean }) {
   const avg = Math.round(value ?? 0);
   if (avg <= 0) {
     return <span className="bgt-avg shrink-0" style={{ color: "var(--t-faint)" }}>—</span>;
@@ -758,7 +766,7 @@ function AvgFact({ value, monthsUsed, bold }: { value?: number; monthsUsed?: num
       style={{ color: bold ? "var(--t-muted)" : "var(--t-faint)" }}
       /* Подробности — в подсказке: в строке нет места сказать, что траты
          были не во всех месяцах, а на среднее это влияет. */
-      title={avgHint(value, monthsUsed) ?? undefined}
+      title={avgHint(value ?? undefined, monthsUsed ?? undefined) ?? undefined}
     >
       {fmt(avg)}
     </span>
@@ -776,7 +784,7 @@ function TotalsRow({
   remaining,
 }: {
   label: string;
-  totals: BudgetSectionTotals;
+  totals: SectionTotals;
   kind: "income" | "expense" | "neutral";
   periodCount: number;
   periods?: BudgetPeriod[];
@@ -1633,7 +1641,7 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
   editing: EditingProps;
   kind: "income" | "expense";
 }) {
-  const cell = row.cells[focusIdx] ?? { plan: 0, fact: 0, deviation: 0, note: null };
+  const cell = row.cells[focusIdx] ?? EMPTY_CATEGORY_CELL;
   const canEdit = !!focusPeriod?.has_manual_plan && !!row.category_id && !row.is_group;
   const key = `cat:${row.category_id}:${row.kind}:${focusPeriod?.year}:${focusPeriod?.month}`;
   const isEditing = editing.activeEditKey === key;
@@ -1890,7 +1898,7 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
 
 function MobileTotRow({ label, totals, kind }: {
   label: string;
-  totals: BudgetSectionTotals;
+  totals: SectionTotals;
   kind: "income" | "expense" | "neutral";
 }) {
   const total = totals.total;

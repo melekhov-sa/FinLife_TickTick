@@ -269,3 +269,25 @@ def test_capital_goal_query_count_does_not_grow(db_session):
     _fill_stats(db_session, 2000, 20)
     many, _ = _selects(db_session, call)
     assert many == few, f"запросов стало {many} вместо {few}"
+
+
+# ── Списки: число позиций в каждом ────────────────────────────────────────
+
+def test_lists_page_query_count_does_not_grow(db_session):
+    """Раньше число позиций считалось отдельным запросом на каждый список."""
+    from app.application.shared_lists import SharedListService
+
+    svc = SharedListService(db_session)
+
+    def add_lists(n):
+        for i in range(n):
+            lst = svc.create_list(ACCT, f"Список {i}", "personal")
+            svc.create_item(ACCT, lst["id"], "позиция")
+
+    add_lists(2)
+    few, _ = _selects(db_session, lambda: svc.get_lists(ACCT))
+    add_lists(20)
+    many, cards = _selects(db_session, lambda: svc.get_lists(ACCT))
+    assert many == few, f"запросов стало {many} вместо {few}"
+    assert len(cards) == 22
+    assert all(c["item_count"] == 1 for c in cards)

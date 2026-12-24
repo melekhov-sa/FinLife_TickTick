@@ -101,119 +101,22 @@ export type TaskTemplateItem = Schemas["TaskTemplateItem"];
 export type FinCategoryItem = Schemas["FinCategoryItemFull"];
 
 // ── Budget Matrix ──────────────────────────────────────────────────────────
+// Пояснения к полям — в модели ответа (app/api/v2/budget.py), они же в
+// openapi.generated.ts. У ячеек разных разделов разный набор полей: лишние
+// приходят null (у целей и долгов нет plan_manual/plan_planned).
 
-export interface BudgetCell {
-  plan: number;
-  plan_manual: number;
-  plan_planned: number;
-  fact: number;
-  deviation: number;
-  note?: string;
-  /** Есть плановая операция без суммы (amount не задан) — фронт рисует точку вместо «—». */
-  plan_unknown?: boolean;
-  /** Только у строки «Прочие»: остаток, посчитанный по каждой статье
-   *  отдельно (сумма положительных). Простое план − факт здесь врёт:
-   *  в мешке несколько статей, и факт одной гасил бы план другой. */
-  plan_rest?: number;
-  /** Только у строк накоплений: план посчитан накопительным планом цели,
-   *  а не вписан руками. Показывается иначе — иначе непонятно, откуда
-   *  в клетке сумма, которую не вводили. */
-  is_computed?: boolean;
-  /** Сколько из факта переведено заранее — до начала этого месяца
-   *  (операции с выбранным «месяцем бюджета»). */
-  fact_prepaid?: number;
-}
-
-export interface BudgetRow {
-  category_id: number | null;
-  title: string;
-  kind: "INCOME" | "EXPENSE";
-  parent_id: number | null;
-  depth: number;
-  is_group: boolean;
-  is_child: boolean;
-  cells: BudgetCell[];
-  total: BudgetCell;
-  /** Средний месячный факт по статье за N закрытых месяцев (avg_months). */
-  avg_fact?: number;
-  /** В скольких из этих месяцев факт вообще был — иначе редкая статья
-   *  молча выглядела бы дешевле, чем она есть. */
-  avg_months_used?: number;
-}
-
-export interface BudgetGoalRow {
-  goal_id: number;
-  title: string;
-  currency: string;
-  cells: BudgetCell[];
-  total: BudgetCell;
-  /** Средний месячный взнос по цели за N закрытых месяцев (avg_months). */
-  avg_fact?: number;
-  avg_months_used?: number;
-}
-
-export interface BudgetPeriod {
-  index: number;
-  label: string;
-  short_label: string;
-  range_start: string;
-  range_end: string;
-  year: number;
-  month: number;
-  has_manual_plan: boolean;
-  /** В периоде есть хоть какой-то факт. У будущих месяцев это значит,
-   *  что деньги внесены заранее — такую колонку надо показывать целиком,
-   *  а не одним планом. */
-  has_fact?: boolean;
-}
-
-export interface BudgetSectionTotals {
-  cells: BudgetCell[];
-  total: BudgetCell;
-  avg_total?: number;
-}
-
-export interface BudgetMatrix {
-  grain: string;
-  range_count: number;
-  periods: BudgetPeriod[];
-  income_rows: BudgetRow[];
-  expense_rows: BudgetRow[];
-  income_totals: BudgetSectionTotals;
-  expense_totals: BudgetSectionTotals;
-  other_income?: { cells: BudgetCell[]; total: BudgetCell };
-  other_expense?: { cells: BudgetCell[]; total: BudgetCell };
-  result: { cells: { plan: number; fact: number }[]; total: { plan: number; fact: number } };
-  goal_rows: BudgetGoalRow[];
-  goal_totals: BudgetSectionTotals;
-  withdrawal_rows: BudgetGoalRow[];
-  withdrawal_totals: BudgetSectionTotals;
-  /** Долги со сроком: «вернут» и «отдать». Показываются только те, у
-   *  которых проставлена дата — ставить остальные некуда. */
-  debt_lent?: BudgetDebtSection;
-  debt_borrowed?: BudgetDebtSection;
-  avg_months: number;
-  wallet_balance: number;
-  /** Скрытые в матрице строки (настройка «показывать скрытые» выключена). */
-  hidden_category_ids?: number[];
-  hidden_goal_ids?: number[];
-  hidden_withdrawal_goal_ids?: number[];
-}
-
-export interface BudgetDebtRow {
-  debt_id: number;
-  title: string;
-  due_date: string | null;
-  is_closed: boolean;
-  cells: BudgetCell[];
-  total: BudgetCell;
-}
-
-export interface BudgetDebtSection {
-  rows: BudgetDebtRow[];
-  cells: BudgetCell[];
-  total: BudgetCell;
-}
+/** Любая ячейка матрицы (статья, цель, долг, итоги): plan/fact/deviation
+ *  есть всегда, остальное — смотря по разделу. */
+export type BudgetCell = Pick<Schemas["MatrixCell"], "plan" | "fact" | "deviation"> & Partial<Schemas["MatrixCell"]>;
+/** Ячейка строки статьи: plan_manual/plan_planned/note есть всегда. */
+export type BudgetCategoryCell = Schemas["MatrixCategoryCell"];
+export type BudgetRow = Schemas["MatrixCategoryRow"];
+export type BudgetGoalRow = Schemas["MatrixGoalRow"];
+export type BudgetPeriod = Schemas["MatrixPeriod"];
+export type BudgetSectionTotals = Schemas["MatrixSection"];
+export type BudgetMatrix = Schemas["BudgetMatrixOut"];
+export type BudgetDebtRow = Schemas["MatrixDebtRow"];
+export type BudgetDebtSection = Schemas["MatrixDebtSection"];
 
 // ── Digests ──────────────────────────────────────────────────────────────────
 

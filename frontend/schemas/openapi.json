@@ -5687,7 +5687,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/BudgetMatrixOut"
+        }
        }
       }
      },
@@ -7814,7 +7816,13 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ListCard"
+         },
+         "type": "array",
+         "title": "Response Get Lists Api V2 Lists Get"
+        }
        }
       }
      }
@@ -7881,7 +7889,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/SharedListOut"
+        }
        }
       }
      },
@@ -8383,7 +8393,13 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ListPlanItemOut"
+         },
+         "title": "Response Get Plan Items Api V2 Lists  List Id  Plan Items Get"
+        }
        }
       }
      },
@@ -8577,7 +8593,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/ListSummaryOut"
+        }
        }
       }
      },
@@ -8617,7 +8635,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/PublicList"
+        }
        }
       }
      },
@@ -8676,7 +8696,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/PublicListItem"
+        }
        }
       }
      },
@@ -12747,6 +12769,148 @@
      "file"
     ],
     "title": "Body_upload_image_api_v2_lists_items__item_id__image_post"
+   },
+   "BudgetMatrixOut": {
+    "properties": {
+     "grain": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month",
+       "year"
+      ],
+      "title": "Grain"
+     },
+     "range_count": {
+      "type": "integer",
+      "title": "Range Count"
+     },
+     "periods": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixPeriod"
+      },
+      "type": "array",
+      "title": "Periods"
+     },
+     "income_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCategoryRow"
+      },
+      "type": "array",
+      "title": "Income Rows"
+     },
+     "expense_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCategoryRow"
+      },
+      "type": "array",
+      "title": "Expense Rows"
+     },
+     "other_income": {
+      "$ref": "#/components/schemas/MatrixSection"
+     },
+     "other_expense": {
+      "$ref": "#/components/schemas/MatrixSection"
+     },
+     "income_totals": {
+      "$ref": "#/components/schemas/MatrixSection"
+     },
+     "expense_totals": {
+      "$ref": "#/components/schemas/MatrixSection"
+     },
+     "result": {
+      "$ref": "#/components/schemas/MatrixResult"
+     },
+     "goal_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixGoalRow"
+      },
+      "type": "array",
+      "title": "Goal Rows"
+     },
+     "goal_totals": {
+      "$ref": "#/components/schemas/MatrixSection"
+     },
+     "credit_row": {
+      "type": "null",
+      "title": "Credit Row"
+     },
+     "withdrawal_rows": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixGoalRow"
+      },
+      "type": "array",
+      "title": "Withdrawal Rows"
+     },
+     "withdrawal_totals": {
+      "$ref": "#/components/schemas/MatrixSection"
+     },
+     "debt_lent": {
+      "$ref": "#/components/schemas/MatrixDebtSection"
+     },
+     "debt_borrowed": {
+      "$ref": "#/components/schemas/MatrixDebtSection"
+     },
+     "avg_months": {
+      "type": "integer",
+      "title": "Avg Months"
+     },
+     "wallet_balance": {
+      "type": "number",
+      "title": "Wallet Balance"
+     },
+     "hidden_category_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Hidden Category Ids",
+      "default": []
+     },
+     "hidden_goal_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Hidden Goal Ids",
+      "default": []
+     },
+     "hidden_withdrawal_goal_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Hidden Withdrawal Goal Ids",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "grain",
+     "range_count",
+     "periods",
+     "income_rows",
+     "expense_rows",
+     "other_income",
+     "other_expense",
+     "income_totals",
+     "expense_totals",
+     "result",
+     "goal_rows",
+     "goal_totals",
+     "credit_row",
+     "withdrawal_rows",
+     "withdrawal_totals",
+     "debt_lent",
+     "debt_borrowed",
+     "avg_months",
+     "wallet_balance",
+     "hidden_category_ids",
+     "hidden_goal_ids",
+     "hidden_withdrawal_goal_ids"
+    ],
+    "title": "BudgetMatrixOut"
    },
    "BudgetPlanLine": {
     "properties": {
@@ -17960,6 +18124,429 @@
     "title": "LevelBlock",
     "description": "XP-уровень. Карточки на дашборде нет, но на этом поле живёт\nпоздравление с новым уровнем (LevelUpOverlay в layout)."
    },
+   "ListCard": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "list_type": {
+      "type": "string",
+      "title": "List Type"
+     },
+     "slug": {
+      "type": "string",
+      "title": "Slug"
+     },
+     "is_public": {
+      "type": "boolean",
+      "title": "Is Public"
+     },
+     "item_count": {
+      "type": "integer",
+      "title": "Item Count"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "description",
+     "list_type",
+     "slug",
+     "is_public",
+     "item_count",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ListCard",
+    "description": "Строка на странице «Списки»."
+   },
+   "ListGroupOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "sort_order",
+     "color"
+    ],
+    "title": "ListGroupOut"
+   },
+   "ListItemOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "list_id": {
+      "type": "integer",
+      "title": "List Id"
+     },
+     "group_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "want_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Want By"
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "reserved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reserved By"
+     },
+     "planned_op_template_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Planned Op Template Id"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order"
+     },
+     "completed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Completed At"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "list_id",
+     "group_id",
+     "title",
+     "note",
+     "url",
+     "image_url",
+     "price",
+     "currency",
+     "want_by",
+     "task_id",
+     "status",
+     "reserved_by",
+     "planned_op_template_id",
+     "sort_order",
+     "completed_at",
+     "created_at"
+    ],
+    "title": "ListItemOut"
+   },
+   "ListPlanItemOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "list_id": {
+      "type": "integer",
+      "title": "List Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "amount": {
+      "type": "string",
+      "title": "Amount"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order"
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "list_id",
+     "title",
+     "amount",
+     "sort_order",
+     "created_at"
+    ],
+    "title": "ListPlanItemOut"
+   },
+   "ListStatusDef": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "color": {
+      "type": "string",
+      "title": "Color"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "label",
+     "color"
+    ],
+    "title": "ListStatusDef"
+   },
+   "ListSummaryOut": {
+    "properties": {
+     "budget_amount": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget Amount"
+     },
+     "plan_total": {
+      "type": "string",
+      "title": "Plan Total"
+     },
+     "plan_items_count": {
+      "type": "integer",
+      "title": "Plan Items Count"
+     },
+     "effective_budget": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Effective Budget"
+     },
+     "fact_amount": {
+      "type": "string",
+      "title": "Fact Amount"
+     },
+     "tasks_total": {
+      "type": "integer",
+      "title": "Tasks Total"
+     },
+     "tasks_done": {
+      "type": "integer",
+      "title": "Tasks Done"
+     },
+     "txn_count": {
+      "type": "integer",
+      "title": "Txn Count"
+     },
+     "period_from": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period From"
+     },
+     "period_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period To"
+     }
+    },
+    "type": "object",
+    "required": [
+     "budget_amount",
+     "plan_total",
+     "plan_items_count",
+     "effective_budget",
+     "fact_amount",
+     "tasks_total",
+     "tasks_done",
+     "txn_count",
+     "period_from",
+     "period_to"
+    ],
+    "title": "ListSummaryOut",
+    "description": "Сводка поездки: бюджет, план, факт, задачи."
+   },
    "LookupResult": {
     "properties": {
      "title": {
@@ -18268,6 +18855,529 @@
     },
     "type": "object",
     "title": "MarkDoneBody"
+   },
+   "MatrixCategoryCell": {
+    "properties": {
+     "plan": {
+      "type": "number",
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     },
+     "deviation": {
+      "type": "number",
+      "title": "Deviation"
+     },
+     "plan_manual": {
+      "type": "number",
+      "title": "Plan Manual",
+      "description": "Вписано руками."
+     },
+     "plan_planned": {
+      "type": "number",
+      "title": "Plan Planned",
+      "description": "Из плановых операций."
+     },
+     "note": {
+      "type": "string",
+      "title": "Note",
+      "description": "Заметка к плану, пустая строка — нет заметки."
+     },
+     "plan_unknown": {
+      "type": "boolean",
+      "title": "Plan Unknown",
+      "description": "Есть плановая операция без суммы — точка вместо «—». У группы поднимается с любой подстатьи."
+     },
+     "is_computed": {
+      "type": "boolean",
+      "title": "Is Computed",
+      "description": "План взят из накопительного плана цели (трата из накоплений), а не вписан руками."
+     }
+    },
+    "type": "object",
+    "required": [
+     "plan",
+     "fact",
+     "deviation",
+     "plan_manual",
+     "plan_planned",
+     "note",
+     "plan_unknown",
+     "is_computed"
+    ],
+    "title": "MatrixCategoryCell",
+    "description": "Ячейка строки статьи: у неё всегда полный набор полей."
+   },
+   "MatrixCategoryRow": {
+    "properties": {
+     "category_id": {
+      "type": "integer",
+      "title": "Category Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "is_system": {
+      "type": "boolean",
+      "title": "Is System"
+     },
+     "is_credit": {
+      "type": "boolean",
+      "title": "Is Credit"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "INCOME",
+       "EXPENSE"
+      ],
+      "title": "Kind"
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent Id"
+     },
+     "depth": {
+      "type": "integer",
+      "title": "Depth"
+     },
+     "is_group": {
+      "type": "boolean",
+      "title": "Is Group",
+      "default": false
+     },
+     "is_child": {
+      "type": "boolean",
+      "title": "Is Child",
+      "default": false
+     },
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCategoryCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "total": {
+      "$ref": "#/components/schemas/MatrixCell"
+     },
+     "avg_fact": {
+      "type": "number",
+      "title": "Avg Fact",
+      "description": "Средний месячный факт за avg_months закрытых месяцев."
+     },
+     "avg_months_used": {
+      "type": "integer",
+      "title": "Avg Months Used",
+      "description": "В скольких из этих месяцев факт вообще был — иначе редкая статья молча выглядела бы дешевле, чем она есть."
+     }
+    },
+    "type": "object",
+    "required": [
+     "category_id",
+     "title",
+     "is_system",
+     "is_credit",
+     "kind",
+     "parent_id",
+     "depth",
+     "is_group",
+     "is_child",
+     "cells",
+     "total",
+     "avg_fact",
+     "avg_months_used"
+    ],
+    "title": "MatrixCategoryRow"
+   },
+   "MatrixCell": {
+    "properties": {
+     "plan": {
+      "type": "number",
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     },
+     "deviation": {
+      "type": "number",
+      "title": "Deviation"
+     },
+     "plan_manual": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Manual",
+      "description": "Вписано руками. Нет у целей и долгов."
+     },
+     "plan_planned": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Planned",
+      "description": "Из плановых операций. Нет у целей и долгов."
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note",
+      "description": "Заметка к плану (статьи и снятия)."
+     },
+     "plan_unknown": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Unknown",
+      "description": "Есть плановая операция без суммы — сайт рисует точку вместо «—»."
+     },
+     "is_computed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Computed",
+      "description": "План посчитан накопительным планом цели, а не вписан руками — показывается иначе, иначе непонятно, откуда сумма, которую не вводили."
+     },
+     "plan_rest": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Rest",
+      "description": "Только «Прочие»: остаток, посчитанный по каждой статье отдельно (сумма положительных). Простое план − факт тут врёт: факт одной статьи гасил бы план другой."
+     },
+     "fact_prepaid": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fact Prepaid",
+      "description": "Цели: сколько из факта переведено заранее, до начала месяца (операции с выбранным «месяцем бюджета»)."
+     }
+    },
+    "type": "object",
+    "required": [
+     "plan",
+     "fact",
+     "deviation",
+     "plan_manual",
+     "plan_planned",
+     "note",
+     "plan_unknown",
+     "is_computed",
+     "plan_rest",
+     "fact_prepaid"
+    ],
+    "title": "MatrixCell"
+   },
+   "MatrixDebtRow": {
+    "properties": {
+     "debt_id": {
+      "type": "integer",
+      "title": "Debt Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "is_closed": {
+      "type": "boolean",
+      "title": "Is Closed"
+     },
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "total": {
+      "$ref": "#/components/schemas/MatrixCell"
+     }
+    },
+    "type": "object",
+    "required": [
+     "debt_id",
+     "title",
+     "due_date",
+     "is_closed",
+     "cells",
+     "total"
+    ],
+    "title": "MatrixDebtRow"
+   },
+   "MatrixDebtSection": {
+    "properties": {
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixDebtRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "total": {
+      "$ref": "#/components/schemas/MatrixCell"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rows",
+     "cells",
+     "total"
+    ],
+    "title": "MatrixDebtSection"
+   },
+   "MatrixGoalRow": {
+    "properties": {
+     "goal_id": {
+      "type": "integer",
+      "title": "Goal Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "total": {
+      "$ref": "#/components/schemas/MatrixCell"
+     },
+     "avg_fact": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Fact"
+     },
+     "avg_months_used": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Months Used"
+     }
+    },
+    "type": "object",
+    "required": [
+     "goal_id",
+     "title",
+     "currency",
+     "cells",
+     "total",
+     "avg_fact",
+     "avg_months_used"
+    ],
+    "title": "MatrixGoalRow"
+   },
+   "MatrixPeriod": {
+    "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "short_label": {
+      "type": "string",
+      "title": "Short Label"
+     },
+     "range_start": {
+      "type": "string",
+      "title": "Range Start"
+     },
+     "range_end": {
+      "type": "string",
+      "title": "Range End"
+     },
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "month": {
+      "type": "integer",
+      "title": "Month"
+     },
+     "has_manual_plan": {
+      "type": "boolean",
+      "title": "Has Manual Plan"
+     },
+     "has_fact": {
+      "type": "boolean",
+      "title": "Has Fact",
+      "description": "В периоде есть хоть какой-то факт. У будущих месяцев это значит, что деньги внесены заранее — колонку показывать целиком."
+     }
+    },
+    "type": "object",
+    "required": [
+     "index",
+     "label",
+     "short_label",
+     "range_start",
+     "range_end",
+     "year",
+     "month",
+     "has_manual_plan",
+     "has_fact"
+    ],
+    "title": "MatrixPeriod"
+   },
+   "MatrixResult": {
+    "properties": {
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixResultCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "total": {
+      "$ref": "#/components/schemas/MatrixResultCell"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cells",
+     "total"
+    ],
+    "title": "MatrixResult"
+   },
+   "MatrixResultCell": {
+    "properties": {
+     "plan": {
+      "type": "number",
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     }
+    },
+    "type": "object",
+    "required": [
+     "plan",
+     "fact"
+    ],
+    "title": "MatrixResultCell"
+   },
+   "MatrixSection": {
+    "properties": {
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/MatrixCell"
+      },
+      "type": "array",
+      "title": "Cells"
+     },
+     "total": {
+      "$ref": "#/components/schemas/MatrixCell"
+     },
+     "avg_total": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "cells",
+     "total",
+     "avg_total"
+    ],
+    "title": "MatrixSection"
    },
    "MediaCreate": {
     "properties": {
@@ -20714,6 +21824,178 @@
     ],
     "title": "ProposalOut"
    },
+   "PublicList": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "list_type": {
+      "type": "string",
+      "title": "List Type"
+     },
+     "slug": {
+      "type": "string",
+      "title": "Slug"
+     },
+     "is_public": {
+      "type": "boolean",
+      "title": "Is Public"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/ListGroupOut"
+      },
+      "type": "array",
+      "title": "Groups"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PublicListItem"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "description",
+     "list_type",
+     "slug",
+     "is_public",
+     "groups",
+     "items"
+    ],
+    "title": "PublicList"
+   },
+   "PublicListItem": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "list_id": {
+      "type": "integer",
+      "title": "List Id"
+     },
+     "group_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     },
+     "image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Url"
+     },
+     "price": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "reserved_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reserved By"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "list_id",
+     "group_id",
+     "title",
+     "note",
+     "url",
+     "image_url",
+     "price",
+     "currency",
+     "status",
+     "reserved_by",
+     "sort_order"
+    ],
+    "title": "PublicListItem",
+    "description": "Позиция в публичной ссылке: только то, что видно гостю.\n\nСписок полей — явный: гость не должен видеть ни id задач и плановых\nопераций владельца, ни его дат. Новое поле позиции само сюда не попадёт."
+   },
    "PushKeys": {
     "properties": {
      "p256dh": {
@@ -21594,6 +22876,135 @@
     },
     "type": "object",
     "title": "SettingsIn"
+   },
+   "SharedListOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "account_id": {
+      "type": "integer",
+      "title": "Account Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "list_type": {
+      "type": "string",
+      "title": "List Type"
+     },
+     "slug": {
+      "type": "string",
+      "title": "Slug"
+     },
+     "is_public": {
+      "type": "boolean",
+      "title": "Is Public"
+     },
+     "custom_statuses": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/ListStatusDef"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Custom Statuses"
+     },
+     "budget_amount": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget Amount"
+     },
+     "period_from": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period From"
+     },
+     "period_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Period To"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/ListGroupOut"
+      },
+      "type": "array",
+      "title": "Groups"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ListItemOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "account_id",
+     "title",
+     "description",
+     "list_type",
+     "slug",
+     "is_public",
+     "custom_statuses",
+     "budget_amount",
+     "period_from",
+     "period_to",
+     "created_at",
+     "updated_at",
+     "groups",
+     "items"
+    ],
+    "title": "SharedListOut"
    },
    "ShoppingItem": {
     "properties": {
@@ -23707,8 +25118,7 @@
       "anyOf": [
        {
         "items": {
-         "additionalProperties": true,
-         "type": "object"
+         "$ref": "#/components/schemas/ListStatusDef"
         },
         "type": "array"
        },

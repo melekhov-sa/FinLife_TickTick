@@ -16,17 +16,14 @@ import { DateInput } from "@/components/primitives/DateInput";
 import { TimeInput } from "@/components/primitives/TimeInput";
 import { useToast } from "@/components/primitives/Toast";
 import type * as PlanTypes from "@/components/plan/types";
+import type { Schemas } from "@/types/contract";
 
 // Окно открывают и из «Плана», и с главной (там запись дашборда без status) —
 // поэтому только общие поля, но из контракта.
 type PlanEntry = Pick<PlanTypes.PlanEntry,
   "id" | "kind" | "title" | "date" | "time" | "is_done" | "is_overdue" | "category_emoji" | "meta">;
 
-interface TripListOption {
-  id: number;
-  title: string;
-  list_type: string;
-}
+type TripListOption = Pick<Schemas["ListCard"], "id" | "title" | "list_type">;
 
 interface Props {
   entry: PlanEntry;

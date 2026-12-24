@@ -1,12 +1,14 @@
 """Service for Shared Lists (wishlist, giftlist, roadmap, trip)."""
 import logging
 import secrets
-from datetime import datetime, timezone, date as date_type
+from datetime import datetime, timedelta, timezone, date as date_type
 from decimal import Decimal
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import SharedList, SharedListGroup, SharedListItem, ListPlanItem, TaskModel, TransactionFeed
+from app.utils.clock import local_midnight
 
 logger = logging.getLogger(__name__)
 
@@ -53,11 +55,17 @@ class SharedListService:
             SharedList.account_id == account_id
         ).order_by(SharedList.created_at.desc()).all()
 
+        # Число позиций — одним запросом на все списки, не по запросу на каждый
+        counts = dict(
+            self.db.query(SharedListItem.list_id, func.count(SharedListItem.id))
+            .filter(SharedListItem.list_id.in_([lst.id for lst in rows]))
+            .group_by(SharedListItem.list_id)
+            .all()
+        ) if rows else {}
+
         result = []
         for lst in rows:
-            item_count = self.db.query(SharedListItem).filter(
-                SharedListItem.list_id == lst.id
-            ).count()
+            item_count = counts.get(lst.id, 0)
             result.append({
                 "id": lst.id,
                 "title": lst.title,
@@ -407,9 +415,11 @@ class SharedListService:
             TransactionFeed.list_id == list_id,
         )
         if lst.list_type == "trip" and lst.period_from and lst.period_to:
+            # Дни поездки — московские и целиком: голая дата читалась бы
+            # базой как полночь UTC и отрезала вечер последнего дня.
             txn_q = txn_q.filter(
-                TransactionFeed.occurred_at >= lst.period_from,
-                TransactionFeed.occurred_at <= lst.period_to,
+                TransactionFeed.occurred_at >= local_midnight(lst.period_from),
+                TransactionFeed.occurred_at < local_midnight(lst.period_to + timedelta(days=1)),
             )
         transactions = txn_q.all()
         fact_amount = sum(t.amount for t in transactions) if transactions else Decimal("0")
