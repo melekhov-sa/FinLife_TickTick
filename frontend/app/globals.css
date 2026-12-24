@@ -688,86 +688,128 @@ html.dark[data-color-theme="claude"] {
   --bgt-dash:      rgba(255,255,255,0.18);
 }
 
-/* ── 6. Emerald — тёмно-зелёный, изумрудный акцент ─────────────────────────
-   Раньше тема задавала только фон и рамки, а всё остальное наследовала от
-   Obsidian: акцент оставался индиго, шиты и строки бюджета — тёмно-синими,
-   свечение кнопки «+» — фиолетовым. Здесь полный набор токенов: зелёный
-   акцент, нейтрали с зелёным подтоном вместо холодного slate, свои
-   поверхности для карточек, шитов и таблицы бюджета.
-   Акцент #0EA371, а не #10B981: белый текст на кнопке читается лучше
-   (3.2:1 против 2.5:1), а как цвет текста на фоне он даёт 6:1. Яркий
-   #10B981 → #34D399 остаётся в градиенте — кнопка «+», прогресс. */
+/* ── 6. Семейство Emerald — тёмные темы с цветным подтоном ─────────────────
+   Emerald и его родственники (24.12): одна и та же «форма» — фон с двумя
+   мягкими свечениями, нейтрали с подтоном цвета темы вместо холодного
+   slate, свои поверхности для карточек, шитов и таблицы бюджета.
+   Общий блок собирает всё из «семян» --fam-* (цвета в виде «r,g,b», чтобы
+   брать их с любой прозрачностью), а блок каждой темы задаёт только семена
+   и то, что не выводится: текст, акцент, градиенты, графики, slate.
+   Новая тема семейства: блок с семенами + id в списках :is(...) ниже и в
+   lib/themes.ts (страж — lib/__tests__/themes.test.ts). Акцент подбирать
+   так, чтобы белый текст на кнопке был ≥ 3:1, а сам акцент текстом на фоне
+   ≥ 4.5:1; палитру графиков — проверять на различимость соседей. */
+html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"]) {
+  --app-bg: radial-gradient(ellipse 60% 40% at 15% 5%, rgba(var(--fam-glow),var(--fam-bg-a1)) 0%, transparent 50%),
+            radial-gradient(ellipse 50% 40% at 85% 90%, rgba(var(--fam-glow-2),var(--fam-bg-a2)) 0%, transparent 50%),
+            var(--fam-canvas);
+  --app-canvas:        var(--fam-canvas);
+  --app-sidebar-bg:    var(--fam-sidebar);
+  --app-topbar-bg:     var(--fam-sidebar);
+  --app-topbar-text:   rgba(var(--fam-ink),0.88);
+  --app-border:        rgba(var(--fam-line),0.10);
+  --app-border-subtle: rgba(var(--fam-line),0.05);
+  --app-sidebar-border: rgba(var(--fam-line),0.08);
+  --t-label:           var(--t-muted);
+
+  /* Поверхности */
+  --app-card-bg:       rgba(var(--fam-tint),0.028);
+  --app-card-border:   rgba(var(--fam-line),0.09);
+  --app-card-shadow:   0 1px 3px rgba(0,0,0,0.35);
+  --app-sheet-bg:      var(--fam-sheet);
+  --app-surface-raised: var(--fam-raised);
+  --dash-card-bg:      rgba(var(--fam-tint),0.035);
+  --dash-card-border:  rgba(var(--fam-line),0.10);
+  --dash-card-shadow:  0 10px 30px -18px rgba(0,0,0,0.6);
+
+  /* Акцент: сам цвет, текст и градиенты — в блоке темы */
+  --app-accent-rgb:   var(--fam-accent-rgb);
+  --app-accent-light: rgba(var(--fam-accent-rgb),0.12);
+  --app-accent-weak:  rgba(var(--fam-accent-rgb),0.14);
+  --lock-bg: radial-gradient(ellipse 70% 50% at 15% 0%, rgba(var(--fam-glow),0.22) 0%, transparent 55%),
+             radial-gradient(ellipse 60% 45% at 90% 100%, rgba(var(--fam-glow-2),0.16) 0%, transparent 55%),
+             var(--fam-canvas);
+
+  --shadow-topbar: 0 1px 0 rgba(var(--fam-line),.06);
+  --shadow-fab:    0 1px 2px rgba(0,0,0,.5), 0 12px 32px -8px rgba(var(--fam-accent-rgb),.50);
+  --shadow-mobile: 0 1px 0 rgba(var(--fam-line),.05), 0 -4px 24px -8px rgba(0,0,0,.6);
+
+  /* Бюджет-матрица */
+  --bgt-cell-border:        rgba(var(--fam-line),0.07);
+  --bgt-cell-border-strong: rgba(var(--fam-line),0.13);
+  --bgt-sticky-border:      rgba(var(--fam-line),0.20);
+  --bgt-row-bg:             var(--fam-sidebar);
+  --bgt-row-group:          var(--fam-row-group);
+  --bgt-section-bg:         var(--fam-section);
+  --bgt-head-bg:            var(--fam-sidebar);
+  --bgt-subhead-bg:         rgba(0,0,0,0.25);
+  --bgt-totals-bg:          rgba(var(--fam-accent-rgb),0.11);
+  --bgt-hover-bg:           rgba(var(--fam-accent-rgb),0.06);
+  --bgt-dash:               rgba(var(--fam-ink),0.18);
+  /* Разделы матрицы: ровная подложка + цветная кромка слева. Полупрозрачные
+     красный и янтарный поверх цвета темы давали коричневый и оливковый.
+     Кромки — смысловые (доход, расход, внимание, накопления), во всех темах одни. */
+  --bgt-sec-pos:  var(--fam-section);
+  --bgt-sec-neg:  var(--fam-section);
+  --bgt-sec-warn: var(--fam-section);
+  --bgt-sec-save: var(--fam-section);
+  --bgt-sec-edge-pos:  #34D399;
+  --bgt-sec-edge-neg:  #F87171;
+  --bgt-sec-edge-warn: #FBBF24;
+  --bgt-sec-edge-save: #38BDF8;
+
+  --c-neutral-bg:  rgba(var(--fam-muted-rgb),.12);
+  --c-neutral-ink: var(--t-muted);
+
+  /* Карточка «Сегодня» на дашборде — вместо индиго → фиолет */
+  --today-hero-bg:     linear-gradient(135deg, rgba(var(--fam-accent-rgb),0.13) 0%, rgba(var(--fam-hero-end),var(--fam-hero-end-a)) 100%);
+  --today-hero-border: rgba(var(--fam-line),0.22);
+  --today-group-ink:   rgb(var(--fam-line));
+
+  /* Свечение по времени суток */
+  --daypart-morning: rgba(var(--fam-mint),0.08);
+  --daypart-day:     rgba(56,189,248,0.08);
+  --topbar-gloss:    rgba(var(--fam-gloss),0.06);
+}
+
+/* Emerald — любимая тема, эталон семейства. Значения те же, что были до
+   выделения общей формы (24.12): общий блок выше их только собирает. */
 html.dark[data-color-theme="emerald"] {
-  --app-bg: radial-gradient(ellipse 60% 40% at 15% 5%, rgba(16,185,129,0.06) 0%, transparent 50%),
-            radial-gradient(ellipse 50% 40% at 85% 90%, rgba(5,150,105,0.04) 0%, transparent 50%),
-            #070F0B;
-  --app-canvas:        #070F0B;
-  --app-sidebar-bg:    #0A1510;
-  --app-topbar-bg:     #0A1510;
-  --app-topbar-text:   rgba(240,247,243,0.88);
-  --app-border:        rgba(52,211,153,0.10);
-  --app-border-subtle: rgba(52,211,153,0.05);
-  --app-sidebar-border: rgba(52,211,153,0.08);
+  --fam-canvas:    #070F0B;
+  --fam-sidebar:   #0A1510;
+  --fam-sheet:     #101D17;
+  --fam-raised:    #12211A;
+  --fam-row-group: #0C1913;
+  --fam-section:   #0F1C16;
+  --fam-accent-rgb: 16,185,129;   /* emerald-500 */
+  --fam-glow:       16,185,129;
+  --fam-glow-2:     5,150,105;    /* emerald-600 */
+  --fam-bg-a1:      0.06;
+  --fam-bg-a2:      0.04;
+  --fam-line:       52,211,153;   /* emerald-400: рамки, кружки задач */
+  --fam-tint:       220,252,231;  /* подложка карточек */
+  --fam-mint:       167,243,208;  /* утреннее свечение */
+  --fam-gloss:      110,231,183;  /* блик шапки */
+  --fam-ink:        240,247,243;
+  --fam-muted-rgb:  143,163,154;
+  --fam-hero-end:   16,185,129;
+  --fam-hero-end-a: 0.04;
 
   /* Текст: нейтрали с лёгким зелёным подтоном (slate на зелёном — синит) */
   --t-primary:   #F2F7F4;
   --t-secondary: #D3DED8;
   --t-muted:     #8FA39A;
   --t-faint:     #6B7F75;
-  --t-label:     #8FA39A;
+  --c-neutral-fg: #CBD8D1;
 
-  /* Поверхности */
-  --app-card-bg:       rgba(220,252,231,0.028);
-  --app-card-border:   rgba(52,211,153,0.09);
-  --app-card-shadow:   0 1px 3px rgba(0,0,0,0.35);
-  --app-sheet-bg:      #101D17;
-  --app-surface-raised: #12211A;
-  --dash-card-bg:      rgba(220,252,231,0.035);
-  --dash-card-border:  rgba(52,211,153,0.10);
-  --dash-card-shadow:  0 10px 30px -18px rgba(0,0,0,0.6);
-
-  /* Акцент */
+  /* Акцент #0EA371, а не #10B981: белый текст на кнопке читается лучше
+     (3.2:1 против 2.5:1), а как цвет текста на фоне он даёт 6:1. Яркий
+     #10B981 → #34D399 остаётся в градиенте — кнопка «+», прогресс. */
   --app-accent:       #0EA371;
-  --app-accent-rgb:   16,185,129;
-  --app-accent-light: rgba(16,185,129,0.12);
-  --app-accent-weak:  rgba(16,185,129,0.14);
   --app-accent-ink:   #A7F3D0;
   --app-accent-gradient: linear-gradient(135deg, #10B981 0%, #34D399 100%);
   --brand-gradient:   linear-gradient(135deg, #059669 0%, #34D399 100%);
-  --lock-bg: radial-gradient(ellipse 70% 50% at 15% 0%, rgba(16,185,129,0.22) 0%, transparent 55%),
-             radial-gradient(ellipse 60% 45% at 90% 100%, rgba(5,150,105,0.16) 0%, transparent 55%),
-             #070F0B;
-
-  --shadow-topbar: 0 1px 0 rgba(52,211,153,.06);
-  --shadow-fab:    0 1px 2px rgba(0,0,0,.5), 0 12px 32px -8px rgba(16,185,129,.50);
-  --shadow-mobile: 0 1px 0 rgba(52,211,153,.05), 0 -4px 24px -8px rgba(0,0,0,.6);
-
-  /* Бюджет-матрица */
-  --bgt-cell-border:        rgba(52,211,153,0.07);
-  --bgt-cell-border-strong: rgba(52,211,153,0.13);
-  --bgt-sticky-border:      rgba(52,211,153,0.20);
-  --bgt-row-bg:             #0A1510;
-  --bgt-row-group:          #0C1913;
-  --bgt-section-bg:         #0F1C16;
-  --bgt-head-bg:            #0A1510;
-  --bgt-subhead-bg:         rgba(0,0,0,0.25);
-  --bgt-totals-bg:          rgba(16,185,129,0.11);
-  --bgt-hover-bg:           rgba(16,185,129,0.06);
-  --bgt-dash:               rgba(240,247,243,0.18);
-  /* Разделы матрицы: ровная подложка + цветная кромка слева. Полупрозрачные
-     красный и янтарный поверх зелёного давали коричневый и оливковый. */
-  --bgt-sec-pos:  #0F1C16;
-  --bgt-sec-neg:  #0F1C16;
-  --bgt-sec-warn: #0F1C16;
-  --bgt-sec-save: #0F1C16;
-  --bgt-sec-edge-pos:  #34D399;
-  --bgt-sec-edge-neg:  #F87171;
-  --bgt-sec-edge-warn: #FBBF24;
-  --bgt-sec-edge-save: #38BDF8;
-
-  --c-neutral-bg:  rgba(143,163,154,.12);
-  --c-neutral-fg:  #CBD8D1;
-  --c-neutral-ink: #8FA39A;
+  --today-habit-ink:  #B4A2FA;
 
   /* Графики: изумруд, синий, оранжевый, фиолетовый, янтарный, розовый.
      Яркость в полосе тёмной темы (OKLCH L 0.48–0.70): прежние #34D399 и
@@ -780,17 +822,6 @@ html.dark[data-color-theme="emerald"] {
   --chart-4th:    #9887EF;
   --chart-5th:    #D28E05;
   --chart-6th:    #E24D8B;
-
-  /* Карточка «Сегодня» на дашборде — вместо индиго → фиолет */
-  --today-hero-bg:     linear-gradient(135deg, rgba(16,185,129,0.13) 0%, rgba(16,185,129,0.04) 100%);
-  --today-hero-border: rgba(52,211,153,0.22);
-  --today-group-ink:   #34D399;
-  --today-habit-ink:   #B4A2FA;
-
-  /* Свечение по времени суток: утром мятный свет вместо оранжевого */
-  --daypart-morning: rgba(167,243,208,0.08);
-  --daypart-day:     rgba(56,189,248,0.08);
-  --topbar-gloss:    rgba(110,231,183,0.06);
 
   /* shadcn-токены — зелёный оттенок вместо синего */
   --background: oklch(0.08 0.02 155);
@@ -832,17 +863,473 @@ html.dark[data-color-theme="emerald"] {
   --color-slate-950: #0A120E;
 }
 
+/* Sapphire — сапфир: синий акцент на глубоком тёмно-синем. Акцент: белый на кнопке 3.7:1, акцент текстом 5.3:1. */
+html.dark[data-color-theme="sapphire"] {
+  --fam-canvas: #090D14;
+  --fam-sidebar: #0D131B;
+  --fam-sheet: #131A24;
+  --fam-raised: #161E29;
+  --fam-row-group: #101620;
+  --fam-section: #121923;
+  --fam-accent-rgb: 59,130,246;
+  --fam-glow: 59,130,246;
+  --fam-glow-2: 37,99,235;
+  --fam-bg-a1: 0.06;
+  --fam-bg-a2: 0.04;
+  --fam-line: 96,165,250;
+  --fam-tint: 219,234,254;
+  --fam-mint: 191,219,254;
+  --fam-gloss: 147,197,253;
+  --fam-ink: 241,245,251;
+  --fam-muted-rgb: 148,158,174;
+  --fam-hero-end: 59,130,246;
+  --fam-hero-end-a: 0.04;
+
+  --t-primary: #F3F6FA;
+  --t-secondary: #D5DBE5;
+  --t-muted: #949EAE;
+  --t-faint: #6F7A8A;
+  --c-neutral-fg: #CED5E0;
+  --app-accent: #3B82F6;
+  --app-accent-ink: #BFDBFE;
+  --app-accent-gradient: linear-gradient(135deg, #3B82F6 0%, #60A5FA 100%);
+  --brand-gradient: linear-gradient(135deg, #2563EB 0%, #60A5FA 100%);
+  --today-habit-ink: #B4A2FA;
+
+  --chart-accent: #338CED;
+  --chart-2nd: #E76624;
+  --chart-3rd: #9887EF;
+  --chart-4th: #10B981;
+  --chart-5th: #D28E05;
+  --chart-6th: #E24D8B;
+
+  --background: oklch(0.08 0.02 258);
+  --card: oklch(0.12 0.02 258);
+  --popover: oklch(0.14 0.02 258);
+  --primary: oklch(0.62 0.19 258);
+  --primary-foreground: oklch(0.05 0.02 258);
+  --secondary: oklch(0.19 0.02 258);
+  --muted: oklch(0.19 0.02 258);
+  --muted-foreground: oklch(0.68 0.025 258);
+  --accent: oklch(0.19 0.02 258);
+  --border: oklch(0.8 0.12 258 / 10%);
+  --input: oklch(0.8 0.12 258 / 14%);
+  --ring: oklch(0.62 0.19 258);
+  --chart-1: oklch(0.77 0.15 258);
+  --chart-2: oklch(0.70 0.14 230);
+  --chart-3: oklch(0.80 0.15 85);
+  --chart-4: oklch(0.70 0.17 20);
+  --chart-5: oklch(0.72 0.12 300);
+  --sidebar: oklch(0.12 0.02 258);
+  --sidebar-primary: oklch(0.62 0.19 258);
+  --sidebar-accent: oklch(0.19 0.02 258);
+  --sidebar-border: oklch(0.8 0.12 258 / 9%);
+  --sidebar-ring: oklch(0.62 0.19 258);
+
+  --color-slate-50: #F5F7FA;
+  --color-slate-100: #E9EDF3;
+  --color-slate-200: #D5DBE5;
+  --color-slate-300: #B5BECC;
+  --color-slate-400: #909CAE;
+  --color-slate-500: #707B8C;
+  --color-slate-600: #555F6F;
+  --color-slate-700: #3E4754;
+  --color-slate-800: #272E38;
+  --color-slate-900: #181E26;
+  --color-slate-950: #0C1016;
+}
+
+/* Amethyst — аметист: фиолетовый акцент на сливово-чёрном. Акцент: белый на кнопке 3.5:1, акцент текстом 5.6:1. */
+html.dark[data-color-theme="amethyst"] {
+  --fam-canvas: #0E0B13;
+  --fam-sidebar: #13101A;
+  --fam-sheet: #1B1722;
+  --fam-raised: #1F1B27;
+  --fam-row-group: #17141E;
+  --fam-section: #1A1721;
+  --fam-accent-rgb: 139,92,246;
+  --fam-glow: 139,92,246;
+  --fam-glow-2: 124,58,237;
+  --fam-bg-a1: 0.06;
+  --fam-bg-a2: 0.04;
+  --fam-line: 167,139,250;
+  --fam-tint: 237,233,254;
+  --fam-mint: 221,214,254;
+  --fam-gloss: 196,181,253;
+  --fam-ink: 246,244,250;
+  --fam-muted-rgb: 160,154,172;
+  --fam-hero-end: 139,92,246;
+  --fam-hero-end-a: 0.04;
+
+  --t-primary: #F6F5F9;
+  --t-secondary: #DCD9E3;
+  --t-muted: #A09AAC;
+  --t-faint: #7C7688;
+  --c-neutral-fg: #D6D2DE;
+  --app-accent: #9472F7;
+  --app-accent-ink: #DDD6FE;
+  --app-accent-gradient: linear-gradient(135deg, #8B5CF6 0%, #A78BFA 100%);
+  --brand-gradient: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%);
+  --today-habit-ink: #F9A8D4;
+
+  --chart-accent: #9887EF;
+  --chart-2nd: #10B981;
+  --chart-3rd: #D28E05;
+  --chart-4th: #E24D8B;
+  --chart-5th: #338CED;
+  --chart-6th: #E76624;
+
+  --background: oklch(0.08 0.02 300);
+  --card: oklch(0.12 0.02 300);
+  --popover: oklch(0.14 0.02 300);
+  --primary: oklch(0.65 0.19 300);
+  --primary-foreground: oklch(0.05 0.02 300);
+  --secondary: oklch(0.19 0.02 300);
+  --muted: oklch(0.19 0.02 300);
+  --muted-foreground: oklch(0.68 0.025 300);
+  --accent: oklch(0.19 0.02 300);
+  --border: oklch(0.8 0.12 300 / 10%);
+  --input: oklch(0.8 0.12 300 / 14%);
+  --ring: oklch(0.65 0.19 300);
+  --chart-1: oklch(0.77 0.15 300);
+  --chart-2: oklch(0.70 0.14 230);
+  --chart-3: oklch(0.80 0.15 85);
+  --chart-4: oklch(0.70 0.17 20);
+  --chart-5: oklch(0.72 0.12 300);
+  --sidebar: oklch(0.12 0.02 300);
+  --sidebar-primary: oklch(0.65 0.19 300);
+  --sidebar-accent: oklch(0.19 0.02 300);
+  --sidebar-border: oklch(0.8 0.12 300 / 9%);
+  --sidebar-ring: oklch(0.65 0.19 300);
+
+  --color-slate-50: #F7F6FA;
+  --color-slate-100: #EEECF2;
+  --color-slate-200: #DCD9E3;
+  --color-slate-300: #BFBACA;
+  --color-slate-400: #9D97AB;
+  --color-slate-500: #7D7789;
+  --color-slate-600: #615B6D;
+  --color-slate-700: #484452;
+  --color-slate-800: #2F2B37;
+  --color-slate-900: #1E1B25;
+  --color-slate-950: #110F16;
+}
+
+/* Gold — золото: тёплый золотой акцент на тёмном шоколаде. Акцент: белый на кнопке 3.3:1, акцент текстом 5.9:1. */
+html.dark[data-color-theme="gold"] {
+  --fam-canvas: #100C07;
+  --fam-sidebar: #17110A;
+  --fam-sheet: #1F190F;
+  --fam-raised: #231C11;
+  --fam-row-group: #1B150C;
+  --fam-section: #1E180E;
+  --fam-accent-rgb: 245,158,11;
+  --fam-glow: 245,158,11;
+  --fam-glow-2: 217,119,6;
+  --fam-bg-a1: 0.06;
+  --fam-bg-a2: 0.04;
+  --fam-line: 251,191,36;
+  --fam-tint: 254,243,199;
+  --fam-mint: 253,230,138;
+  --fam-gloss: 252,211,77;
+  --fam-ink: 248,244,239;
+  --fam-muted-rgb: 166,156,142;
+  --fam-hero-end: 245,158,11;
+  --fam-hero-end-a: 0.04;
+
+  --t-primary: #F8F5F1;
+  --t-secondary: #E0DAD2;
+  --t-muted: #A69C8E;
+  --t-faint: #827869;
+  --c-neutral-fg: #DAD3CA;
+  --app-accent: #B88413;
+  --app-accent-ink: #FDE68A;
+  --app-accent-gradient: linear-gradient(135deg, #F59E0B 0%, #FBBF24 100%);
+  --brand-gradient: linear-gradient(135deg, #D97706 0%, #FBBF24 100%);
+  --today-habit-ink: #B4A2FA;
+
+  --chart-accent: #D28E05;
+  --chart-2nd: #10B981;
+  --chart-3rd: #9887EF;
+  --chart-4th: #E76624;
+  --chart-5th: #338CED;
+  --chart-6th: #E24D8B;
+
+  --background: oklch(0.08 0.02 75);
+  --card: oklch(0.12 0.02 75);
+  --popover: oklch(0.14 0.02 75);
+  --primary: oklch(0.65 0.13 75);
+  --primary-foreground: oklch(0.05 0.02 75);
+  --secondary: oklch(0.19 0.02 75);
+  --muted: oklch(0.19 0.02 75);
+  --muted-foreground: oklch(0.68 0.025 75);
+  --accent: oklch(0.19 0.02 75);
+  --border: oklch(0.8 0.12 75 / 10%);
+  --input: oklch(0.8 0.12 75 / 14%);
+  --ring: oklch(0.65 0.13 75);
+  --chart-1: oklch(0.77 0.15 75);
+  --chart-2: oklch(0.70 0.14 230);
+  --chart-3: oklch(0.80 0.15 85);
+  --chart-4: oklch(0.70 0.17 20);
+  --chart-5: oklch(0.72 0.12 300);
+  --sidebar: oklch(0.12 0.02 75);
+  --sidebar-primary: oklch(0.65 0.13 75);
+  --sidebar-accent: oklch(0.19 0.02 75);
+  --sidebar-border: oklch(0.8 0.12 75 / 9%);
+  --sidebar-ring: oklch(0.65 0.13 75);
+
+  --color-slate-50: #F9F7F4;
+  --color-slate-100: #F0ECE7;
+  --color-slate-200: #E0DAD1;
+  --color-slate-300: #C5BCB0;
+  --color-slate-400: #A59989;
+  --color-slate-500: #847869;
+  --color-slate-600: #675D4F;
+  --color-slate-700: #4E4539;
+  --color-slate-800: #332C23;
+  --color-slate-900: #221C15;
+  --color-slate-950: #130F09;
+}
+
+/* Aurora — северное сияние: зелёный и фиолетовый свет на ночном небе, бирюзовый акцент. Акцент: белый на кнопке 3.7:1, акцент текстом 5.3:1. */
+html.dark[data-color-theme="aurora"] {
+  --fam-canvas: #070E13;
+  --fam-sidebar: #0A141A;
+  --fam-sheet: #101B22;
+  --fam-raised: #111F27;
+  --fam-row-group: #0B171E;
+  --fam-section: #0F1A21;
+  --fam-accent-rgb: 6,182,212;
+  --fam-glow: 16,185,129;
+  --fam-glow-2: 139,92,246;
+  --fam-bg-a1: 0.08;
+  --fam-bg-a2: 0.07;
+  --fam-line: 34,211,238;
+  --fam-tint: 207,250,254;
+  --fam-mint: 167,243,208;
+  --fam-gloss: 196,181,253;
+  --fam-ink: 239,246,250;
+  --fam-muted-rgb: 143,161,172;
+  --fam-hero-end: 139,92,246;
+  --fam-hero-end-a: 0.07;
+
+  --t-primary: #F2F6F9;
+  --t-secondary: #D2DDE3;
+  --t-muted: #8FA1AC;
+  --t-faint: #6A7D88;
+  --c-neutral-fg: #CAD6DE;
+  --app-accent: #0891B2;
+  --app-accent-ink: #A5F3FC;
+  --app-accent-gradient: linear-gradient(135deg, #10B981 0%, #06B6D4 50%, #8B5CF6 100%);
+  --brand-gradient: linear-gradient(135deg, #059669 0%, #0891B2 50%, #7C3AED 100%);
+  --today-habit-ink: #B4A2FA;
+
+  --chart-accent: #10B981;
+  --chart-2nd: #D28E05;
+  --chart-3rd: #338CED;
+  --chart-4th: #E76624;
+  --chart-5th: #9887EF;
+  --chart-6th: #E24D8B;
+
+  --background: oklch(0.08 0.02 235);
+  --card: oklch(0.12 0.02 235);
+  --popover: oklch(0.14 0.02 235);
+  --primary: oklch(0.61 0.11 235);
+  --primary-foreground: oklch(0.05 0.02 235);
+  --secondary: oklch(0.19 0.02 235);
+  --muted: oklch(0.19 0.02 235);
+  --muted-foreground: oklch(0.68 0.025 235);
+  --accent: oklch(0.19 0.02 235);
+  --border: oklch(0.8 0.12 235 / 10%);
+  --input: oklch(0.8 0.12 235 / 14%);
+  --ring: oklch(0.61 0.11 235);
+  --chart-1: oklch(0.77 0.15 235);
+  --chart-2: oklch(0.70 0.14 230);
+  --chart-3: oklch(0.80 0.15 85);
+  --chart-4: oklch(0.70 0.17 20);
+  --chart-5: oklch(0.72 0.12 300);
+  --sidebar: oklch(0.12 0.02 235);
+  --sidebar-primary: oklch(0.61 0.11 235);
+  --sidebar-accent: oklch(0.19 0.02 235);
+  --sidebar-border: oklch(0.8 0.12 235 / 9%);
+  --sidebar-ring: oklch(0.61 0.11 235);
+
+  --color-slate-50: #F4F8FA;
+  --color-slate-100: #E7EEF2;
+  --color-slate-200: #D2DDE3;
+  --color-slate-300: #B1C0C9;
+  --color-slate-400: #8A9EAB;
+  --color-slate-500: #6A7D89;
+  --color-slate-600: #50626D;
+  --color-slate-700: #394952;
+  --color-slate-800: #242F37;
+  --color-slate-900: #151F25;
+  --color-slate-950: #0A1116;
+}
+
+/* Sunset — закат: янтарный и малиновый свет на сливовом, розовый акцент. Акцент: белый на кнопке 3.3:1, акцент текстом 5.9:1. */
+html.dark[data-color-theme="sunset"] {
+  --fam-canvas: #120A0E;
+  --fam-sidebar: #190F13;
+  --fam-sheet: #22161B;
+  --fam-raised: #26181F;
+  --fam-row-group: #1E1217;
+  --fam-section: #21151A;
+  --fam-accent-rgb: 236,72,153;
+  --fam-glow: 249,115,22;
+  --fam-glow-2: 217,70,239;
+  --fam-bg-a1: 0.08;
+  --fam-bg-a2: 0.07;
+  --fam-line: 244,114,182;
+  --fam-tint: 252,231,243;
+  --fam-mint: 253,230,138;
+  --fam-gloss: 253,186,116;
+  --fam-ink: 250,243,246;
+  --fam-muted-rgb: 171,151,160;
+  --fam-hero-end: 217,70,239;
+  --fam-hero-end-a: 0.07;
+
+  --t-primary: #F9F4F6;
+  --t-secondary: #E3D7DC;
+  --t-muted: #AB97A0;
+  --t-faint: #87737C;
+  --c-neutral-fg: #DED0D6;
+  --app-accent: #E9589B;
+  --app-accent-ink: #FBCFE8;
+  --app-accent-gradient: linear-gradient(135deg, #F59E0B 0%, #EC4899 50%, #A855F7 100%);
+  --brand-gradient: linear-gradient(135deg, #D97706 0%, #DB2777 50%, #9333EA 100%);
+  --today-habit-ink: #B4A2FA;
+
+  --chart-accent: #E24D8B;
+  --chart-2nd: #338CED;
+  --chart-3rd: #E76624;
+  --chart-4th: #9887EF;
+  --chart-5th: #10B981;
+  --chart-6th: #D28E05;
+
+  --background: oklch(0.08 0.02 350);
+  --card: oklch(0.12 0.02 350);
+  --popover: oklch(0.14 0.02 350);
+  --primary: oklch(0.67 0.19 350);
+  --primary-foreground: oklch(0.05 0.02 350);
+  --secondary: oklch(0.19 0.02 350);
+  --muted: oklch(0.19 0.02 350);
+  --muted-foreground: oklch(0.68 0.025 350);
+  --accent: oklch(0.19 0.02 350);
+  --border: oklch(0.8 0.12 350 / 10%);
+  --input: oklch(0.8 0.12 350 / 14%);
+  --ring: oklch(0.67 0.19 350);
+  --chart-1: oklch(0.77 0.15 350);
+  --chart-2: oklch(0.70 0.14 230);
+  --chart-3: oklch(0.80 0.15 85);
+  --chart-4: oklch(0.70 0.17 20);
+  --chart-5: oklch(0.72 0.12 300);
+  --sidebar: oklch(0.12 0.02 350);
+  --sidebar-primary: oklch(0.67 0.19 350);
+  --sidebar-accent: oklch(0.19 0.02 350);
+  --sidebar-border: oklch(0.8 0.12 350 / 9%);
+  --sidebar-ring: oklch(0.67 0.19 350);
+
+  --color-slate-50: #FAF6F7;
+  --color-slate-100: #F2EBEE;
+  --color-slate-200: #E3D7DC;
+  --color-slate-300: #C9B8BF;
+  --color-slate-400: #AA949D;
+  --color-slate-500: #88737D;
+  --color-slate-600: #6C5861;
+  --color-slate-700: #524148;
+  --color-slate-800: #36292F;
+  --color-slate-900: #241A1E;
+  --color-slate-950: #150D11;
+}
+
+/* Tropic — тропики: бирюза и лайм на глубокой морской волне, лаймовый акцент. Акцент: белый на кнопке 3.7:1, акцент текстом 5.3:1. */
+html.dark[data-color-theme="tropic"] {
+  --fam-canvas: #060F0E;
+  --fam-sidebar: #081513;
+  --fam-sheet: #0D1D1B;
+  --fam-raised: #0F211F;
+  --fam-row-group: #091917;
+  --fam-section: #0C1C1A;
+  --fam-accent-rgb: 132,204,22;
+  --fam-glow: 20,184,166;
+  --fam-glow-2: 132,204,22;
+  --fam-bg-a1: 0.08;
+  --fam-bg-a2: 0.06;
+  --fam-line: 45,212,191;
+  --fam-tint: 204,251,241;
+  --fam-mint: 217,249,157;
+  --fam-gloss: 253,224,71;
+  --fam-ink: 239,247,246;
+  --fam-muted-rgb: 140,163,160;
+  --fam-hero-end: 20,184,166;
+  --fam-hero-end-a: 0.06;
+
+  --t-primary: #F1F7F6;
+  --t-secondary: #D1DEDC;
+  --t-muted: #8CA3A0;
+  --t-faint: #687F7C;
+  --c-neutral-fg: #C9D8D6;
+  --app-accent: #5C9410;
+  --app-accent-ink: #D9F99D;
+  --app-accent-gradient: linear-gradient(135deg, #14B8A6 0%, #84CC16 55%, #EAB308 100%);
+  --brand-gradient: linear-gradient(135deg, #0D9488 0%, #65A30D 55%, #CA8A04 100%);
+  --today-habit-ink: #B4A2FA;
+
+  --chart-accent: #72A30E;
+  --chart-2nd: #E24D8B;
+  --chart-3rd: #338CED;
+  --chart-4th: #E76624;
+  --chart-5th: #9887EF;
+  --chart-6th: #D28E05;
+
+  --background: oklch(0.08 0.02 185);
+  --card: oklch(0.12 0.02 185);
+  --popover: oklch(0.14 0.02 185);
+  --primary: oklch(0.60 0.16 185);
+  --primary-foreground: oklch(0.05 0.02 185);
+  --secondary: oklch(0.19 0.02 185);
+  --muted: oklch(0.19 0.02 185);
+  --muted-foreground: oklch(0.68 0.025 185);
+  --accent: oklch(0.19 0.02 185);
+  --border: oklch(0.8 0.12 185 / 10%);
+  --input: oklch(0.8 0.12 185 / 14%);
+  --ring: oklch(0.60 0.16 185);
+  --chart-1: oklch(0.77 0.15 185);
+  --chart-2: oklch(0.70 0.14 230);
+  --chart-3: oklch(0.80 0.15 85);
+  --chart-4: oklch(0.70 0.17 20);
+  --chart-5: oklch(0.72 0.12 300);
+  --sidebar: oklch(0.12 0.02 185);
+  --sidebar-primary: oklch(0.60 0.16 185);
+  --sidebar-accent: oklch(0.19 0.02 185);
+  --sidebar-border: oklch(0.8 0.12 185 / 9%);
+  --sidebar-ring: oklch(0.60 0.16 185);
+
+  --color-slate-50: #F3F8F7;
+  --color-slate-100: #E7EFEE;
+  --color-slate-200: #D0DEDC;
+  --color-slate-300: #AFC2BF;
+  --color-slate-400: #87A19D;
+  --color-slate-500: #67807C;
+  --color-slate-600: #4D6461;
+  --color-slate-700: #374B48;
+  --color-slate-800: #22312F;
+  --color-slate-900: #13201E;
+  --color-slate-950: #081211;
+}
+
 /* Зашитые в разметку тёмные фоны модалок и поповеров (серо-синий #1a1d23,
-   тёмно-синий #0f1221…) — в Emerald на зелёные поверхности. Правила вне
-   слоёв сильнее утилит Tailwind, !important не нужен. */
-html.dark[data-color-theme="emerald"] :is(
+   тёмно-синий #0f1221…) — на поверхности темы. Правила вне слоёв сильнее
+   утилит Tailwind, !important не нужен. */
+html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"]) :is(
   .dark\:bg-\[\#1a1d23\], .dark\:bg-\[\#1b2230\], .dark\:bg-\[\#161d2b\], .dark\:bg-\[\#15181f\],
   .bg-\[\#1a2233\]
 ) { background-color: var(--app-sheet-bg); }
-html.dark[data-color-theme="emerald"] .dark\:bg-\[\#0f1221\] { background-color: var(--app-sidebar-bg); }
+html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"]) .dark\:bg-\[\#0f1221\] { background-color: var(--app-sidebar-bg); }
 
-html.dark[data-color-theme="emerald"] .rne-content code { color: #A7F3D0; background: rgba(16,185,129,0.14); }
-html.dark[data-color-theme="emerald"] .rne-content pre  { background: #0A1510; color: #D3DED8; }
+html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"]) .rne-content code { color: var(--app-accent-ink); background: rgba(var(--fam-accent-rgb),0.14); }
+html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"]) .rne-content pre  { background: var(--fam-sidebar); color: var(--t-secondary); }
 
 /* ── 7. Vivid («Живой») — electric violet + fuchsia, bright fintech ────── */
 html:not(.dark)[data-color-theme="vivid"] {
@@ -1500,8 +1987,8 @@ html[data-color-theme="vivid"] body::after {
   background-color: color-mix(in oklab, var(--color-violet-500) 15%, transparent);
   border-color: var(--color-violet-400);
 }
-html.dark[data-color-theme="emerald"] .entry-check { border-color: rgba(52,211,153,0.42); }
-html.dark[data-color-theme="emerald"] .entry-check:hover { background-color: rgba(16,185,129,0.15); border-color: #34D399; }
+html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"]) .entry-check { border-color: rgba(var(--fam-line),0.42); }
+html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"]) .entry-check:hover { background-color: rgba(var(--fam-accent-rgb),0.15); border-color: rgb(var(--fam-line)); }
 
 .nav-active {
   background: var(--app-accent-weak);
