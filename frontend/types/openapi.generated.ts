@@ -3666,9 +3666,9 @@ export interface paths {
          * Csp Report
          * @description Нарушение Content-Security-Policy → журнал ошибок (source=csp).
          *
-         *     Политика пока в режиме Report-Only (frontend/next.config.ts): браузер
-         *     ничего не блокирует, только сообщает сюда. По этим отчётам видно, что
-         *     сломается, если политику включить по-настоящему.
+         *     Политика включена (frontend/next.config.ts): браузер блокирует всё, что
+         *     не в списке, и сообщает сюда. Запись здесь — значит что-то на странице
+         *     не загрузилось или не выполнилось.
          */
         post: operations["csp_report_api_v2_system_csp_report_post"];
         delete?: never;

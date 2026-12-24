@@ -134,6 +134,11 @@ def render() -> str:
     lines.append("")
     lines.append('import { z } from "zod";')
     lines.append("")
+    # Без «ускорения» через new Function: строгая CSP сайта его запрещает, и
+    # проверка Zod оставляла отчёт о нарушении на каждой странице (24.12).
+    # Стоит до первой схемы: jitless читается при создании z.object.
+    lines.append("z.config({ jitless: true });")
+    lines.append("")
 
     meta_entries: list[str] = []
 

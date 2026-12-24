@@ -15,10 +15,12 @@ const SUPABASE_ORIGIN = (() => {
 
 /**
  * Content-Security-Policy — главная защита от XSS: браузер выполняет и
- * загружает только то, что разрешено списком. Пока в режиме Report-Only:
- * ничего не блокируется, нарушения уходят в журнал ошибок (Настройки →
- * «Ошибки», источник «CSP»). Когда отчёты затихнут — переименовать
- * заголовок в Content-Security-Policy.
+ * загружает только то, что разрешено списком, остальное блокирует.
+ * Включена 24.12 после двух дней в режиме Report-Only без единого отчёта
+ * и проверки всех страниц на прод-сборке. Нарушения по-прежнему уходят в
+ * журнал ошибок (Настройки → «Ошибки», источник «защита CSP»): если после
+ * новой функции там появились записи — её что-то блокирует, расширить список.
+ * Откатить быстро — вернуть имя заголовка Content-Security-Policy-Report-Only.
  *
  * 'unsafe-inline' в script-src — плата за встроенные скрипты Next без
  * nonce; внешние скрипты с чужих доменов всё равно запрещены.
@@ -49,7 +51,7 @@ const SECURITY_HEADERS = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
-  { key: "Content-Security-Policy-Report-Only", value: CSP },
+  { key: "Content-Security-Policy", value: CSP },
 ];
 
 const nextConfig: NextConfig = {

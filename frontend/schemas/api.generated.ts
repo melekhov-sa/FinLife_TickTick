@@ -5,6 +5,8 @@
 
 import { z } from "zod";
 
+z.config({ jitless: true });
+
 export const CreateTaskRequestSchema = z.object({
   mode: z.string().default("once"),
   title: z.string(),

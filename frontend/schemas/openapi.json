@@ -11210,7 +11210,7 @@
      "v2"
     ],
     "summary": "Csp Report",
-    "description": "Нарушение Content-Security-Policy → журнал ошибок (source=csp).\n\nПолитика пока в режиме Report-Only (frontend/next.config.ts): браузер\nничего не блокирует, только сообщает сюда. По этим отчётам видно, что\nсломается, если политику включить по-настоящему.",
+    "description": "Нарушение Content-Security-Policy → журнал ошибок (source=csp).\n\nПолитика включена (frontend/next.config.ts): браузер блокирует всё, что\nне в списке, и сообщает сюда. Запись здесь — значит что-то на странице\nне загрузилось или не выполнилось.",
     "operationId": "csp_report_api_v2_system_csp_report_post",
     "responses": {
      "204": {
