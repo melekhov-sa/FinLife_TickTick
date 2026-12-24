@@ -47,7 +47,7 @@ const contrast = (a: string, b: string) => {
 describe("семейство Emerald", () => {
   it("в семействе Emerald и новые темы", () => {
     expect(family).toContain("emerald");
-    expect(family.length).toBeGreaterThanOrEqual(7);
+    expect(family.length).toBeGreaterThanOrEqual(13);
   });
 
   it("каждый список :is(...) семейства — ровно темы из выбора", () => {
