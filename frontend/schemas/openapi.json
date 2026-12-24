@@ -3864,7 +3864,13 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EventTemplateItem"
+         },
+         "type": "array",
+         "title": "Response List Event Templates Api V2 Event Templates Get"
+        }
        }
       }
      }
@@ -3894,7 +3900,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/EventDetail"
+        }
        }
       }
      },
@@ -3983,7 +3991,9 @@
       "description": "Successful Response",
       "content": {
        "application/json": {
-        "schema": {}
+        "schema": {
+         "$ref": "#/components/schemas/EventRecurrenceOut"
+        }
        }
       }
      },
@@ -16170,6 +16180,111 @@
     ],
     "title": "ErrorsOut"
    },
+   "EventDetail": {
+    "properties": {
+     "event_id": {
+      "type": "integer",
+      "title": "Event Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "category_emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Emoji"
+     },
+     "category_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Title"
+     },
+     "default_start_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Start Time"
+     },
+     "default_end_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default End Time"
+     },
+     "completion_mode": {
+      "type": "string",
+      "enum": [
+       "end_of_day",
+       "at_event_end",
+       "manual"
+      ],
+      "title": "Completion Mode"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_id",
+     "title",
+     "description",
+     "category_id",
+     "category_emoji",
+     "category_title",
+     "default_start_time",
+     "default_end_time",
+     "completion_mode",
+     "is_active"
+    ],
+    "title": "EventDetail"
+   },
    "EventItem": {
     "properties": {
      "occurrence_id": {
@@ -16351,6 +16466,120 @@
     ],
     "title": "EventItem"
    },
+   "EventRecurrenceOut": {
+    "properties": {
+     "freq": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "yearly",
+         "monthly",
+         "weekly",
+         "interval",
+         "daily"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freq"
+     },
+     "start_date_rule": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start Date Rule"
+     },
+     "until_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Until Date"
+     },
+     "rec_weekdays": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rec Weekdays"
+     },
+     "rec_day": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rec Day"
+     },
+     "rec_month": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rec Month"
+     },
+     "rec_day_yearly": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rec Day Yearly"
+     },
+     "rec_interval": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rec Interval"
+     }
+    },
+    "type": "object",
+    "required": [
+     "freq",
+     "start_date_rule",
+     "until_date",
+     "rec_weekdays",
+     "rec_day",
+     "rec_month",
+     "rec_day_yearly",
+     "rec_interval"
+    ],
+    "title": "EventRecurrenceOut",
+    "description": "Повторение в терминах формы; всё None — событие не повторяется."
+   },
    "EventReminderItem": {
     "properties": {
      "id": {
@@ -16509,6 +16738,160 @@
      "birthdays"
     ],
     "title": "EventStatsOut"
+   },
+   "EventTemplateItem": {
+    "properties": {
+     "event_id": {
+      "type": "integer",
+      "title": "Event Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "category_emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Emoji"
+     },
+     "category_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Title"
+     },
+     "freq": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Freq"
+     },
+     "by_weekday": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By Weekday"
+     },
+     "freq_label": {
+      "type": "string",
+      "title": "Freq Label"
+     },
+     "is_archived": {
+      "type": "boolean",
+      "title": "Is Archived"
+     },
+     "next_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Date"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "completion_mode": {
+      "type": "string",
+      "enum": [
+       "end_of_day",
+       "at_event_end",
+       "manual"
+      ],
+      "title": "Completion Mode"
+     },
+     "default_start_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default Start Time"
+     },
+     "default_end_time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default End Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_id",
+     "title",
+     "description",
+     "category_id",
+     "category_emoji",
+     "category_title",
+     "freq",
+     "by_weekday",
+     "freq_label",
+     "is_archived",
+     "next_date",
+     "created_at",
+     "completion_mode",
+     "default_start_time",
+     "default_end_time"
+    ],
+    "title": "EventTemplateItem",
+    "description": "Строка на странице «Шаблоны событий»."
    },
    "EventTotalsOut": {
     "properties": {

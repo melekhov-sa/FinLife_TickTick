@@ -12,27 +12,11 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { Tooltip } from "@/components/primitives/Tooltip";
 import { CreateEventModal } from "@/components/modals/lazy";
 import { EventTemplatePanel } from "@/components/events/EventTemplatePanel";
-import type { CompletionMode } from "@/types/api";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-interface EventTemplate {
-  event_id: number;
-  title: string;
-  description: string | null;
-  category_id: number | null;
-  category_emoji: string | null;
-  category_title: string | null;
-  freq: string | null;
-  by_weekday: string | null;
-  freq_label: string;
-  is_archived: boolean;
-  next_date: string | null;
-  created_at: string;
-  completion_mode: CompletionMode;
-  default_start_time: string | null;
-  default_end_time: string | null;
-}
+type EventTemplate = Schemas["EventTemplateItem"];
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 

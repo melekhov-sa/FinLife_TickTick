@@ -5357,6 +5357,32 @@ export interface components {
             recent: components["schemas"]["ErrorItem"][];
             slow_24h: components["schemas"]["SlowSummary"];
         };
+        /** EventDetail */
+        EventDetail: {
+            /** Event Id */
+            event_id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Category Emoji */
+            category_emoji: string | null;
+            /** Category Title */
+            category_title: string | null;
+            /** Default Start Time */
+            default_start_time: string | null;
+            /** Default End Time */
+            default_end_time: string | null;
+            /**
+             * Completion Mode
+             * @enum {string}
+             */
+            completion_mode: "end_of_day" | "at_event_end" | "manual";
+            /** Is Active */
+            is_active: boolean;
+        };
         /** EventItem */
         EventItem: {
             /** Occurrence Id */
@@ -5408,6 +5434,28 @@ export interface components {
              * @default end_of_day
              */
             completion_mode: string;
+        };
+        /**
+         * EventRecurrenceOut
+         * @description Повторение в терминах формы; всё None — событие не повторяется.
+         */
+        EventRecurrenceOut: {
+            /** Freq */
+            freq: ("yearly" | "monthly" | "weekly" | "interval" | "daily") | null;
+            /** Start Date Rule */
+            start_date_rule: string | null;
+            /** Until Date */
+            until_date: string | null;
+            /** Rec Weekdays */
+            rec_weekdays: string | null;
+            /** Rec Day */
+            rec_day: number | null;
+            /** Rec Month */
+            rec_month: number | null;
+            /** Rec Day Yearly */
+            rec_day_yearly: number | null;
+            /** Rec Interval */
+            rec_interval: number | null;
         };
         /** EventReminderItem */
         EventReminderItem: {
@@ -5461,6 +5509,48 @@ export interface components {
             upcoming: components["schemas"]["StatsEventItemOut"][];
             /** Birthdays */
             birthdays: components["schemas"]["StatsEventItemOut"][];
+        };
+        /**
+         * EventTemplateItem
+         * @description Строка на странице «Шаблоны событий».
+         */
+        EventTemplateItem: {
+            /** Event Id */
+            event_id: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Category Emoji */
+            category_emoji: string | null;
+            /** Category Title */
+            category_title: string | null;
+            /** Freq */
+            freq: string | null;
+            /** By Weekday */
+            by_weekday: string | null;
+            /** Freq Label */
+            freq_label: string;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Next Date */
+            next_date: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Completion Mode
+             * @enum {string}
+             */
+            completion_mode: "end_of_day" | "at_event_end" | "manual";
+            /** Default Start Time */
+            default_start_time: string | null;
+            /** Default End Time */
+            default_end_time: string | null;
         };
         /** EventTotalsOut */
         EventTotalsOut: {
@@ -11409,7 +11499,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EventTemplateItem"][];
                 };
             };
         };
@@ -11431,7 +11521,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EventDetail"];
                 };
             };
             /** @description Validation Error */
@@ -11497,7 +11587,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["EventRecurrenceOut"];
                 };
             };
             /** @description Validation Error */

@@ -6,10 +6,12 @@ DELETE /api/v2/events/occurrences/{id}             — cancel occurrence
 POST   /api/v2/events/occurrences/{id}/duplicate   — duplicate occurrence
 POST   /api/v2/events/occurrences/{id}/reschedule  — reschedule a single occurrence
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.v2.deps import get_user_id
@@ -479,7 +481,29 @@ def _fmt_weekdays(by_weekday: str | None) -> str:
     return ", ".join(_WEEKDAY_NAMES_RU.get(p, p) for p in parts)
 
 
-@router.get("/event-templates")
+CompletionMode = Literal["end_of_day", "at_event_end", "manual"]
+
+
+class EventTemplateItem(BaseModel):
+    """Строка на странице «Шаблоны событий»."""
+    event_id: int
+    title: str
+    description: str | None
+    category_id: int | None
+    category_emoji: str | None
+    category_title: str | None
+    freq: str | None
+    by_weekday: str | None
+    freq_label: str
+    is_archived: bool
+    next_date: date | None
+    created_at: datetime
+    completion_mode: CompletionMode
+    default_start_time: str | None  # «ЧЧ:ММ»
+    default_end_time: str | None
+
+
+@router.get("/event-templates", response_model=list[EventTemplateItem])
 def list_event_templates(request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     events = (
@@ -504,19 +528,22 @@ def list_event_templates(request: Request, db: Session = Depends(get_db)):
         rows2 = db.query(RecurrenceRuleModel).filter(RecurrenceRuleModel.rule_id.in_(rule_ids)).all()
         rules = {r.rule_id: r for r in rows2}
 
+    # Ближайшая дата каждого события — одним запросом, не по запросу на событие
     today = today_local()
+    next_dates: dict[int, date] = dict(
+        db.query(EventOccurrenceModel.event_id, func.min(EventOccurrenceModel.start_date))
+        .filter(
+            EventOccurrenceModel.account_id == user_id,
+            EventOccurrenceModel.event_id.in_([ev.event_id for ev in events]),
+            EventOccurrenceModel.start_date >= today,
+            EventOccurrenceModel.is_cancelled == False,  # noqa: E712
+        )
+        .group_by(EventOccurrenceModel.event_id)
+        .all()
+    ) if events else {}
+
     result = []
     for ev in events:
-        next_occ = (
-            db.query(EventOccurrenceModel)
-            .filter(
-                EventOccurrenceModel.event_id == ev.event_id,
-                EventOccurrenceModel.start_date >= today,
-                EventOccurrenceModel.is_cancelled == False,  # noqa: E712
-            )
-            .order_by(EventOccurrenceModel.start_date.asc())
-            .first()
-        )
         cat = cats.get(ev.category_id) if ev.category_id else None
         rule = rules.get(ev.repeat_rule_id) if ev.repeat_rule_id else None
 
@@ -549,8 +576,8 @@ def list_event_templates(request: Request, db: Session = Depends(get_db)):
             "by_weekday": by_weekday_str,
             "freq_label": freq_label,
             "is_archived": not ev.is_active,
-            "next_date": str(next_occ.start_date) if next_occ else None,
-            "created_at": str(ev.created_at),
+            "next_date": next_dates.get(ev.event_id),
+            "created_at": ev.created_at,
             "completion_mode": ev.completion_mode,
             "default_start_time": ev.default_start_time.strftime("%H:%M") if ev.default_start_time else None,
             "default_end_time": ev.default_end_time.strftime("%H:%M") if ev.default_end_time else None,
@@ -571,7 +598,20 @@ class UpdateEventRequest(BaseModel):
     default_end_time: str | None = None    # "HH:MM" or "" to clear
 
 
-@router.get("/events/{event_id}")
+class EventDetail(BaseModel):
+    event_id: int
+    title: str
+    description: str | None
+    category_id: int | None
+    category_emoji: str | None
+    category_title: str | None
+    default_start_time: str | None  # «ЧЧ:ММ»
+    default_end_time: str | None
+    completion_mode: CompletionMode
+    is_active: bool
+
+
+@router.get("/events/{event_id}", response_model=EventDetail)
 def get_event(event_id: int, request: Request, db: Session = Depends(get_db)):
     user_id = get_user_id(request, db)
     ev = db.query(CalendarEventModel).filter_by(event_id=event_id, account_id=user_id).first()
@@ -619,7 +659,19 @@ def update_event(event_id: int, body: UpdateEventRequest, request: Request, db: 
 
 # ── Повторение события ───────────────────────────────────────────────────────
 
-@router.get("/events/{event_id}/recurrence")
+class EventRecurrenceOut(BaseModel):
+    """Повторение в терминах формы; всё None — событие не повторяется."""
+    freq: Literal["yearly", "monthly", "weekly", "interval", "daily"] | None
+    start_date_rule: date | None
+    until_date: date | None
+    rec_weekdays: str | None  # «MO,WE»
+    rec_day: int | None
+    rec_month: int | None
+    rec_day_yearly: int | None
+    rec_interval: int | None
+
+
+@router.get("/events/{event_id}/recurrence", response_model=EventRecurrenceOut)
 def get_event_recurrence(event_id: int, request: Request, db: Session = Depends(get_db)):
     """Текущее повторение в терминах формы — чтобы она открывалась заполненной."""
     user_id = get_user_id(request, db)

@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DateInput } from "@/components/primitives/DateInput";
 import { Select } from "@/components/ui/Select";
 import { api } from "@/lib/api";
+import type { Schemas } from "@/types/contract";
 
 /**
  * Правка повторения события.
@@ -22,13 +23,7 @@ import { api } from "@/lib/api";
  * датами, и менять расписание страшно.
  */
 
-interface Recurrence {
-  freq: string | null;
-  start_date_rule: string | null;
-  until_date: string | null;
-  rec_weekdays: string | null;
-  rec_interval: number | null;
-}
+type Recurrence = Schemas["EventRecurrenceOut"];
 
 const REPEAT_OPTIONS = [
   { value: "", label: "Не повторяется" },
