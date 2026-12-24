@@ -885,56 +885,6 @@
     }
    }
   },
-  "/api/v2/tasks/{task_id}/board-status": {
-   "post": {
-    "tags": [
-     "v2"
-    ],
-    "summary": "Update Board Status",
-    "operationId": "update_board_status_api_v2_tasks__task_id__board_status_post",
-    "parameters": [
-     {
-      "name": "task_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "integer",
-       "title": "Task Id"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/BoardStatusRequest"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {}
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/v2/task-presets": {
    "get": {
     "tags": [
@@ -12104,19 +12054,6 @@
      "ref_digits"
     ],
     "title": "BankRefOut"
-   },
-   "BoardStatusRequest": {
-    "properties": {
-     "board_status": {
-      "type": "string",
-      "title": "Board Status"
-     }
-    },
-    "type": "object",
-    "required": [
-     "board_status"
-    ],
-    "title": "BoardStatusRequest"
    },
    "BodyMetricCreate": {
     "properties": {

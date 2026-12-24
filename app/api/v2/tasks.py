@@ -4,7 +4,6 @@ GET  /api/v2/work-categories             — list work categories (for task moda
 POST /api/v2/tasks                       — create a task (once or recurring)
 POST /api/v2/tasks/{id}/complete         — complete a task
 POST /api/v2/tasks/{id}/archive          — archive a task
-POST /api/v2/tasks/{id}/board-status     — move task to kanban column
 GET  /api/v2/task-presets                — list user task presets
 GET  /api/v2/reminder-presets            — list user reminder time presets
 """
@@ -827,27 +826,6 @@ def duplicate_task(task_id: int, request: Request, db: Session = Depends(get_db)
     db.add(new_task)
     db.commit()
     return {"id": new_task.task_id}
-
-
-class BoardStatusRequest(BaseModel):
-    board_status: str
-
-
-@router.post("/tasks/{task_id}/board-status")
-def update_board_status(
-    task_id: int,
-    body: BoardStatusRequest,
-    request: Request,
-    db: Session = Depends(get_db),
-):
-    from fastapi import HTTPException
-    from app.application.projects import ChangeTaskBoardStatusUseCase, ProjectValidationError
-    user_id = get_user_id(request, db)
-    try:
-        ChangeTaskBoardStatusUseCase(db).execute(task_id, user_id, body.board_status)
-    except ProjectValidationError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    return {"ok": True}
 
 
 # --- Task Presets ---

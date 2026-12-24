@@ -62,24 +62,6 @@ class TestTaskAlwaysGetsADate:
         assert t.due_time is not None
         assert t.due_time.strftime("%H:%M") == "14:00"
 
-    def test_kanban_task_also_gets_a_date(self, db_session, sample_account_id):
-        """Канбан проекта зовёт тот же use case без даты — запрет и там."""
-        from app.application.projects import (
-            CreateProjectUseCase, CreateTaskInProjectUseCase,
-        )
-
-        project_id = CreateProjectUseCase(db_session).execute(
-            account_id=sample_account_id, title="Проект",
-        )
-        task_id = CreateTaskInProjectUseCase(db_session).execute(
-            account_id=sample_account_id,
-            project_id=project_id,
-            title="Задача в бэклоге",
-            board_status="backlog",
-        )
-        t = _task(db_session, task_id)
-        assert t.due_date == today_local()
-
 
 class TestOldUndatedTasksAreLeftAlone:
     def test_existing_undated_task_is_not_touched(self, db_session, sample_account_id):

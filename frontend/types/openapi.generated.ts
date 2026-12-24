@@ -291,23 +291,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/tasks/{task_id}/board-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Update Board Status */
-        post: operations["update_board_status_api_v2_tasks__task_id__board_status_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/task-presets": {
         parameters: {
             query?: never;
@@ -3995,11 +3978,6 @@ export interface components {
             ref_type: string;
             /** Ref Digits */
             ref_digits: string;
-        };
-        /** BoardStatusRequest */
-        BoardStatusRequest: {
-            /** Board Status */
-            board_status: string;
         };
         /** BodyMetricCreate */
         BodyMetricCreate: {
@@ -9335,41 +9313,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_board_status_api_v2_tasks__task_id__board_status_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BoardStatusRequest"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {
