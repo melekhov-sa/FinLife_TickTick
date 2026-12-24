@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from app.api.v2.dashboard import ShoppingItem
 from app.api.v2.deps import get_user_id
-from app.infrastructure.db.models import DigestModel
+from app.infrastructure.db.models import DigestModel, User
 from app.infrastructure.db.session import get_db
 from app.main import app
 from app.utils import clock
@@ -61,6 +61,10 @@ def test_shopping_price_is_a_number():
 class TestDigestListItem:
     @pytest.fixture()
     def digest(self, db_session):
+        # digests.account_id ссылается на users.id: на Postgres ключ проверяется.
+        if db_session.get(User, ACCT) is None:
+            db_session.add(User(id=ACCT, email="digest-contract@test.local"))
+            db_session.flush()
         d = DigestModel(
             account_id=ACCT, period_type="week", period_key="2026-W51",
             payload={"tasks": {"completed": 7}, "habits": {"completion_rate": 0.75}, "xp": {"gained": 40}},
