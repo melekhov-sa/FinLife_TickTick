@@ -23,7 +23,6 @@ httpx==0.28.1
 socksio==1.0.0  # socks5-прокси для Telegram при блокировке
 idna==3.22
 Mako==1.4.3
-Markdown==3.11.4
 MarkupSafe==3.0.3
 multidict==6.9.1
 packaging==26.0
