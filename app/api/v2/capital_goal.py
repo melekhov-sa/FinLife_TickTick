@@ -273,11 +273,20 @@ def get_capital_history(
     db: Session = Depends(get_db),
 ):
     """Капитал на конец дня ровным шагом до сегодня. Запросов к базе столько
-    же, сколько за 3 месяца: история считается одним проходом по ленте."""
+    же, сколько за 3 месяца: история считается одним проходом по ленте.
+
+    Считаем каждый день, а отдаём каждый step-й — плюс день максимума и
+    день минимума: их суммы подписаны на графике, и шаг не должен прятать
+    настоящий пик (иначе максимум за 3 года выходил меньше, чем за 3 месяца).
+    """
     if period not in HISTORY_PERIODS:
         raise HTTPException(400, "Период: 3m, 6m, 1y или 3y")
     span, step = HISTORY_PERIODS[period]
     today = today_local()
-    days = [today - timedelta(days=k * step) for k in range(span // step, -1, -1)]
-    values = capital_on_days(db, account_id, days, today)
-    return [CapitalPoint(date=d, value=float(values[d])) for d in days]
+    first = today - timedelta(days=(span // step) * step)
+    every_day = [first + timedelta(days=k) for k in range((today - first).days + 1)]
+    values = capital_on_days(db, account_id, every_day, today)
+    shown = {today - timedelta(days=k * step) for k in range(span // step + 1)}
+    shown.add(max(every_day, key=values.__getitem__))
+    shown.add(min(every_day, key=values.__getitem__))
+    return [CapitalPoint(date=d, value=float(values[d])) for d in sorted(shown)]

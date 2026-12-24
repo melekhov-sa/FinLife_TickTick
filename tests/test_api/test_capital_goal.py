@@ -386,6 +386,23 @@ class TestHistoryRange:
         assert hist[str(TODAY - timedelta(days=21))] == 104_000   # до расхода
         assert hist[str(TODAY - timedelta(days=201))] == 94_000   # до дохода
 
+    @pytest.mark.parametrize("period", ["1y", "3y"])
+    def test_sparse_periods_keep_true_peak_and_low(self, client, db, period):
+        """Шаг 3/7 дней не прячет пик и провал: их суммы подписаны на графике."""
+        _wallet(db, 1, 100_000)
+        _op_on(db, 1, "INCOME", 50_000, days_ago=10)   # пик в конце дня −10 …
+        _op_on(db, 2, "EXPENSE", 50_000, days_ago=9)   # … и сразу вниз
+        _op_on(db, 3, "EXPENSE", 30_000, days_ago=20)  # провал в конце дня −20 …
+        _op_on(db, 4, "INCOME", 30_000, days_ago=19)   # … и сразу вверх
+        hist = client.get(f"/api/v2/capital-goal/history?period={period}").json()
+        values = {p["date"]: p["value"] for p in hist}
+        assert values[str(TODAY - timedelta(days=10))] == 150_000
+        assert values[str(TODAY - timedelta(days=20))] == 70_000
+        assert max(values.values()) == 150_000
+        assert min(values.values()) == 70_000
+        dates = [p["date"] for p in hist]
+        assert dates == sorted(dates) and len(set(dates)) == len(dates)
+
     def test_default_is_three_months(self, client, db):
         _wallet(db, 1, 100)
         assert len(client.get("/api/v2/capital-goal/history").json()) == 91

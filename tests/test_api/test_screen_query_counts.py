@@ -215,7 +215,8 @@ def test_capital_history_query_count_does_not_grow_with_period(db_session):
     long, points = _selects(db_session, lambda: capital_goal.get_capital_history(
         period="3y", account_id=ACCT, db=db_session))
     assert long == short, f"запросов стало {long} вместо {short}"
-    assert len(points) == 157
+    # раз в неделю за 3 года — 157 точек, плюс дни пика и провала, если они между шагами
+    assert 157 <= len(points) <= 159
 
 
 # ── Списки: число позиций в каждом ────────────────────────────────────────

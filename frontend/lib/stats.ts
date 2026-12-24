@@ -95,6 +95,34 @@ export function goalPlacement(values: number[], goal: number): "in" | "above" | 
   return "in";
 }
 
+/**
+ * Где по высоте линия меняет цвет с «выше цели» на «ниже»: доля от верха
+ * (top — наибольшее значение, bottom — наименьшее). 0 — вся линия ниже
+ * цели, 1 — вся выше; у ровной линии — 0 или 1 (на уровне цели — «выше»).
+ */
+export function splitOffset(top: number, bottom: number, goal: number): number {
+  if (top <= bottom) return top >= goal ? 1 : 0;
+  return Math.min(1, Math.max(0, (top - goal) / (top - bottom)));
+}
+
+/** Индексы максимума и минимума (первые вхождения); у ровной линии — null. */
+export function extremeIndexes(values: number[]): { max: number; min: number } | null {
+  if (values.length < 2) return null;
+  let max = 0;
+  let min = 0;
+  values.forEach((v, i) => {
+    if (v > values[max]) max = i;
+    if (v < values[min]) min = i;
+  });
+  return values[max] === values[min] ? null : { max, min };
+}
+
+/** Выравнивание подписи точки: у краёв графика — внутрь, чтобы не обрезалась. */
+export function labelAnchor(index: number, count: number): "start" | "middle" | "end" {
+  const pos = count > 1 ? index / (count - 1) : 0.5;
+  return pos < 0.15 ? "start" : pos > 0.85 ? "end" : "middle";
+}
+
 /** Ширина оси Y под самую длинную подпись (шрифт 10,5px). */
 export function axisWidth(labels: string[]): number {
   const longest = Math.max(0, ...labels.map((l) => l.length));

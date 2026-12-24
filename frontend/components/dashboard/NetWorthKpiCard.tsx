@@ -5,7 +5,8 @@
  *
  *   • крупно — капитал сейчас и его изменение за день / неделю / месяц;
  *   • график за месяц, 3 месяца, полгода, год или 3 года (выбор
- *     запоминается); с целью — её пунктир и «выше/ниже цели» в подсказке;
+ *     запоминается); максимум и минимум отмечены суммами; с целью — её
+ *     пунктир, линия зелёная выше цели и красная ниже;
  *   • если поставлена цель — доля пройденного пути от старта к цели
  *     (бывает меньше нуля и больше 100 %), то же изменение в пунктах
  *     прогресса и прогноз по темпу последних трёх месяцев.
@@ -20,7 +21,7 @@ import { Check, ChevronRight, Pencil, Target, TriangleAlert } from "lucide-react
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/primitives/Button";
 import { Switch } from "@/components/primitives/Switch";
-import { CHART_PALETTE } from "@/components/primitives/charts/chart-tokens";
+import { CHART_GOAL, CHART_PALETTE } from "@/components/primitives/charts/chart-tokens";
 import { DeltaChip, Legend, toneColor } from "@/components/stats/StatsBlocks";
 import {
   isLongRange, useCapitalGoal, useCapitalHistory, useDeleteCapitalGoal, useSetCapitalGoal,
@@ -37,7 +38,7 @@ import { todayISO } from "@/lib/utils";
 // после карточки: иначе вся главная ждала бы эту библиотеку при открытии.
 const CapitalChart = dynamic(
   () => import("@/components/stats/StatsCharts").then((m) => m.CapitalChart),
-  { ssr: false, loading: () => <div style={{ height: 64 }} aria-hidden /> },
+  { ssr: false, loading: () => <div className="h-full" aria-hidden /> },
 );
 const SERIES_MAIN = CHART_PALETTE[0];
 
@@ -134,15 +135,20 @@ export function NetWorthKpiCard() {
 
       {points.length >= 2 && (
         <div className="mt-1 -mx-1 transition-opacity" style={{ opacity: chartStale ? 0.5 : 1 }}>
-          <CapitalChart
-            points={points}
-            format={(v) => formatRub(v)}
-            axisFormat={formatRubShort}
-            dateLabel={longDate}
-            height={64}
-            compact
-            goal={goal?.target_amount}
-          />
+          {/* Высота — классами: на телефоне ниже, на компьютере выше. Сверху и
+              снизу внутри — место под суммы максимума и минимума. */}
+          <div className="h-[128px] md:h-[168px]">
+            <CapitalChart
+              points={points}
+              format={(v) => formatRub(v)}
+              axisFormat={formatRubShort}
+              dateLabel={longDate}
+              height="100%"
+              compact
+              extremes
+              goal={goal?.target_amount}
+            />
+          </div>
           {goal && <GoalLegend points={points} target={goal.target_amount} />}
         </div>
       )}
@@ -165,13 +171,19 @@ export function NetWorthKpiCard() {
   );
 }
 
-/** Подпись к пунктиру цели; если цель далеко за краем графика — где она. */
+/** Подпись: какие цвета есть на линии и пунктир цели (если цель за краем графика — где она). */
 function GoalLegend({ points, target }: { points: { value: number }[]; target: number }) {
-  const place = goalPlacement(points.map((p) => p.value), target);
+  const values = points.map((p) => p.value);
+  const place = goalPlacement(values, target);
   const where = place === "above" ? " — выше графика" : place === "below" ? " — ниже графика" : "";
+  const items = [
+    ...(values.some((v) => v >= target) ? [{ label: "выше цели", color: CHART_GOAL.above, line: true }] : []),
+    ...(values.some((v) => v < target) ? [{ label: "ниже цели", color: CHART_GOAL.below, line: true }] : []),
+    { label: `цель ${formatRub(target)}${where}`, color: "var(--t-muted)", dashed: true },
+  ];
   return (
     <div className="mt-1 px-1">
-      <Legend items={[{ label: `цель ${formatRub(target)}${where}`, color: "var(--t-muted)", dashed: true }]} />
+      <Legend items={items} />
     </div>
   );
 }

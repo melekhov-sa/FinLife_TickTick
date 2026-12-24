@@ -303,6 +303,9 @@
   --color-income:  #4ADE80;
   --color-expense: #F87171;
   --color-transfer: #60A5FA;
+  /* График капитала: выше цели / ниже цели (chart-tokens CHART_GOAL). */
+  --chart-good: #2DB97C;
+  --chart-bad:  #B5413F;
 
   /* Semantic palette — dark mode */
   --c-success-bg:   rgba(16,185,129,.12);

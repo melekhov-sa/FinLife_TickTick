@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  axisWidth, bucketTitle, changeTone, compareLabel, goalPlacement, niceTicks, formatPct, formatPp, formatRub, formatRubShort, heatmapWeeks, rubAxisFormatter,
+  axisWidth, bucketTitle, changeTone, compareLabel, extremeIndexes, goalPlacement, labelAnchor, niceTicks, splitOffset, formatPct, formatPp, formatRub, formatRubShort, heatmapWeeks, rubAxisFormatter,
   byMonth, longDate, monthYear, parseAmount, parseISODate, pctChange, plural, progressBar, shortDate,
 } from "@/lib/stats";
 
@@ -209,5 +209,39 @@ describe("goalPlacement — линия цели на графике капита
   });
   it("нет точек — нечего показывать", () => {
     expect(goalPlacement([], 1000)).toBeNull();
+  });
+});
+
+describe("splitOffset — где линия меняет цвет на уровне цели", () => {
+  it("доля высоты от верха", () => {
+    expect(splitOffset(100, 0, 75)).toBe(0.25);
+    expect(splitOffset(35000, -35000, 0)).toBe(0.5);
+  });
+  it("цель за краем — один цвет на всю линию", () => {
+    expect(splitOffset(100, 0, 500)).toBe(0); // всё ниже цели
+    expect(splitOffset(100, 0, -500)).toBe(1); // всё выше цели
+  });
+  it("ровная линия: выше или на уровне цели — 1, ниже — 0", () => {
+    expect(splitOffset(50, 50, 50)).toBe(1);
+    expect(splitOffset(50, 50, 60)).toBe(0);
+  });
+});
+
+describe("extremeIndexes — максимум и минимум на графике", () => {
+  it("первое вхождение каждого", () => {
+    expect(extremeIndexes([5, 9, 1, 9, 1])).toEqual({ max: 1, min: 2 });
+  });
+  it("ровная линия или одна точка — отмечать нечего", () => {
+    expect(extremeIndexes([3, 3, 3])).toBeNull();
+    expect(extremeIndexes([3])).toBeNull();
+    expect(extremeIndexes([])).toBeNull();
+  });
+});
+
+describe("labelAnchor — подпись не вылезает за край", () => {
+  it("у левого края — вправо, у правого — влево, иначе по центру", () => {
+    expect(labelAnchor(0, 91)).toBe("start");
+    expect(labelAnchor(90, 91)).toBe("end");
+    expect(labelAnchor(45, 91)).toBe("middle");
   });
 });

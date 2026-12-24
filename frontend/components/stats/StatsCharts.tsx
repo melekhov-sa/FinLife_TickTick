@@ -19,6 +19,7 @@ import {
   ComposedChart,
   Line,
   LineChart,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -27,10 +28,13 @@ import {
 } from "recharts";
 import {
   CHART_AXIS,
+  CHART_GOAL,
   CHART_PALETTE,
   CHART_TOOLTIP_STYLE,
 } from "@/components/primitives/charts/chart-tokens";
-import { axisWidth, formatRubShort, goalPlacement, niceTicks, rubAxisFormatter } from "@/lib/stats";
+import {
+  axisWidth, extremeIndexes, formatRubShort, goalPlacement, labelAnchor, niceTicks, rubAxisFormatter, splitOffset,
+} from "@/lib/stats";
 
 /** Подписи оси: короткие рубли подбирают точность, чтобы деления не слились. */
 function axisText(ticks: number[], axisFormat: ((v: number) => string) | undefined, format: (v: number) => string) {
@@ -260,35 +264,81 @@ export function CapitalChart({
   height = 180,
   compact = false,
   goal = null,
+  extremes = false,
 }: {
   points: { date: string; value: number }[];
   format: (v: number) => string;
   axisFormat?: (v: number) => string;
   dateLabel: (iso: string) => string;
-  height?: number;
+  /** Пиксели или "100%" — тогда высоту задаёт обёртка. */
+  height?: number | string;
   /** Без осей — спарклайн для карточки. */
   compact?: boolean;
-  /** Цель по капиталу: пунктир на графике (если не слишком далеко) и «выше/ниже цели» в подсказке. */
+  /**
+   * Цель по капиталу: линия зелёная выше цели и красная ниже, пунктир на
+   * уровне цели (если не слишком далеко — тогда заливка от линии до него),
+   * «выше/ниже цели на» в подсказке.
+   */
   goal?: number | null;
+  /** Отметить максимум и минимум точками с суммами. */
+  extremes?: boolean;
 }) {
   const gid = useId().replace(/:/g, "");
   const values = points.map((p) => p.value);
+  const dataMax = Math.max(...values);
+  const dataMin = Math.min(...values);
   const showGoal = goal != null && goalPlacement(values, goal) === "in";
-  const min = Math.min(...values, ...(showGoal ? [goal] : []));
-  const max = Math.max(...values, ...(showGoal ? [goal] : []));
+  const min = Math.min(dataMin, ...(showGoal ? [goal] : []));
+  const max = Math.max(dataMax, ...(showGoal ? [goal] : []));
   // В карточке осей нет, и ноль рядом с пунктиром цели читался бы как вторая цель.
   const crossesZero = min < 0 && max > 0 && !(compact && showGoal);
   const ticks = niceTicks(min, max);
   const tickText = axisText(ticks, axisFormat, format);
+  const colorFor = (v: number) => (goal == null ? SERIES_MAIN : v >= goal ? CHART_GOAL.above : CHART_GOAL.below);
+
+  // Цвет линии по цели — градиент с резкой границей на её уровне. Градиент
+  // меряется по рамке самой линии (от максимума до минимума), отсюда доля.
+  // Если вся линия по одну сторону — сплошной цвет: у ровной линии рамка
+  // нулевой высоты, и градиент по ней не рисуется вовсе.
+  const lineSplit = goal == null ? null : splitOffset(dataMax, dataMin, goal);
+  const lineSolid = lineSplit === null || lineSplit === 0 || lineSplit === 1;
+  const stroke = goal == null ? SERIES_MAIN
+    : lineSolid ? (lineSplit === 1 ? CHART_GOAL.above : CHART_GOAL.below)
+    : `url(#cap-line-${gid})`;
+  // Заливка при видимой цели — от линии до пунктира: рамка тогда от
+  // max(данные, цель) до min(данные, цель).
+  const fillSplit = showGoal ? splitOffset(max, min, goal) : null;
+  const fillColor = lineSolid ? stroke : SERIES_MAIN;
+  const ext = extremes ? extremeIndexes(values) : null;
+  const margin = compact
+    ? ext ? { top: 18, right: 2, left: 2, bottom: 18 } : { top: 4, right: 2, left: 2, bottom: 2 }
+    : { top: 8, right: 8, left: 0, bottom: 0 };
+
   return (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={points} margin={compact ? { top: 4, right: 2, left: 2, bottom: 2 } : { top: 8, right: 8, left: 0, bottom: 0 }}>
+        <AreaChart data={points} margin={margin}>
           <defs>
-            <linearGradient id={`cap-${gid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={SERIES_MAIN} stopOpacity={0.22} />
-              <stop offset="100%" stopColor={SERIES_MAIN} stopOpacity={0} />
-            </linearGradient>
+            {lineSplit !== null && !lineSolid && (
+              <linearGradient id={`cap-line-${gid}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset={lineSplit} stopColor={CHART_GOAL.above} />
+                <stop offset={lineSplit} stopColor={CHART_GOAL.below} />
+              </linearGradient>
+            )}
+            {fillSplit !== null ? (
+              // Ярче всего — дальше всего от цели, у самой цели почти прозрачно.
+              <linearGradient id={`cap-${gid}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset={0} stopColor={CHART_GOAL.above} stopOpacity={0.26} />
+                <stop offset={fillSplit} stopColor={CHART_GOAL.above} stopOpacity={0.04} />
+                <stop offset={fillSplit} stopColor={CHART_GOAL.below} stopOpacity={0.04} />
+                <stop offset={1} stopColor={CHART_GOAL.below} stopOpacity={0.26} />
+              </linearGradient>
+            ) : (
+              <linearGradient id={`cap-${gid}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={fillColor} stopOpacity={0.22} />
+                <stop offset="100%" stopColor={fillColor} stopOpacity={0} />
+              </linearGradient>
+            )}
           </defs>
           {!compact && <CartesianGrid {...GRID} vertical={false} />}
           <XAxis
@@ -321,7 +371,7 @@ export function CapitalChart({
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const p = payload[0].payload as { date: string; value: number };
-              const rows: TipRow[] = [{ label: "Капитал", value: format(p.value), color: SERIES_MAIN }];
+              const rows: TipRow[] = [{ label: "Капитал", value: format(p.value), color: colorFor(p.value) }];
               if (goal != null) {
                 const diff = p.value - goal;
                 rows.push({ label: diff >= 0 ? "Выше цели на" : "Ниже цели на", value: format(Math.abs(diff)) });
@@ -332,15 +382,59 @@ export function CapitalChart({
           <Area
             dataKey="value"
             type="monotone"
-            stroke={SERIES_MAIN}
+            stroke={stroke}
             strokeWidth={2}
             fill={`url(#cap-${gid})`}
+            baseValue={showGoal ? goal : undefined}
             isAnimationActive={false}
-            activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--app-sheet-bg)" }}
+            activeDot={(d) => (
+              <circle cx={d.cx} cy={d.cy} r={4} fill={colorFor(Number(d.value))} stroke="var(--app-sheet-bg)" strokeWidth={2} />
+            )}
           />
+          {ext && ([["max", ext.max], ["min", ext.min]] as const).map(([kind, i]) => (
+            <ReferenceDot
+              key={kind}
+              x={points[i].date}
+              y={points[i].value}
+              ifOverflow="visible"
+              shape={(d) => (
+                <ExtremeMark
+                  cx={Number(d.cx)}
+                  cy={Number(d.cy)}
+                  color={colorFor(points[i].value)}
+                  text={format(points[i].value)}
+                  above={kind === "max"}
+                  anchor={labelAnchor(i, points.length)}
+                />
+              )}
+            />
+          ))}
         </AreaChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+/** Точка максимума/минимума и сумма над ней (под ней — у минимума). */
+function ExtremeMark({ cx, cy, color, text, above, anchor }: {
+  cx: number; cy: number; color: string; text: string; above: boolean; anchor: "start" | "middle" | "end";
+}) {
+  const dx = anchor === "start" ? -3 : anchor === "end" ? 3 : 0;
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={3.5} fill={color} stroke="var(--app-sheet-bg)" strokeWidth={1.5} />
+      <text
+        x={cx + dx}
+        y={above ? cy - 7 : cy + 14}
+        textAnchor={anchor}
+        fontSize={10.5}
+        fontWeight={600}
+        fill="var(--t-muted)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {text}
+      </text>
+    </g>
   );
 }
 

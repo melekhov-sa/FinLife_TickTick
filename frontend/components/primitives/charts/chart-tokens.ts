@@ -34,6 +34,17 @@ export const CHART_PAIR = {
   warning: "#D4872A",
 } as const;
 
+/**
+ * Капитал относительно цели: выше — зелёный, ниже — красный. Не пара
+ * «доход/расход»: та для дальтоников почти сливается (ΔE 1,3). Здесь
+ * зелёный светлее красного — различимы и при дальтонизме (ΔE ≥ 12),
+ * контраст с фоном ≥ 3:1; в тёмных темах — свои значения (globals.css, .dark).
+ */
+export const CHART_GOAL = {
+  above: "var(--chart-good, #20A067)",
+  below: "var(--chart-bad, #A62F33)",
+} as const;
+
 /** Цвет для серии по индексу (с циклом). */
 export function seriesColor(index: number): string {
   return CHART_PALETTE[index % CHART_PALETTE.length];
