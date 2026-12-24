@@ -79,6 +79,22 @@ export function niceTicks(min: number, max: number, count = 4, integer = false):
   return out;
 }
 
+/**
+ * Где линия цели относительно графика капитала. "in" — рисуем её, раздвинув
+ * шкалу; так делаем, только если цель не дальше от данных, чем их размах
+ * (у ровной линии запас — 5 % значения). Иначе график сплющился бы в
+ * полоску — тогда "above"/"below": линию не рисуем, пишем словами.
+ */
+export function goalPlacement(values: number[], goal: number): "in" | "above" | "below" | null {
+  if (values.length === 0) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const reach = Math.max(max - min, Math.abs(max) * 0.05, 1);
+  if (goal > max + reach) return "above";
+  if (goal < min - reach) return "below";
+  return "in";
+}
+
 /** Ширина оси Y под самую длинную подпись (шрифт 10,5px). */
 export function axisWidth(labels: string[]): number {
   const longest = Math.max(0, ...labels.map((l) => l.length));

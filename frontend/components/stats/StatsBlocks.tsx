@@ -133,3 +133,32 @@ export function changeChip(
   const direction = Math.abs(pct) < 1 ? "flat" : pct > 0 ? "up" : "down";
   return <DeltaChip text={format(pct)} tone={tone} direction={direction} />;
 }
+
+// ── Легенда графика (без recharts: её грузит и главная) ────────────────────
+
+/** line — значок-линия (серия-линия рядом со столбиками), dashed — пунктир (линия цели). */
+export function Legend({ items }: { items: { label: string; color: string; line?: boolean; dashed?: boolean }[] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" style={{ fontSize: 11.5, color: "var(--t-muted)" }}>
+      {items.map((it) => {
+        const asLine = it.line || it.dashed;
+        return (
+          <span key={it.label} className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              style={{
+                width: it.dashed ? 14 : 12,
+                height: asLine ? 0 : 8,
+                borderRadius: asLine ? 0 : 2,
+                background: asLine ? "transparent" : it.color,
+                borderTop: asLine ? `2px ${it.dashed ? "dashed" : "solid"} ${it.color}` : undefined,
+                display: "inline-block",
+              }}
+            />
+            {it.label}
+          </span>
+        );
+      })}
+    </div>
+  );
+}

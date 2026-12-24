@@ -18,14 +18,23 @@ export function useCapitalGoal() {
   });
 }
 
-/** Период графика на карточке капитала. «3m» приходит вместе с карточкой. */
-export type CapitalRange = "3m" | "6m" | "1y" | "3y";
+/**
+ * Период графика на карточке капитала. 1 и 3 месяца — из истории, что
+ * приходит вместе с карточкой (90 дней); длинные — отдельным запросом.
+ */
+export type CapitalRange = "1m" | "3m" | LongCapitalRange;
+export type LongCapitalRange = "6m" | "1y" | "3y";
 
-export function useCapitalHistory(period: CapitalRange, enabled: boolean) {
+export function isLongRange(r: CapitalRange): r is LongCapitalRange {
+  return r === "6m" || r === "1y" || r === "3y";
+}
+
+/** История за длинный период; null — не запрашивать. */
+export function useCapitalHistory(period: LongCapitalRange | null) {
   return useQuery<CapitalPoint[]>({
     queryKey: [...KEY, "history", period],
     queryFn: () => api.get<CapitalPoint[]>(`/api/v2/capital-goal/history?period=${period}`),
-    enabled,
+    enabled: period !== null,
     staleTime: 5 * 60_000,
     // Пока грузится новый период, на графике остаётся прежний.
     placeholderData: keepPreviousData,

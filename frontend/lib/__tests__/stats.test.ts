@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  axisWidth, bucketTitle, changeTone, compareLabel, niceTicks, formatPct, formatPp, formatRub, formatRubShort, heatmapWeeks, rubAxisFormatter,
+  axisWidth, bucketTitle, changeTone, compareLabel, goalPlacement, niceTicks, formatPct, formatPp, formatRub, formatRubShort, heatmapWeeks, rubAxisFormatter,
   byMonth, longDate, monthYear, parseAmount, parseISODate, pctChange, plural, progressBar, shortDate,
 } from "@/lib/stats";
 
@@ -188,5 +188,26 @@ describe("compareLabel — с чем сравниваем", () => {
   it("прошлый период — целиком", () => {
     expect(compareLabel({ ...base, is_current: false, to: "2026-11-30", prev_start: "2026-10-01", prev_to: "2026-10-31" }))
       .toBe("Сравнение: ноябрь 2026");
+  });
+});
+
+describe("goalPlacement — линия цели на графике капитала", () => {
+  it("цель среди значений — рисуем", () => {
+    expect(goalPlacement([-35000, 35000, -31000], 1000)).toBe("in");
+  });
+  it("рядом с краем (не дальше размаха) — рисуем, график растянется", () => {
+    expect(goalPlacement([-32000, -29000], -27000)).toBe("in");
+    expect(goalPlacement([-32000, -29000], -35000)).toBe("in");
+  });
+  it("далеко — не рисуем, иначе линия капитала сплющится в полоску", () => {
+    expect(goalPlacement([-32000, -29000], 1000)).toBe("above");
+    expect(goalPlacement([100000, 120000], 10000)).toBe("below");
+  });
+  it("ровная линия: запас — 5 % от значения", () => {
+    expect(goalPlacement([30000, 30000], 31000)).toBe("in");
+    expect(goalPlacement([30000, 30000], 1000)).toBe("below");
+  });
+  it("нет точек — нечего показывать", () => {
+    expect(goalPlacement([], 1000)).toBeNull();
   });
 });

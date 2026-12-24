@@ -30,7 +30,7 @@ import {
   CHART_PALETTE,
   CHART_TOOLTIP_STYLE,
 } from "@/components/primitives/charts/chart-tokens";
-import { axisWidth, formatRubShort, niceTicks, rubAxisFormatter } from "@/lib/stats";
+import { axisWidth, formatRubShort, goalPlacement, niceTicks, rubAxisFormatter } from "@/lib/stats";
 
 /** Подписи оси: короткие рубли подбирают точность, чтобы деления не слились. */
 function axisText(ticks: number[], axisFormat: ((v: number) => string) | undefined, format: (v: number) => string) {
@@ -75,28 +75,8 @@ function TipBox({ title, rows }: { title: ReactNode; rows: TipRow[] }) {
 
 // ── Легенда ──────────────────────────────────────────────────────────────────
 
-export function Legend({ items }: { items: { label: string; color: string; dashed?: boolean }[] }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" style={{ fontSize: 11.5, color: "var(--t-muted)" }}>
-      {items.map((it) => (
-        <span key={it.label} className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden
-            style={{
-              width: 12,
-              height: it.dashed ? 0 : 8,
-              borderRadius: 2,
-              background: it.dashed ? "transparent" : it.color,
-              borderTop: it.dashed ? `2px solid ${it.color}` : undefined,
-              display: "inline-block",
-            }}
-          />
-          {it.label}
-        </span>
-      ))}
-    </div>
-  );
-}
+// Легенда живёт в StatsBlocks: там нет recharts, её берёт и карточка капитала.
+export { Legend } from "./StatsBlocks";
 
 // ── Столбики (одна серия, по желанию — линия второй серии) ──────────────────
 
@@ -279,6 +259,7 @@ export function CapitalChart({
   dateLabel,
   height = 180,
   compact = false,
+  goal = null,
 }: {
   points: { date: string; value: number }[];
   format: (v: number) => string;
@@ -287,12 +268,16 @@ export function CapitalChart({
   height?: number;
   /** Без осей — спарклайн для карточки. */
   compact?: boolean;
+  /** Цель по капиталу: пунктир на графике (если не слишком далеко) и «выше/ниже цели» в подсказке. */
+  goal?: number | null;
 }) {
   const gid = useId().replace(/:/g, "");
   const values = points.map((p) => p.value);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const crossesZero = min < 0 && max > 0;
+  const showGoal = goal != null && goalPlacement(values, goal) === "in";
+  const min = Math.min(...values, ...(showGoal ? [goal] : []));
+  const max = Math.max(...values, ...(showGoal ? [goal] : []));
+  // В карточке осей нет, и ноль рядом с пунктиром цели читался бы как вторая цель.
+  const crossesZero = min < 0 && max > 0 && !(compact && showGoal);
   const ticks = niceTicks(min, max);
   const tickText = axisText(ticks, axisFormat, format);
   return (
@@ -328,12 +313,20 @@ export function CapitalChart({
             tickFormatter={(v) => tickText(Number(v))}
           />
           {crossesZero && <ReferenceLine y={0} stroke="var(--t-faint)" strokeOpacity={0.6} />}
+          {showGoal && (
+            <ReferenceLine y={goal} stroke="var(--t-muted)" strokeWidth={1.5} strokeDasharray="5 4" />
+          )}
           <Tooltip
             cursor={{ stroke: "var(--t-faint)", strokeWidth: 1 }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const p = payload[0].payload as { date: string; value: number };
-              return <TipBox title={dateLabel(p.date)} rows={[{ label: "Капитал", value: format(p.value), color: SERIES_MAIN }]} />;
+              const rows: TipRow[] = [{ label: "Капитал", value: format(p.value), color: SERIES_MAIN }];
+              if (goal != null) {
+                const diff = p.value - goal;
+                rows.push({ label: diff >= 0 ? "Выше цели на" : "Ниже цели на", value: format(Math.abs(diff)) });
+              }
+              return <TipBox title={dateLabel(p.date)} rows={rows} />;
             }}
           />
           <Area

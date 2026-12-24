@@ -176,7 +176,7 @@ export function MoneyTab({ data }: { data: MoneyStats }) {
             />
             {period.kind !== "month" && (
               <div className="mt-2">
-                <Legend items={[{ label: "Расходы", color: EXPENSE }, { label: "Доходы", color: INCOME, dashed: true }]} />
+                <Legend items={[{ label: "Расходы", color: EXPENSE }, { label: "Доходы", color: INCOME, line: true }]} />
               </div>
             )}
             <ChartTable

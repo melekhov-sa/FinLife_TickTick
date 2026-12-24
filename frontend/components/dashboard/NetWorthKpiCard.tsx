@@ -4,7 +4,8 @@
  * Главный показатель на дашборде — чистый капитал (активы минус долги).
  *
  *   • крупно — капитал сейчас и его изменение за день / неделю / месяц;
- *   • график за 3 месяца, полгода, год или 3 года (выбор запоминается);
+ *   • график за месяц, 3 месяца, полгода, год или 3 года (выбор
+ *     запоминается); с целью — её пунктир и «выше/ниже цели» в подсказке;
  *   • если поставлена цель — доля пройденного пути от старта к цели
  *     (бывает меньше нуля и больше 100 %), то же изменение в пунктах
  *     прогресса и прогноз по темпу последних трёх месяцев.
@@ -20,14 +21,14 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/primitives/Button";
 import { Switch } from "@/components/primitives/Switch";
 import { CHART_PALETTE } from "@/components/primitives/charts/chart-tokens";
-import { DeltaChip, toneColor } from "@/components/stats/StatsBlocks";
+import { DeltaChip, Legend, toneColor } from "@/components/stats/StatsBlocks";
 import {
-  useCapitalGoal, useCapitalHistory, useDeleteCapitalGoal, useSetCapitalGoal,
+  isLongRange, useCapitalGoal, useCapitalHistory, useDeleteCapitalGoal, useSetCapitalGoal,
   type CapitalGoalState, type CapitalRange,
 } from "@/hooks/useCapitalGoal";
 import { errorMessage } from "@/lib/formErrors";
 import {
-  formatPct, formatPp, formatRub, formatRubShort, byMonth, longDate, parseAmount, progressBar,
+  formatPct, formatPp, formatRub, formatRubShort, byMonth, goalPlacement, longDate, parseAmount, progressBar,
   type Tone,
 } from "@/lib/stats";
 import { todayISO } from "@/lib/utils";
@@ -47,6 +48,7 @@ const fieldStyle = {
 } as const;
 
 const RANGES: { id: CapitalRange; label: string }[] = [
+  { id: "1m", label: "1 мес" },
   { id: "3m", label: "3 мес" },
   { id: "6m", label: "Полгода" },
   { id: "1y", label: "Год" },
@@ -72,14 +74,16 @@ export function NetWorthKpiCard() {
   const { data, isLoading } = useCapitalGoal();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [range, setRange] = useState<CapitalRange>(readRange);
-  // 3 месяца приходят вместе с карточкой; длинные периоды — отдельным запросом.
-  const longHistory = useCapitalHistory(range, range !== "3m");
+  // 1 и 3 месяца приходят вместе с карточкой; длинные периоды — отдельным запросом.
+  const longHistory = useCapitalHistory(isLongRange(range) ? range : null);
 
   if (isLoading || !data) return null;
   const goal = data.goal;
   const history = data.history ?? [];
-  const points = range === "3m" ? history : (longHistory.data ?? history);
-  const chartStale = range !== "3m" && (longHistory.isPlaceholderData || !longHistory.data);
+  const points = range === "1m"
+    ? history.slice(-31) // 30 дней назад и сегодня
+    : isLongRange(range) ? (longHistory.data ?? history) : history;
+  const chartStale = isLongRange(range) && (longHistory.isPlaceholderData || !longHistory.data);
 
   const pickRange = (r: CapitalRange) => {
     setRange(r);
@@ -137,7 +141,9 @@ export function NetWorthKpiCard() {
             dateLabel={longDate}
             height={64}
             compact
+            goal={goal?.target_amount}
           />
+          {goal && <GoalLegend points={points} target={goal.target_amount} />}
         </div>
       )}
 
@@ -155,6 +161,17 @@ export function NetWorthKpiCard() {
       )}
 
       <GoalSheet open={sheetOpen} onClose={() => setSheetOpen(false)} data={data} />
+    </div>
+  );
+}
+
+/** Подпись к пунктиру цели; если цель далеко за краем графика — где она. */
+function GoalLegend({ points, target }: { points: { value: number }[]; target: number }) {
+  const place = goalPlacement(points.map((p) => p.value), target);
+  const where = place === "above" ? " — выше графика" : place === "below" ? " — ниже графика" : "";
+  return (
+    <div className="mt-1 px-1">
+      <Legend items={[{ label: `цель ${formatRub(target)}${where}`, color: "var(--t-muted)", dashed: true }]} />
     </div>
   );
 }

@@ -83,7 +83,7 @@ export function TasksTab({ data }: { data: TaskStats }) {
             lineColor={SERIES_PREV}
           />
           <div className="mt-2">
-            <Legend items={[{ label: "Выполнено", color: SERIES_MAIN }, { label: "Добавлено", color: SERIES_PREV, dashed: true }]} />
+            <Legend items={[{ label: "Выполнено", color: SERIES_MAIN }, { label: "Добавлено", color: SERIES_PREV, line: true }]} />
           </div>
           <p className="mt-1.5 text-[11.5px]" style={{ color: "var(--t-muted)" }}>
             За период добавлено {t.created}, закрыто {t.done}
