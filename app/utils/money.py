@@ -42,6 +42,3 @@ def format_money(amount, currency: str = "RUB", decimals: int = 0) -> str:
     return f"{formatted} {currency_label(currency)}"
 
 
-def format_money2(amount, currency: str = "RUB") -> str:
-    """Формат с 2 знаками после запятой (для балансов кошельков)."""
-    return format_money(amount, currency, decimals=2)

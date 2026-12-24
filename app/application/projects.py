@@ -460,18 +460,6 @@ class AddTagToTaskUseCase:
         self.db.commit()
 
 
-class RemoveTagFromTaskUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-
-    def execute(self, task_id: int, project_tag_id: int, project_id: int, account_id: int) -> None:
-        self.db.query(TaskProjectTagModel).filter(
-            TaskProjectTagModel.task_id == task_id,
-            TaskProjectTagModel.project_tag_id == project_tag_id,
-        ).delete()
-        self.db.commit()
-
-
 # ── Read Service ──
 
 class ProjectReadService:

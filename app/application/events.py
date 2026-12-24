@@ -1,5 +1,4 @@
 """Event use cases - calendar events, occurrences, reminders, filter presets"""
-import json
 from datetime import date, time, datetime, timedelta
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, and_, Integer
@@ -8,7 +7,7 @@ from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import (
     CalendarEventModel, EventOccurrenceModel,
     EventReminderModel, EventDefaultReminderModel,
-    EventFilterPresetModel, EventLog,
+    EventLog,
 )
 from app.domain.event import CalendarEvent
 from app.domain.event_occurrence import EventOccurrenceEvent
@@ -403,30 +402,6 @@ class CreateEventOccurrenceUseCase:
             EventsProjector(self.db).run(account_id, event_types=["event_reminder_created"])
 
 
-
-class UpdateEventOccurrenceUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, occurrence_id: int, account_id: int, actor_user_id: int | None = None, **changes) -> None:
-        occ = self.db.query(EventOccurrenceModel).filter(
-            EventOccurrenceModel.id == occurrence_id,
-            EventOccurrenceModel.account_id == account_id,
-        ).first()
-        if not occ:
-            raise EventValidationError(f"Occurrence #{occurrence_id} не найден")
-
-        payload = EventOccurrenceEvent.update(occurrence_id, **changes)
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="event_occurrence_updated",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        EventsProjector(self.db).run(account_id, event_types=["event_occurrence_updated"])
-
-
 class CompleteEventOccurrenceUseCase:
     """Отметить вхождение события выполненным.
 
@@ -462,31 +437,6 @@ class CompleteEventOccurrenceUseCase:
             EventsProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
             ActivityProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
             XpProjector(self.db).run(account_id, event_types=["event_occurrence_completed"])
-
-
-class CancelEventOccurrenceUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, occurrence_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        occ = self.db.query(EventOccurrenceModel).filter(
-            EventOccurrenceModel.id == occurrence_id,
-            EventOccurrenceModel.account_id == account_id,
-        ).first()
-        if not occ:
-            raise EventValidationError(f"Occurrence #{occurrence_id} не найден")
-        if occ.is_cancelled:
-            raise EventValidationError("Occurrence уже отменён")
-
-        payload = EventOccurrenceEvent.cancel(occ.event_id, occurrence_id)
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="event_occurrence_cancelled",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        EventsProjector(self.db).run(account_id, event_types=["event_occurrence_cancelled"])
 
 
 # ============================================================================
@@ -545,82 +495,6 @@ class DeleteDefaultReminderUseCase:
 # ============================================================================
 # Filter Preset CRUD
 # ============================================================================
-
-class CreateFilterPresetUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(
-        self,
-        account_id: int,
-        name: str,
-        category_ids: list[int] | None = None,
-        actor_user_id: int | None = None,
-    ) -> None:
-        name = name.strip()
-        if not name:
-            raise EventValidationError("Название пресета не может быть пустым")
-        payload = {
-            "account_id": account_id,
-            "name": name,
-            "category_ids_json": json.dumps(category_ids or []),
-            "is_selected": False,
-        }
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="event_filter_preset_created",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        EventsProjector(self.db).run(account_id, event_types=["event_filter_preset_created"])
-
-
-class SelectFilterPresetUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, preset_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        # Deselect all presets first
-        all_presets = self.db.query(EventFilterPresetModel).filter(
-            EventFilterPresetModel.account_id == account_id,
-            EventFilterPresetModel.is_selected == True,
-        ).all()
-        for p in all_presets:
-            payload = {"preset_id": p.id, "is_selected": False}
-            self.event_repo.append_event(
-                account_id=account_id,
-                event_type="event_filter_preset_updated",
-                payload=payload,
-                actor_user_id=actor_user_id,
-            )
-
-        # Select the chosen one
-        payload = {"preset_id": preset_id, "is_selected": True}
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="event_filter_preset_updated",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        EventsProjector(self.db).run(account_id, event_types=["event_filter_preset_updated"])
-
-
-class DeleteFilterPresetUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, preset_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        payload = {"preset_id": preset_id}
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="event_filter_preset_deleted",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        EventsProjector(self.db).run(account_id, event_types=["event_filter_preset_deleted"])
 
 
 # ============================================================================
@@ -683,57 +557,3 @@ def compute_event_start_dt(start_date: date, start_time: time | None) -> datetim
                     start_time.hour, start_time.minute, start_time.second, tzinfo=MSK)
 
 
-def get_due_reminders(db: Session, account_id: int, now_msk: datetime) -> list[dict]:
-    """Get reminders that should fire at or before now_msk.
-    Returns list of dicts with reminder info + occurrence + event data.
-    """
-    today = now_msk.date()
-    tomorrow = today + timedelta(days=1)
-
-    # Get today's and tomorrow's occurrences (to cover offset reminders for tomorrow)
-    occs = db.query(EventOccurrenceModel).filter(
-        EventOccurrenceModel.account_id == account_id,
-        EventOccurrenceModel.is_cancelled == False,
-        EventOccurrenceModel.start_date >= today,
-        EventOccurrenceModel.start_date <= tomorrow,
-    ).all()
-
-    if not occs:
-        return []
-
-    occ_map = {o.id: o for o in occs}
-    occ_ids = list(occ_map.keys())
-
-    reminders = db.query(EventReminderModel).filter(
-        EventReminderModel.occurrence_id.in_(occ_ids),
-        EventReminderModel.is_enabled == True,
-    ).all()
-
-    due = []
-    for rem in reminders:
-        occ = occ_map[rem.occurrence_id]
-        start_dt = compute_event_start_dt(occ.start_date, occ.start_time)
-
-        if rem.mode == "offset" and rem.offset_minutes is not None:
-            fire_at = start_dt - timedelta(minutes=rem.offset_minutes)
-        elif rem.mode == "fixed_time" and rem.fixed_time is not None:
-            fire_at = datetime(
-                occ.start_date.year, occ.start_date.month, occ.start_date.day,
-                rem.fixed_time.hour, rem.fixed_time.minute, rem.fixed_time.second,
-                tzinfo=MSK,
-            )
-        else:
-            continue
-
-        if fire_at <= now_msk:
-            due.append({
-                "reminder_id": rem.id,
-                "occurrence_id": occ.id,
-                "event_id": occ.event_id,
-                "channel": rem.channel,
-                "fire_at": fire_at,
-                "start_date": occ.start_date,
-                "start_time": occ.start_time,
-            })
-
-    return due

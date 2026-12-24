@@ -132,21 +132,6 @@ def get_active_variant(db: Session, account_id: int, variant_id: int | None = No
     ).order_by(BudgetVariant.created_at.asc()).first()
 
 
-def get_all_variants(db: Session, account_id: int) -> list[BudgetVariant]:
-    """All variants for the account, non-archived first, then by created_at."""
-    return db.query(BudgetVariant).filter(
-        BudgetVariant.account_id == account_id,
-    ).order_by(BudgetVariant.is_archived.asc(), BudgetVariant.created_at.asc()).all()
-
-
-def has_orphan_budget_data(db: Session, account_id: int) -> bool:
-    """Check if there are budget_months without a variant."""
-    return db.query(BudgetMonth).filter(
-        BudgetMonth.account_id == account_id,
-        BudgetMonth.budget_variant_id.is_(None),
-    ).first() is not None
-
-
 class ArchiveBudgetVariantUseCase:
     """Archive a budget variant. Cannot archive the last active variant."""
 

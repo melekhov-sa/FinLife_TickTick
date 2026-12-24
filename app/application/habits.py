@@ -111,31 +111,6 @@ class CreateHabitUseCase:
         )
 
 
-class ArchiveHabitUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, habit_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        habit = self.db.query(HabitModel).filter(
-            HabitModel.habit_id == habit_id,
-            HabitModel.account_id == account_id,
-        ).first()
-        if not habit:
-            raise HabitValidationError(f"Привычка #{habit_id} не найдена")
-        if habit.is_archived:
-            raise HabitValidationError("Привычка уже в архиве")
-
-        payload = Habit.archive(habit_id)
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="habit_archived",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        HabitsProjector(self.db).run(account_id, event_types=["habit_archived"])
-
-
 class UnarchiveHabitUseCase:
     def __init__(self, db: Session):
         self.db = db
@@ -326,56 +301,6 @@ class DecrementHabitCountUseCase:
         )
         HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_count_changed"])
         return {"count": new_count, "target": target, "done": payload["status"] == "DONE"}
-
-
-class SkipHabitOccurrenceUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, occurrence_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        occ = self.db.query(HabitOccurrence).filter(
-            HabitOccurrence.id == occurrence_id,
-            HabitOccurrence.account_id == account_id,
-        ).first()
-        if not occ:
-            raise HabitValidationError(f"Occurrence #{occurrence_id} не найден")
-
-        payload = HabitOccurrenceEvent.skip(
-            occ.habit_id, occurrence_id, occ.scheduled_date.isoformat()
-        )
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="habit_occurrence_skipped",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_skipped"])
-
-
-class ResetHabitOccurrenceUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-        self.event_repo = EventLogRepository(db)
-
-    def execute(self, occurrence_id: int, account_id: int, actor_user_id: int | None = None) -> None:
-        occ = self.db.query(HabitOccurrence).filter(
-            HabitOccurrence.id == occurrence_id,
-            HabitOccurrence.account_id == account_id,
-        ).first()
-        if not occ:
-            raise HabitValidationError(f"Occurrence #{occurrence_id} не найден")
-
-        payload = HabitOccurrenceEvent.reset(
-            occ.habit_id, occurrence_id, occ.scheduled_date.isoformat()
-        )
-        self.event_repo.append_event(
-            account_id=account_id,
-            event_type="habit_occurrence_reset",
-            payload=payload,
-            actor_user_id=actor_user_id,
-        )
-        HabitsProjector(self.db).run(account_id, event_types=["habit_occurrence_reset"])
 
 
 # --- Analytics & query helpers ---

@@ -50,30 +50,6 @@ class CreateSubscriptionUseCase:
         return sub.id
 
 
-class UpdateSubscriptionUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-
-    def execute(self, sub_id: int, account_id: int, **changes) -> None:
-        sub = self.db.query(SubscriptionModel).filter(
-            SubscriptionModel.id == sub_id,
-            SubscriptionModel.account_id == account_id,
-        ).first()
-        if not sub:
-            raise SubscriptionValidationError("Подписка не найдена")
-
-        if "name" in changes:
-            name = changes["name"].strip()
-            if not name:
-                raise SubscriptionValidationError("Название не может быть пустым")
-            sub.name = name
-        if "expense_category_id" in changes:
-            sub.expense_category_id = changes["expense_category_id"]
-        if "income_category_id" in changes:
-            sub.income_category_id = changes["income_category_id"]
-        self.db.commit()
-
-
 class ArchiveSubscriptionUseCase:
     def __init__(self, db: Session):
         self.db = db
@@ -174,23 +150,6 @@ class ArchiveMemberUseCase:
         if m.is_archived:
             raise SubscriptionValidationError("Участник уже в архиве")
         m.is_archived = True
-        self.db.commit()
-
-
-class UnarchiveMemberUseCase:
-    def __init__(self, db: Session):
-        self.db = db
-
-    def execute(self, member_id: int, account_id: int) -> None:
-        m = self.db.query(SubscriptionMemberModel).filter(
-            SubscriptionMemberModel.id == member_id,
-            SubscriptionMemberModel.account_id == account_id,
-        ).first()
-        if not m:
-            raise SubscriptionValidationError("Участник не найден")
-        if not m.is_archived:
-            raise SubscriptionValidationError("Участник не в архиве")
-        m.is_archived = False
         self.db.commit()
 
 
@@ -1034,106 +993,3 @@ def _progress_info(coverages: list, today: date) -> dict | None:
     }
 
 
-def compute_subscriptions_overview(
-    db: Session,
-    account_id: int,
-    sub_ids: list[int],
-    today: date | None = None,
-) -> dict:
-    """Compute paid_until + progress for SELF and members for multiple subscriptions.
-
-    Uses stored paid_until fields as source of truth, falls back to coverages.
-
-    Returns dict[sub_id] → {
-        "self": { paid_until, pct, days_left, expired } | None,
-        "members": [ { contact_name, paid_until, pct, days_left, expired } ],
-    }
-    """
-    if today is None:
-        today = today_local()
-
-    if not sub_ids:
-        return {}
-
-    # 1. Batch load subscriptions (for stored paid_until_self)
-    subs = db.query(SubscriptionModel).filter(
-        SubscriptionModel.id.in_(sub_ids),
-    ).all()
-    sub_map = {s.id: s for s in subs}
-
-    # 2. Batch load coverages (for progress bar start dates & fallback)
-    coverages = db.query(SubscriptionCoverageModel).filter(
-        SubscriptionCoverageModel.subscription_id.in_(sub_ids),
-    ).all()
-
-    # 3. Batch load members + contacts
-    members = db.query(SubscriptionMemberModel).filter(
-        SubscriptionMemberModel.subscription_id.in_(sub_ids),
-        SubscriptionMemberModel.is_archived == False,
-    ).all()
-
-    contact_ids = list({m.contact_id for m in members})
-    contact_map = {}
-    if contact_ids:
-        contacts = db.query(ContactModel).filter(
-            ContactModel.id.in_(contact_ids),
-        ).all()
-        contact_map = {c.id: c for c in contacts}
-
-    # 4. Group coverages for fallback & start dates
-    self_covs: dict[int, list] = {}
-    member_covs: dict[tuple[int, int], list] = {}
-
-    for cov in coverages:
-        if cov.payer_type == "SELF":
-            self_covs.setdefault(cov.subscription_id, []).append(cov)
-        elif cov.member_id:
-            key = (cov.subscription_id, cov.member_id)
-            member_covs.setdefault(key, []).append(cov)
-
-    # 5. Group members by sub_id
-    members_by_sub: dict[int, list] = {}
-    for m in members:
-        members_by_sub.setdefault(m.subscription_id, []).append(m)
-
-    # 6. Build result
-    result = {}
-    for sub_id in sub_ids:
-        sub_obj = sub_map.get(sub_id)
-
-        # SELF: use stored paid_until_self, fallback to coverages
-        self_info = None
-        if sub_obj and sub_obj.paid_until_self:
-            covs = self_covs.get(sub_id, [])
-            start = max(covs, key=lambda c: c.end_date).start_date if covs else None
-            self_info = _progress_from_paid_until(sub_obj.paid_until_self, today, start)
-        else:
-            self_info = _progress_info(self_covs.get(sub_id, []), today)
-
-        members_info = []
-        for m in members_by_sub.get(sub_id, []):
-            contact = contact_map.get(m.contact_id)
-            key = (sub_id, m.id)
-
-            # Use stored paid_until, fallback to coverages
-            if m.paid_until:
-                covs = member_covs.get(key, [])
-                start = max(covs, key=lambda c: c.end_date).start_date if covs else None
-                info = _progress_from_paid_until(m.paid_until, today, start)
-            else:
-                info = _progress_info(member_covs.get(key, []), today)
-
-            members_info.append({
-                "contact_name": contact.name if contact else "?",
-                **(info or {"paid_until": None, "pct": 0, "days_left": 0, "expired": False}),
-                "has_data": info is not None or m.paid_until is not None,
-                "payment_per_year": m.payment_per_year,
-                "payment_per_month": m.payment_per_month,
-            })
-
-        result[sub_id] = {
-            "self": self_info,
-            "members": members_info,
-        }
-
-    return result
