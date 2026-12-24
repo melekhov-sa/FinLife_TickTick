@@ -26,14 +26,6 @@ export const CHART_PALETTE = [
   "#A855F7", // purple
 ] as const;
 
-export const CHART_PAIR = {
-  income:  "#0F8B5A",
-  expense: "#C0392B",
-  neutral: "#94A3B8",
-  accent:  "var(--chart-accent, #5B5EF5)",
-  warning: "#D4872A",
-} as const;
-
 /**
  * Капитал относительно цели: выше — зелёный, ниже — красный. Не пара
  * «доход/расход»: та для дальтоников почти сливается (ΔE 1,3). Здесь

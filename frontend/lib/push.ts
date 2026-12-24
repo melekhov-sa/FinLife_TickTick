@@ -23,7 +23,7 @@ async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
   return navigator.serviceWorker.ready;
 }
 
-export async function isPushSupported(): Promise<boolean> {
+async function isPushSupported(): Promise<boolean> {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 

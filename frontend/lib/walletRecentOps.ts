@@ -22,7 +22,7 @@ export function directionFor(tx: RecentTx, walletId: number): 1 | -1 {
 }
 
 /** День операции на устройстве (YYYY-MM-DD). */
-export function localDay(tx: RecentTx): string {
+function localDay(tx: RecentTx): string {
   return localDayOf(tx.occurred_at);
 }
 

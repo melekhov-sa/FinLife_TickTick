@@ -88,7 +88,7 @@ const ACTION_TYPE_COMPLETABLE = "FINLIFE_COMPLETABLE";
 
 // ── Биометрия (Face ID / Touch ID) ──────────────────────────────────────────
 
-export const BIOLOCK_KEY = "finlife_biolock";
+const BIOLOCK_KEY = "finlife_biolock";
 
 export function bioLockEnabled(): boolean {
   if (typeof window === "undefined") return false;
