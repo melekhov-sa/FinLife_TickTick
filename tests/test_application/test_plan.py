@@ -439,29 +439,3 @@ class TestGroupingAndSorting:
         view = build_plan_view(db_session, ACCOUNT, TODAY, tab="active", range_days=1)
         items = [it for g in view["day_groups"] for it in g["entries"]]
         assert items[0]["category_emoji"] == "💼"
-
-
-# ============================================================================
-# Желания (раздел удалён)
-# ============================================================================
-
-class TestWishesGone:
-    def test_old_wishes_not_in_plan(self, db_session):
-        """Раздел «Желания» удалён: старые желания в План не попадают.
-
-        Раньше они приходили и фронт их выкидывал — кроме календаря, где
-        от желания оставалась ⭐, которая никуда не вела.
-        """
-        from app.infrastructure.db.models import WishModel
-        db_session.add(WishModel(
-            wish_id=1, account_id=ACCOUNT, title="Старое желание",
-            wish_type="PURCHASE", status="PLANNED", target_date=TODAY,
-            is_recurring=False, created_at=datetime(2026, 1, 1),
-            updated_at=datetime(2026, 1, 1),
-        ))
-        db_session.flush()
-
-        view = build_plan_view(db_session, ACCOUNT, TODAY, tab="active", range_days=7)
-
-        kinds = {it["kind"] for g in view["day_groups"] for it in g["entries"]}
-        assert "wish" not in kinds

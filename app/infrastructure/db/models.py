@@ -157,20 +157,6 @@ class WalletBalance(Base):
     )
 
 
-class WalletFolder(Base):
-    """Simple organisational folders for grouping wallets (plain CRUD, not event-sourced)."""
-    __tablename__ = "wallet_folders"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    title: Mapped[str] = mapped_column(String(255), nullable=False)
-    wallet_type: Mapped[str] = mapped_column(String(32), nullable=False)  # REGULAR, CREDIT, SAVINGS
-    position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    created_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-
-
 class CategoryInfo(Base):
     """
     Read model: Category information (built by CategoriesProjector)
@@ -776,33 +762,6 @@ class EventFilterPresetModel(Base):
 # Event Task Templates
 # ============================================================================
 
-# Раздел «задачи к событию» и «проверки» удалён 21.12.2026 — им не
-# пользовались. Модели оставлены, чтобы alembic autogenerate не предложил
-# снести таблицы вместе с данными.
-class EventTaskTemplate(Base):
-    """Templates for tasks that are auto-created relative to event occurrences."""
-    __tablename__ = "event_task_templates"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    event_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)  # -> events
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)  # -> users
-
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    days_before: Mapped[int] = mapped_column(Integer, nullable=False)
-    reminder_offset_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
-
-    # After-event tasks: create task N days AFTER the event (days_before reused as magnitude)
-    is_after_event: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
-    # For same-day after tasks: minutes after event end_time to set as task due time
-    minutes_after_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # Auto-complete the pre-event task: null | 'end_of_day' | 'at_event_end'
-    auto_complete_mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
-
-    created_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-
 
 class EventOccurrenceTask(Base):
     """Tracks which tasks were auto-created from a template for a specific occurrence date."""
@@ -1086,46 +1045,6 @@ class CategorySuggestLog(Base):
     )
 
 
-# Проверки событий (да/нет перед повторением) — раздел удалён 21.12.2026.
-class CheckModel(Base):
-    """Проверка: да/нет-вопрос перед событием или на конкретную дату."""
-    __tablename__ = "checks"
-
-    check_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-
-    question: Mapped[str] = mapped_column(String(500), nullable=False)
-    event_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)  # -> events
-    days_before: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
-    ask_date: Mapped[date_type | None] = mapped_column(Date, nullable=True)  # одиночный вопрос
-    fallback_task_title: Mapped[str | None] = mapped_column(String(300), nullable=True)
-    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
-    created_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-
-
-class CheckAnswerModel(Base):
-    """Ответ на проверку по конкретной дате повторения (дедуп + история)."""
-    __tablename__ = "check_answers"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    check_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("checks.check_id", ondelete="CASCADE"), nullable=False
-    )
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    occurrence_date: Mapped[date_type] = mapped_column(Date, nullable=False)
-    answer: Mapped[str] = mapped_column(String(8), nullable=False)  # YES | NO
-    task_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    answered_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-
-    __table_args__ = (
-        UniqueConstraint("check_id", "occurrence_date", name="uq_check_answer"),
-    )
-
-
 class DebtModel(Base):
     """Долги и займы: кому/от кого, сумма, срок, частичные возвраты."""
     __tablename__ = "debts"
@@ -1169,37 +1088,6 @@ class DebtPaymentModel(Base):
     transaction_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-
-
-class WishModel(Base):
-    """Read model: Wishes - long-term intentions backlog"""
-    __tablename__ = "wishes"
-
-    wish_id: Mapped[int] = mapped_column(primary_key=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-
-    title: Mapped[str] = mapped_column(String(500), nullable=False)
-    wish_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # PURCHASE, EVENT, PLACE, OTHER
-    status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # IDEA, CONSIDERING, PLANNED, DONE, CANCELED
-
-    # Scheduling (mutually exclusive)
-    target_date: Mapped[date_type | None] = mapped_column(Date, nullable=True, index=True)
-    target_month: Mapped[str | None] = mapped_column(String(7), nullable=True, index=True)  # YYYY-MM format
-
-    # Finance
-    estimated_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
-    is_recurring: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", index=True)
-    last_completed_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
-
-    # Meta
-    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
-    updated_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-        nullable=False
     )
 
 
@@ -1548,30 +1436,6 @@ class MediaEntryModel(Base):
 # autogenerate предложил бы её снести. Удалять — отдельной миграцией.
 
 
-class FootballMatchModel(Base):
-    """Global table of football fixtures fetched from api-football.com."""
-    __tablename__ = "football_matches"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    external_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
-
-    match_date: Mapped[date_type] = mapped_column(Date, nullable=False)
-    match_time: Mapped[str | None] = mapped_column(String(10), nullable=True)
-
-    home_team: Mapped[str] = mapped_column(String(100), nullable=False)
-    away_team: Mapped[str] = mapped_column(String(100), nullable=False)
-    competition: Mapped[str] = mapped_column(String(100), nullable=False)
-    venue: Mapped[str | None] = mapped_column(String(100), nullable=True)
-
-    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="NS")
-    score_home: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    score_away: Mapped[int | None] = mapped_column(Integer, nullable=True)
-
-    created_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-    updated_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
-
 # ============================================================================
 # Meal Plan (раздел удалён)
 # ============================================================================
@@ -1579,49 +1443,6 @@ class FootballMatchModel(Base):
 # остались намеренно: таблицы в базе никто не дропал, а без модели
 # alembic autogenerate предложил бы их снести вместе с данными. Удалять
 # — только вместе с миграцией, осознанно.
-
-
-class DishModel(Base):
-    """Dish catalog entry."""
-    __tablename__ = "dishes"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    meal_types: Mapped[str | None] = mapped_column(Text, nullable=True)  # comma-separated
-    instructions: Mapped[str | None] = mapped_column(Text, nullable=True)  # HTML from Tiptap
-    created_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
-    updated_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
-
-
-class DishIngredientModel(Base):
-    """Ingredient row for a dish."""
-    __tablename__ = "dish_ingredients"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    dish_id: Mapped[int] = mapped_column(Integer, ForeignKey("dishes.id", ondelete="CASCADE"), nullable=False, index=True)
-    ingredient_name: Mapped[str] = mapped_column(Text, nullable=False)
-    quantity: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    unit: Mapped[str | None] = mapped_column(String(30), nullable=True)
-    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-
-
-class MealPlanEntryModel(Base):
-    """Weekly meal plan entries: one row per (account, week, day, slot)."""
-    __tablename__ = "meal_plan_entries"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-
-    week_start: Mapped[date_type] = mapped_column(Date, nullable=False)
-    day_of_week: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    meal_slot: Mapped[str] = mapped_column(String(20), nullable=False)
-    dish_name: Mapped[str] = mapped_column(Text, nullable=False)
-    dish_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("dishes.id", ondelete="SET NULL"), nullable=True)
-
-    created_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
 
 
 # ============================================================================
@@ -1697,146 +1518,6 @@ class ProjectModel(Base):
     )
     updated_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
-    )
-
-
-class ProjectAnalyticsSnapshot(Base):
-    """Monthly analytics snapshot for a project."""
-    __tablename__ = "project_analytics_snapshot"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    project_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False,
-    )
-    year: Mapped[int] = mapped_column(Integer, nullable=False)
-    month: Mapped[int] = mapped_column(Integer, nullable=False)
-    calculated_at = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
-
-    # discipline
-    tasks_completed_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    tasks_completed_on_time: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    tasks_completed_late: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    discipline_percent = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    overdue_open_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-
-    # reschedule
-    reschedule_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-
-    # velocity (weeks 1-5 of the month)
-    velocity_week1: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    velocity_week2: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    velocity_week3: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    velocity_week4: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    velocity_week5: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-
-    # cycle time
-    avg_cycle_time_days = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-
-    __table_args__ = (
-        UniqueConstraint("project_id", "year", "month", name="uq_project_analytics_ym"),
-    )
-
-
-class StrategicMonthSnapshot(Base):
-    """Monthly strategic dashboard snapshot (Life Score)."""
-    __tablename__ = "strategic_month_snapshot"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    year: Mapped[int] = mapped_column(Integer, nullable=False)
-    month: Mapped[int] = mapped_column(Integer, nullable=False)
-    calculated_at = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
-
-    # Finance
-    assets_total = mapped_column(Numeric(14, 2), nullable=False, server_default="0")
-    debt_total = mapped_column(Numeric(14, 2), nullable=False, server_default="0")
-    debt_ratio = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    savings_total = mapped_column(Numeric(14, 2), nullable=False, server_default="0")
-    income_mtd = mapped_column(Numeric(14, 2), nullable=False, server_default="0")
-    expense_mtd = mapped_column(Numeric(14, 2), nullable=False, server_default="0")
-    savings_rate = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-
-    # Projects
-    active_projects_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    projects_avg_discipline = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    projects_overdue_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-
-    # Discipline
-    global_discipline_percent = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-
-    # Focus
-    in_progress_total: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    focus_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-
-    # Scores
-    finance_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    discipline_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    project_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    life_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    life_score_projection = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-
-    __table_args__ = (
-        UniqueConstraint("account_id", "year", "month", name="uq_strategic_snapshot_aym"),
-    )
-
-
-class StrategicScoreBreakdown(Base):
-    """Per-metric breakdown for a strategic snapshot."""
-    __tablename__ = "strategic_score_breakdown"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    snapshot_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("strategic_month_snapshot.id", ondelete="CASCADE"),
-        nullable=False, index=True,
-    )
-    component: Mapped[str] = mapped_column(String(20), nullable=False)
-    metric_key: Mapped[str] = mapped_column(String(50), nullable=False)
-    raw_value = mapped_column(Numeric(14, 2), nullable=True)
-    normalized_score = mapped_column(Numeric(6, 2), nullable=False)
-    weight = mapped_column(Numeric(6, 3), nullable=False)
-    penalty_value = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    penalty_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    link_url: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
-class StrategicDailySnapshot(Base):
-    """Daily Life Score snapshot for intra-month dynamics."""
-    __tablename__ = "strategic_daily_snapshot"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    date: Mapped[date_type] = mapped_column(Date, nullable=False)
-    life_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    finance_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    discipline_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    project_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    focus_score = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    created_at = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint("account_id", "date", name="uq_strategic_daily_ad"),
-    )
-
-
-class StrategicWeeklyReview(Base):
-    """Weekly review aggregation."""
-    __tablename__ = "strategic_weekly_review"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    year: Mapped[int] = mapped_column(Integer, nullable=False)
-    week_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    created_at = mapped_column(TIMESTAMP(timezone=True), server_default=func.now(), nullable=False)
-    life_score_avg = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    finance_avg = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    discipline_avg = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    project_avg = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    focus_avg = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-    main_problem: Mapped[str | None] = mapped_column(Text, nullable=True)
-    improvement_trend = mapped_column(Numeric(6, 2), nullable=False, server_default="0")
-
-    __table_args__ = (
-        UniqueConstraint("account_id", "year", "week_number", name="uq_strategic_weekly_ayw"),
     )
 
 
@@ -1953,50 +1634,6 @@ class ArticleModel(Base):
     )
     updated_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
-    )
-
-
-class TagModel(Base):
-    """Knowledge base tag."""
-    __tablename__ = "tags"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    name: Mapped[str] = mapped_column(String(50), nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint("account_id", "name", name="uq_tag_account_name"),
-    )
-
-
-class ArticleTagModel(Base):
-    """Many-to-many: article <-> tag."""
-    __tablename__ = "article_tags"
-
-    article_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("articles.id", ondelete="CASCADE"),
-        nullable=False, primary_key=True,
-    )
-    tag_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("tags.id", ondelete="CASCADE"),
-        nullable=False, primary_key=True,
-    )
-
-
-class ArticleLinkModel(Base):
-    """Polymorphic link: article -> any entity (project, task, etc.)."""
-    __tablename__ = "article_links"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    article_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("articles.id", ondelete="CASCADE"),
-        nullable=False, index=True,
-    )
-    entity_type: Mapped[str] = mapped_column(String(30), nullable=False)
-    entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
-
-    __table_args__ = (
-        Index("ix_article_links_entity", "entity_type", "entity_id"),
     )
 
 
@@ -2119,34 +1756,6 @@ class TelegramSettings(Base):
     poll_offset: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
 
 
-class EmailSettings(Base):
-    """User's email settings for notification delivery (stub)."""
-    __tablename__ = "email_settings"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
-    email: Mapped[str | None] = mapped_column(String(256), nullable=True)
-    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-
-
-class StrategyTarget(Base):
-    """Persistent personal target for a strategy metric."""
-    __tablename__ = "strategy_targets"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    # DEBT_LOAD | TASK_DISCIPLINE | HABIT_DISCIPLINE | INCOME_CATEGORY
-    metric_type: Mapped[str] = mapped_column(String(32), nullable=False)
-    title: Mapped[str] = mapped_column(String(128), nullable=False)
-    target_value: Mapped[float] = mapped_column(nullable=False)
-    baseline_value: Mapped[float | None] = mapped_column(nullable=True)
-    category_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
-    created_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-
-
 # ============================================================================
 # Shared Lists (wishlist, giftlist, roadmap)
 # ============================================================================
@@ -2233,26 +1842,6 @@ class ListPlanItem(Base):
 # ============================================================================
 # Digests (weekly / future monthly / quarterly / yearly recaps)
 # ============================================================================
-
-class DigestModel(Base):
-    """Stored periodic digest (tasks, habits, finance, efficiency, XP summary)."""
-    __tablename__ = "digests"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    period_type: Mapped[str] = mapped_column(String(16), nullable=False)   # 'week' | 'month' | 'quarter' | 'year'
-    period_key: Mapped[str] = mapped_column(String(16), nullable=False)    # e.g. '2026-W16'
-    generated_at: Mapped[DateTime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
-    )
-    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
-    ai_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
-    viewed_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
-
-    __table_args__ = (
-        UniqueConstraint('account_id', 'period_type', 'period_key', name='uq_digest_account_period'),
-        Index('ix_digest_account_type_generated', 'account_id', 'period_type', 'generated_at'),
-    )
 
 
 # ============================================================================
@@ -2434,47 +2023,6 @@ class PokemonCard(Base):
 # Страница, виджет дашборда и API убраны: ими не пользовались. Модели
 # оставлены, как у меню и футбола: таблицы никто не дропал, а без модели
 # alembic autogenerate предложил бы снести их вместе с содержимым.
-
-
-class FlashcardCategory(Base):
-    __tablename__ = "flashcard_categories"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
-    emoji: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    description: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-
-
-class Flashcard(Base):
-    __tablename__ = "flashcards"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    category_id: Mapped[int] = mapped_column(Integer, ForeignKey("flashcard_categories.id", ondelete="CASCADE"), nullable=False)
-    word: Mapped[str] = mapped_column(String(200), nullable=False)
-    short_definition: Mapped[str] = mapped_column(String(500), nullable=False)
-    simple_explanation: Mapped[str] = mapped_column(Text(), nullable=False)
-    example: Mapped[str] = mapped_column(Text(), nullable=False)
-    difficulty: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-
-
-class UserFlashcardProgress(Base):
-    __tablename__ = "user_flashcard_progress"
-    __table_args__ = (UniqueConstraint("account_id", "flashcard_id", name="uq_user_flashcard"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    flashcard_id: Mapped[int] = mapped_column(Integer, ForeignKey("flashcards.id", ondelete="CASCADE"), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="new")
-    interval_days: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    ease_factor: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False, default=Decimal("2.5"))
-    next_review_at: Mapped[date_type | None] = mapped_column(Date(), nullable=True)
-    repetitions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    correct_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    wrong_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    first_seen_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
-    last_reviewed_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
 
 
 class MandatoryCategory(Base):
