@@ -79,3 +79,24 @@ export function signedAmountText(tx: RecentTx, walletId: number): string {
   const sign = directionFor(tx, walletId) < 0 ? "\u2212" : "+";
   return `${sign}${n}\u00a0${CURRENCY_SYMBOL[tx.currency] ?? tx.currency}`;
 }
+
+/**
+ * Запрос с пределом по времени. Без него зависший запрос (вход Supabase или
+ * сервер не отвечают) держал «Загружаю…» бесконечно — так было на телефоне.
+ * why() объясняет, где застряли; текст уходит в ошибку и на экран.
+ */
+export function withTimeout<T>(promise: Promise<T>, ms: number, why: () => Promise<string>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      why().then(
+        (reason) => { if (!settled) { settled = true; reject(new Error(reason)); } },
+        () => { if (!settled) { settled = true; reject(new Error("запрос не ответил")); } },
+      );
+    }, ms);
+    promise.then(
+      (value) => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } },
+      (err) => { if (!settled) { settled = true; clearTimeout(timer); reject(err); } },
+    );
+  });
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directionFor, findDuplicate, groupByDay, sameAmount, signedAmountText, type RecentTx } from "@/lib/walletRecentOps";
+import { directionFor, findDuplicate, groupByDay, sameAmount, signedAmountText, withTimeout, type RecentTx } from "@/lib/walletRecentOps";
 
 const tx = (over: Partial<RecentTx>): RecentTx => ({
   transaction_id: 1,
@@ -87,5 +87,20 @@ describe("signedAmountText — сумма со знаком для кошель�
   it("расход с минусом, доход с плюсом, копейки только если есть", () => {
     expect(plain(signedAmountText(tx({ amount: "1250.00" }), 7))).toBe("\u22121 250 ₽");
     expect(plain(signedAmountText(tx({ operation_type: "INCOME", amount: "99.50", currency: "USD" }), 7))).toBe("+99,5 $");
+  });
+});
+
+describe("withTimeout — список не крутится бесконечно", () => {
+  it("успел — отдаёт результат", async () => {
+    await expect(withTimeout(Promise.resolve(5), 50, async () => "долго")).resolves.toBe(5);
+  });
+
+  it("не успел — ошибка с причиной", async () => {
+    const never = new Promise<number>(() => {});
+    await expect(withTimeout(never, 20, async () => "сервер не ответил")).rejects.toThrow("сервер не ответил");
+  });
+
+  it("ошибка самого запроса проходит как есть", async () => {
+    await expect(withTimeout(Promise.reject(new Error("API error 500")), 50, async () => "x")).rejects.toThrow("API error 500");
   });
 });

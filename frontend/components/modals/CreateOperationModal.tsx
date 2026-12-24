@@ -280,7 +280,9 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
   // кошелёк-источник (или куда, пока источник не выбран).
   const recentWalletId: number | "" = !opType ? ""
     : opType === "TRANSFER" ? (fromWalletId || toWalletId) : walletId;
-  const { data: recentOps, isLoading: recentLoading } = useWalletRecentOps(recentWalletId);
+  const {
+    data: recentOps, isLoading: recentLoading, error: recentError, refetch: refetchRecent,
+  } = useWalletRecentOps(recentWalletId);
   // Та же сумма в тот же день по этому кошельку — похоже, уже внесено.
   const duplicate = recentOps
     ? findDuplicate(recentOps, amount, occurredAt ? occurredAt.slice(0, 10) : todayISO())
@@ -1129,6 +1131,8 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
                 wallets={wallets ?? []}
                 items={recentOps}
                 loading={recentLoading}
+                error={recentError}
+                onRetry={() => { void refetchRecent(); }}
                 amount={amount}
               />
             )}
