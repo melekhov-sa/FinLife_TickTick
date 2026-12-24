@@ -37,6 +37,33 @@ import type { Schemas } from "@/types/contract";
 
 // ── Plan Edit Modal ──────────────────────────────────────────────────────────
 
+// ── Размер шрифта матрицы ─────────────────────────────────────────────────────
+// Один множитель на весь экран: им растут и размеры текста, и ширины колонок,
+// чтобы крупные цифры не упирались в края. Выбор хранится на устройстве —
+// на телефоне и на ПК удобен разный.
+type Density = "compact" | "normal" | "large";
+const DENSITIES: Density[] = ["compact", "normal", "large"];
+const DENSITY_SCALE: Record<Density, number> = { compact: 1, normal: 7 / 6, large: 4 / 3 };
+const DENSITY_LABEL: Record<Density, string> = { compact: "Компактно", normal: "Обычно", large: "Крупно" };
+const DENSITY_KEY = "bgt_density";
+/** Колонка П/Ф на телефоне. */
+const MOBILE_COL = "calc(60px * var(--bgt-scale, 1))";
+/** Размеры текста этой страницы (классы text-[Npx]) — внутри .bgt-scale растут с множителем. */
+const SCALED_TEXT_PX = [9, 10, 10.5, 11, 12, 12.5, 13, 14, 15];
+const DENSITY_CSS = SCALED_TEXT_PX.map((px) => {
+  const cls = `text-\\[${px}px\\]`.replace(".", "\\.");
+  return `.bgt-scale .${cls} { font-size: calc(${px}px * var(--bgt-scale, 1)); }`;
+}).join("\n");
+
+function readDensity(): Density {
+  try {
+    const d = localStorage.getItem(DENSITY_KEY);
+    return d === "compact" || d === "large" ? d : "normal";
+  } catch {
+    return "normal";
+  }
+}
+
 function PlanEditModal({
   target,
   onSave,
@@ -915,7 +942,7 @@ function CategoryDataRow({
         title={row.title}
       >
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 group/cat min-w-0 truncate">
+        <span className="inline-flex items-center gap-1 group/cat min-w-0">
           {canDrag && (
             <span
               draggable
@@ -931,7 +958,7 @@ function CategoryDataRow({
             const e = (row.category_id != null ? editing.catVisual?.[row.category_id] : null) ?? getCategoryEmoji(row.title);
             return e ? <span className="text-[12px] leading-none shrink-0">{e}</span> : null;
           })()}
-          <span className={editing.hiddenCatIds?.has(row.category_id!) ? "opacity-40 line-through" : ""}>
+          <span className={clsx("min-w-0 line-clamp-2 break-words", editing.hiddenCatIds?.has(row.category_id!) && "opacity-40 line-through")}>
             {row.title}
           </span>
           {editing.showHidden && editing.toggleVisibility && row.category_id && (
@@ -1078,7 +1105,7 @@ function GoalDataRow({
         title={row.title}
       >
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 group/goal min-w-0 truncate">
+        <span className="inline-flex items-center gap-1 group/goal min-w-0">
           <span
             draggable={!!onDragStart}
             onDragStart={onDragStart}
@@ -1088,7 +1115,7 @@ function GoalDataRow({
             <GripVertical size={12} className="text-slate-300 shrink-0 pointer-events-none" />
           </span>
           {(() => { const e = getCategoryEmoji(row.title); return e ? <span className="text-[12px] leading-none shrink-0 mr-1">{e}</span> : null; })()}
-          <span className={isHidden ? "opacity-40 line-through" : ""}>{row.title}</span>
+          <span className={clsx("min-w-0 line-clamp-2 break-words", isHidden && "opacity-40 line-through")}>{row.title}</span>
           {onToggleVisibility && (
             <Tooltip content={isHidden ? "Показать в бюджете" : "Скрыть из бюджета"}>
               <button
@@ -1454,11 +1481,11 @@ function DebtDataRow({
   return (
     <tr className="transition-colors">
       <td
-        className="text-[12px] py-1.5 px-3 sticky left-0 z-10 truncate font-normal"
+        className="text-[12px] py-1.5 px-3 sticky left-0 z-10 font-normal"
         style={{ color: "var(--t-secondary)", background: "var(--bgt-row-bg)", borderRight: "2px solid var(--bgt-sticky-border)" }}
         title={row.title}
       >
-        <span className={row.is_closed ? "opacity-50 line-through" : undefined}>{row.title}</span>
+        <span className={clsx("line-clamp-2 break-words", row.is_closed && "opacity-50 line-through")}>{row.title}</span>
       </td>
       {cells.map((cell, i) => {
         const pk = getPeriodKind(periods[i]);
@@ -1511,13 +1538,13 @@ function MobileDebtRow({ row, focusIdx, kind }: {
       className="flex items-center gap-3 pl-4 pr-4 py-2.5 border-b"
       style={{ borderColor: "var(--app-border)", background: "var(--bgt-row-bg)" }}
     >
-      <span className={clsx("flex-1 min-w-0 truncate text-[13px] font-normal", row.is_closed && "opacity-50 line-through")} style={{ color: "var(--t-secondary)" }}>
+      <span className={clsx("flex-1 min-w-0 line-clamp-2 break-words text-[13px] font-normal", row.is_closed && "opacity-50 line-through")} style={{ color: "var(--t-secondary)" }}>
         {row.title}
       </span>
-      <div className="tabular-nums text-right text-[12px] shrink-0" style={{ width: 60, color: cell.plan ? "var(--t-muted)" : "var(--bgt-dash)" }}>
+      <div className="tabular-nums text-right text-[12px] shrink-0" style={{ width: MOBILE_COL, color: cell.plan ? "var(--t-muted)" : "var(--bgt-dash)" }}>
         {cell.plan ? fmt(cell.plan) : "—"}
       </div>
-      <div className="tabular-nums text-right text-[13px] font-medium shrink-0" style={{ width: 60, color: factColor }}>
+      <div className="tabular-nums text-right text-[13px] font-medium shrink-0" style={{ width: MOBILE_COL, color: factColor }}>
         {cell.fact ? fmt(cell.fact) : "—"}
       </div>
     </div>
@@ -1688,7 +1715,7 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
           {row.depth > 0 && <span className="text-[10px] shrink-0" style={{ color: "var(--t-faint)" }}>└</span>}
           <span
             className={clsx(
-              "text-[13px] truncate",
+              "text-[13px] min-w-0 line-clamp-2 break-words",
               isGroup ? "font-bold" : "font-normal",
               editing.hiddenCatIds?.has(row.category_id!) ? "opacity-40 line-through" : ""
             )}
@@ -1720,7 +1747,7 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
           </div>
         )}
       </div>
-      <div className="flex items-center justify-end gap-1 shrink-0" style={{ width: 60 }}>
+      <div className="flex items-center justify-end gap-1 shrink-0" style={{ width: MOBILE_COL }}>
         {canEdit && (
           <button
             type="button"
@@ -1751,7 +1778,7 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind }: {
       </div>
       <div
         className="tabular-nums text-right text-[13px] font-medium shrink-0"
-        style={{ width: 60, color: hasFact ? factColor : "var(--bgt-dash)", cursor: hasFact && row.category_id ? "pointer" : "default" }}
+        style={{ width: MOBILE_COL, color: hasFact ? factColor : "var(--bgt-dash)", cursor: hasFact && row.category_id ? "pointer" : "default" }}
         onClick={hasFact && row.category_id && focusPeriod ? () => editing.openFactDetail({
           categoryId: row.category_id!,
           categoryTitle: row.title,
@@ -1819,7 +1846,7 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
       style={{ borderColor: "var(--app-border)", background: "var(--bgt-row-bg)" }}
     >
       <div className="flex-1 min-w-0">
-        <span className="text-[13px] truncate block font-normal" style={{ color: "var(--t-secondary)" }}>
+        <span className="text-[13px] line-clamp-2 break-words font-normal" style={{ color: "var(--t-secondary)" }}>
           {(() => { const e = getCategoryEmoji(row.title); return e ? <span className="mr-1">{e}</span> : null; })()}
           {row.title}
         </span>
@@ -1835,7 +1862,7 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
           </div>
         )}
       </div>
-      <div className="flex items-center justify-end gap-1 shrink-0" style={{ width: 60 }}>
+      <div className="flex items-center justify-end gap-1 shrink-0" style={{ width: MOBILE_COL }}>
         {canEdit && (
           <button
             type="button"
@@ -1884,7 +1911,7 @@ function MobileGoalRow({ row, focusPeriod, focusIdx, editing, kind, goalPlanType
       </div>
       <div
         className="tabular-nums text-right text-[13px] font-medium shrink-0"
-        style={{ width: 60, color: hasFact ? factColor : "var(--bgt-dash)" }}
+        style={{ width: MOBILE_COL, color: hasFact ? factColor : "var(--bgt-dash)" }}
         title={(cell.fact_prepaid ?? 0) > 0 ? `Внесено заранее: ${fmt(cell.fact_prepaid!)}` : undefined}
       >
         {(cell.fact_prepaid ?? 0) > 0 && (
@@ -1915,10 +1942,10 @@ function MobileTotRow({ label, totals, kind }: {
       style={{ borderColor: "var(--app-border)", borderTop: "2px solid var(--app-accent)", background: "var(--bgt-totals-bg)" }}
     >
       <div className="flex-1 text-[12px] font-extrabold" style={{ color: "var(--app-accent-ink)" }}>{label}</div>
-      <div className="tabular-nums text-right text-[12px] font-semibold shrink-0" style={{ width: 60, color: "var(--t-secondary)" }}>
+      <div className="tabular-nums text-right text-[12px] font-semibold shrink-0" style={{ width: MOBILE_COL, color: "var(--t-secondary)" }}>
         {hasPlan ? fmt(total.plan) : "—"}
       </div>
-      <div className="tabular-nums text-right text-[13px] font-bold shrink-0" style={{ width: 60, color: hasFact ? factColor : "var(--bgt-dash)" }}>
+      <div className="tabular-nums text-right text-[13px] font-bold shrink-0" style={{ width: MOBILE_COL, color: hasFact ? factColor : "var(--bgt-dash)" }}>
         {hasFact ? fmt(total.fact) : "—"}
       </div>
     </div>
@@ -1947,7 +1974,7 @@ function MobileOtherRow({ label, kind, cells, focusPeriod, focusIdx, onFactClick
       <div className="flex-1 text-[13px] truncate" style={{ color: "var(--t-faint)" }}>{label}</div>
       <div
         className="tabular-nums text-right text-[12px] shrink-0"
-        style={{ width: 60, color: cell.plan ? "var(--t-muted)" : "var(--bgt-dash)" }}
+        style={{ width: MOBILE_COL, color: cell.plan ? "var(--t-muted)" : "var(--bgt-dash)" }}
         onClick={cell.plan && onPlanClick && focusPeriod ? () => onPlanClick({
           kind, label, year: focusPeriod.year, month: focusPeriod.month,
           periodLabel: focusPeriod.label,
@@ -1957,7 +1984,7 @@ function MobileOtherRow({ label, kind, cells, focusPeriod, focusIdx, onFactClick
       </div>
       <div
         className="tabular-nums text-right text-[13px] font-medium shrink-0"
-        style={{ width: 60, color: hasFact ? factColor : "var(--bgt-dash)", cursor: hasFact ? "pointer" : "default" }}
+        style={{ width: MOBILE_COL, color: hasFact ? factColor : "var(--bgt-dash)", cursor: hasFact ? "pointer" : "default" }}
         onClick={hasFact && focusPeriod ? () => onFactClick({
           categoryId: -1,
           categoryTitle: label,
@@ -1988,10 +2015,10 @@ function MobileResultRow({ result }: { result: BudgetMatrix["result"] }) {
       <div className="flex-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--t-primary)" }}>
         Результат
       </div>
-      <div className="tabular-nums text-right text-[13px] font-semibold shrink-0" style={{ width: 60, color: planColor }}>
+      <div className="tabular-nums text-right text-[13px] font-semibold shrink-0" style={{ width: MOBILE_COL, color: planColor }}>
         {fmtSigned(total.plan)}
       </div>
-      <div className="tabular-nums text-right text-[13px] font-semibold shrink-0" style={{ width: 60, color: factColor }}>
+      <div className="tabular-nums text-right text-[13px] font-semibold shrink-0" style={{ width: MOBILE_COL, color: factColor }}>
         {fmtSigned(total.fact)}
       </div>
     </div>
@@ -2040,6 +2067,11 @@ export default function BudgetMatrixPage() {
   const [planEditTarget, setPlanEditTarget] = useState<PlanEditTarget | null>(null);
   const [factDetailTarget, setFactDetailTarget] = useState<FactDetailTarget | null>(null);
   const [showHidden, setShowHidden] = useState(false);
+  const [density, setDensityState] = useState<Density>(readDensity);
+  function setDensity(d: Density) {
+    setDensityState(d);
+    try { localStorage.setItem(DENSITY_KEY, d); } catch {}
+  }
 
   // Inline editing
   const [activeEditKey, setActiveEditKey] = useState<string | null>(null);
@@ -2663,6 +2695,30 @@ export default function BudgetMatrixPage() {
         }
         actions={
           <div className="flex items-center gap-2">
+            <div
+              role="group"
+              aria-label="Размер шрифта"
+              className="hidden md:flex items-center rounded-lg border border-slate-200 overflow-hidden"
+            >
+              {DENSITIES.map((d, i) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDensity(d)}
+                  aria-pressed={density === d}
+                  title={DENSITY_LABEL[d]}
+                  className={clsx(
+                    "w-7 h-7 flex items-center justify-center font-semibold leading-none transition-colors",
+                    density === d
+                      ? "bg-[var(--app-accent-weak)] text-[var(--app-accent-ink)]"
+                      : "text-slate-500 hover:bg-slate-50"
+                  )}
+                  style={{ fontSize: 11 + i * 2 }}
+                >
+                  A
+                </button>
+              ))}
+            </div>
             {/* На телефоне заголовку не хватало места — от «Расширенный бюджет»
                 оставалось «Р.». CSV с телефона не нужен, у «скрытых» — иконка. */}
             <button
@@ -2695,7 +2751,11 @@ export default function BudgetMatrixPage() {
         }
       />
 
-      <main className="flex-1 flex flex-col overflow-hidden">
+      <style>{DENSITY_CSS}</style>
+      <main
+        className="bgt-scale flex-1 flex flex-col overflow-hidden"
+        style={{ "--bgt-scale": DENSITY_SCALE[density] } as React.CSSProperties}
+      >
 
         {/* ── MOBILE VIEW ── */}
         <div className="md:hidden flex-1 min-h-0 overflow-auto" style={{ background: "var(--app-bg)" }}>
@@ -2721,8 +2781,17 @@ export default function BudgetMatrixPage() {
                 <div className="flex-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--t-faint)" }}>
                   {focusPeriod ? fmtPeriodLabel(focusPeriod) : ""}
                 </div>
-                <div className="text-[10px] font-bold uppercase text-right shrink-0" style={{ width: 60, color: "var(--t-faint)" }}>П</div>
-                <div className="text-[10px] font-bold uppercase text-right shrink-0" style={{ width: 60, color: "var(--t-faint)" }}>Ф</div>
+                <button
+                  type="button"
+                  onClick={() => setDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length])}
+                  aria-label={`Размер шрифта: ${DENSITY_LABEL[density]}`}
+                  className="shrink-0 px-2 py-0.5 rounded-md font-semibold leading-tight"
+                  style={{ fontSize: 12, color: "var(--t-muted)", border: "1px solid var(--app-border)" }}
+                >
+                  Aa · {DENSITY_LABEL[density]}
+                </button>
+                <div className="text-[10px] font-bold uppercase text-right shrink-0" style={{ width: MOBILE_COL, color: "var(--t-faint)" }}>П</div>
+                <div className="text-[10px] font-bold uppercase text-right shrink-0" style={{ width: MOBILE_COL, color: "var(--t-faint)" }}>Ф</div>
               </div>
 
               {/* ДОХОДЫ */}
@@ -2769,15 +2838,6 @@ export default function BudgetMatrixPage() {
                 <MobileTotRow label="Итого взять" totals={data.withdrawal_totals} kind="income" />
               </>}
 
-              {/* ВОЗВРАЩЕНИЕ ДОЛГОВ (мне должны) */}
-              {data.debt_lent?.rows.length ? <>
-                <MobileSecHead label="Возвращение долгов" hint="мне вернут" expanded={debtInOpen} onToggle={() => setDebtInOpen(!debtInOpen)} />
-                {debtInOpen && data.debt_lent.rows.map((row) => (
-                  <MobileDebtRow key={`m-dl-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="income" />
-                ))}
-                <MobileTotRow label="Итого вернут" totals={data.debt_lent} kind="income" />
-              </> : null}
-
               {/* РАСХОДЫ */}
               <MobileSecHead label="Расходы" expanded={expenseOpen} onToggle={() => setExpenseOpen(!expenseOpen)} />
               {expenseOpen && <>
@@ -2803,15 +2863,6 @@ export default function BudgetMatrixPage() {
                 />
               </>}
               <MobileTotRow label="Итого расходы" totals={data.expense_totals} kind="expense" />
-
-              {/* ДОЛГИ (я должен) */}
-              {data.debt_borrowed?.rows.length ? <>
-                <MobileSecHead label="Долги" hint="я отдам" expanded={debtOutOpen} onToggle={() => setDebtOutOpen(!debtOutOpen)} />
-                {debtOutOpen && data.debt_borrowed.rows.map((row) => (
-                  <MobileDebtRow key={`m-db-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="expense" />
-                ))}
-                <MobileTotRow label="Итого отдать" totals={data.debt_borrowed} kind="expense" />
-              </> : null}
 
               {/* ОТЛОЖИТЬ */}
               {data.goal_rows.length > 0 && <>
@@ -2852,6 +2903,24 @@ export default function BudgetMatrixPage() {
 
               {/* РЕЗУЛЬТАТ */}
               <MobileResultRow result={data.result} />
+
+              {/* ВОЗВРАЩЕНИЕ ДОЛГОВ (мне должны) */}
+              {data.debt_lent?.rows.length ? <>
+                <MobileSecHead label="Возвращение долгов" hint="мне вернут" expanded={debtInOpen} onToggle={() => setDebtInOpen(!debtInOpen)} />
+                {debtInOpen && data.debt_lent.rows.map((row) => (
+                  <MobileDebtRow key={`m-dl-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="income" />
+                ))}
+                <MobileTotRow label="Итого вернут" totals={data.debt_lent} kind="income" />
+              </> : null}
+
+              {/* ДОЛГИ (я должен) */}
+              {data.debt_borrowed?.rows.length ? <>
+                <MobileSecHead label="Долги" hint="я отдам" expanded={debtOutOpen} onToggle={() => setDebtOutOpen(!debtOutOpen)} />
+                {debtOutOpen && data.debt_borrowed.rows.map((row) => (
+                  <MobileDebtRow key={`m-db-${row.debt_id}`} row={row} focusIdx={focusIdx} kind="expense" />
+                ))}
+                <MobileTotRow label="Итого отдать" totals={data.debt_borrowed} kind="expense" />
+              </> : null}
             </>
           )}
         </div>
@@ -2880,22 +2949,23 @@ export default function BudgetMatrixPage() {
               <style>{`
                 .bgt-matrix { border-spacing: 0; }
                 .bgt-matrix td, .bgt-matrix th { border: 1px solid var(--bgt-cell-border); }
-                .bgt-matrix td { font-size: 13px; padding: 3px 7px; color: var(--t-primary); }
-                .bgt-matrix td:first-child { border-right: 2px solid var(--bgt-sticky-border) !important; background: var(--bgt-row-bg); position: sticky; left: 0; z-index: 5; font-size: 12px; }
+                .bgt-matrix td { font-size: calc(13px * var(--bgt-scale, 1)); padding: 3px 7px; color: var(--t-primary); }
+                .bgt-matrix td:first-child { border-right: 2px solid var(--bgt-sticky-border) !important; background: var(--bgt-row-bg); position: sticky; left: 0; z-index: 5; font-size: calc(12px * var(--bgt-scale, 1)); }
                 .bgt-matrix tr:hover td { background-color: var(--bgt-hover-bg) !important; }
                 .bgt-matrix thead { position: sticky; top: 0; z-index: 20; }
                 .bgt-matrix thead th { background: var(--bgt-head-bg); }
                 .bgt-matrix tr[data-drag-over="true"] td:first-child { border-top: 3px solid var(--app-accent) !important; }
-                .bgt-matrix .bgt-tc-plan { position: sticky; right: 80px; z-index: 6; min-width: 80px; }
-                .bgt-matrix .bgt-tc-fact { position: sticky; right: 0; z-index: 6; min-width: 80px; }
-                .bgt-matrix .bgt-th-plan { position: sticky; right: 80px; z-index: 25; min-width: 80px; background: var(--bgt-head-bg); }
-                .bgt-matrix .bgt-th-fact { position: sticky; right: 0; z-index: 25; min-width: 80px; background: var(--bgt-head-bg); }
+                .bgt-matrix .bgt-tc-plan { position: sticky; right: calc(80px * var(--bgt-scale, 1)); z-index: 6; min-width: calc(80px * var(--bgt-scale, 1)); }
+                .bgt-matrix .bgt-tc-fact { position: sticky; right: 0; z-index: 6; min-width: calc(80px * var(--bgt-scale, 1)); }
+                .bgt-matrix .bgt-th-plan { position: sticky; right: calc(80px * var(--bgt-scale, 1)); z-index: 25; min-width: calc(80px * var(--bgt-scale, 1)); background: var(--bgt-head-bg); }
+                .bgt-matrix .bgt-th-fact { position: sticky; right: 0; z-index: 25; min-width: calc(80px * var(--bgt-scale, 1)); background: var(--bgt-head-bg); }
                 .bgt-matrix tr:hover .bgt-tc-plan, .bgt-matrix tr:hover .bgt-tc-fact { background-color: var(--bgt-hover-bg) !important; }
                 /* Закреплённая колонка держит название и столбик «Ср. 3 мес».
-                   Ширина жёсткая, иначе столбик среднего гулял бы по строкам. */
-                .bgt-matrix th:first-child, .bgt-matrix td:first-child { width: 250px; min-width: 250px; max-width: 250px; }
+                   Ширина жёсткая, иначе столбик среднего гулял бы по строкам;
+                   длинное название переносится на вторую строку. */
+                .bgt-matrix th:first-child, .bgt-matrix td:first-child { width: calc(270px * var(--bgt-scale, 1)); min-width: calc(270px * var(--bgt-scale, 1)); max-width: calc(270px * var(--bgt-scale, 1)); }
                 /* Узкая и приглушённая: справка, а не второй план. */
-                .bgt-matrix .bgt-avg { width: 56px; min-width: 56px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+                .bgt-matrix .bgt-avg { width: calc(56px * var(--bgt-scale, 1)); min-width: calc(56px * var(--bgt-scale, 1)); flex-shrink: 0; text-align: right; font-size: calc(11px * var(--bgt-scale, 1)); font-variant-numeric: tabular-nums; }
               `}</style>
               <table className="bgt-matrix w-full text-left" style={{ border: "1px solid var(--bgt-cell-border-strong)", borderCollapse: "separate", borderSpacing: 0 }}>
                 {/* Колонки текущего периода тонируются целиком (видно на любом экране) */}
@@ -2995,39 +3065,6 @@ export default function BudgetMatrixPage() {
                     periods={periods}
                     remaining={rem.section.income}
                   />
-
-                  {/* ── ВОЗВРАЩЕНИЕ ДОЛГОВ (мне должны) ── */}
-                  {data.debt_lent?.rows.length ? (
-                    <>
-                      <SectionHeaderRow
-                        label="Возвращение долгов"
-                        hint="мне вернут"
-                        colSpan={totalCols}
-                        expanded={debtInOpen}
-                        onToggle={() => setDebtInOpen(!debtInOpen)}
-                      />
-                      {debtInOpen && data.debt_lent.rows.map((row) => (
-                        <DebtDataRow
-                          key={`dl-${row.debt_id}`}
-                          row={row}
-                          periods={periods}
-                          rangeCount={rangeCount}
-                          kind="income"
-                        />
-                      ))}
-                      {/* Итог виден и у свёрнутого блока — как у доходов
-                          и расходов. Блок закрыт по умолчанию, и прятать
-                          вместе с ним сумму значило бы не показать ничего. */}
-                      <TotalsRow
-                        label="Итого вернут"
-                        totals={data.debt_lent}
-                        kind="income"
-                        periodCount={rangeCount}
-                        periods={periods}
-                        remaining={rem.section.debtIn}
-                      />
-                    </>
-                  ) : null}
 
                   {/* ── ВЗЯТЬ ИЗ ОТЛОЖЕННОГО ── */}
                   {data.withdrawal_rows.length > 0 && (
@@ -3129,36 +3166,6 @@ export default function BudgetMatrixPage() {
                     remaining={rem.section.expense}
                   />
 
-                  {/* ── ДОЛГИ (я должен) ── */}
-                  {data.debt_borrowed?.rows.length ? (
-                    <>
-                      <SectionHeaderRow
-                        label="Долги"
-                        hint="я отдам"
-                        colSpan={totalCols}
-                        expanded={debtOutOpen}
-                        onToggle={() => setDebtOutOpen(!debtOutOpen)}
-                      />
-                      {debtOutOpen && data.debt_borrowed.rows.map((row) => (
-                        <DebtDataRow
-                          key={`db-${row.debt_id}`}
-                          row={row}
-                          periods={periods}
-                          rangeCount={rangeCount}
-                          kind="expense"
-                        />
-                      ))}
-                      <TotalsRow
-                        label="Итого отдать"
-                        totals={data.debt_borrowed}
-                        kind="expense"
-                        periodCount={rangeCount}
-                        periods={periods}
-                        remaining={rem.section.debtOut}
-                      />
-                    </>
-                  ) : null}
-
                   {/* ── ОТЛОЖИТЬ ── */}
                   {data.goal_rows.length > 0 && (
                     <>
@@ -3234,6 +3241,70 @@ export default function BudgetMatrixPage() {
                     periods={periods}
                     sectionRemaining={rem.section}
                   />
+
+                  {/* Долги — внизу: в «Результат» они не входят, это справка. */}
+                  {/* ── ВОЗВРАЩЕНИЕ ДОЛГОВ (мне должны) ── */}
+                  {data.debt_lent?.rows.length ? (
+                    <>
+                      <SectionHeaderRow
+                        label="Возвращение долгов"
+                        hint="мне вернут"
+                        colSpan={totalCols}
+                        expanded={debtInOpen}
+                        onToggle={() => setDebtInOpen(!debtInOpen)}
+                      />
+                      {debtInOpen && data.debt_lent.rows.map((row) => (
+                        <DebtDataRow
+                          key={`dl-${row.debt_id}`}
+                          row={row}
+                          periods={periods}
+                          rangeCount={rangeCount}
+                          kind="income"
+                        />
+                      ))}
+                      {/* Итог виден и у свёрнутого блока — как у доходов
+                          и расходов. Блок закрыт по умолчанию, и прятать
+                          вместе с ним сумму значило бы не показать ничего. */}
+                      <TotalsRow
+                        label="Итого вернут"
+                        totals={data.debt_lent}
+                        kind="income"
+                        periodCount={rangeCount}
+                        periods={periods}
+                        remaining={rem.section.debtIn}
+                      />
+                    </>
+                  ) : null}
+
+                  {/* ── ДОЛГИ (я должен) ── */}
+                  {data.debt_borrowed?.rows.length ? (
+                    <>
+                      <SectionHeaderRow
+                        label="Долги"
+                        hint="я отдам"
+                        colSpan={totalCols}
+                        expanded={debtOutOpen}
+                        onToggle={() => setDebtOutOpen(!debtOutOpen)}
+                      />
+                      {debtOutOpen && data.debt_borrowed.rows.map((row) => (
+                        <DebtDataRow
+                          key={`db-${row.debt_id}`}
+                          row={row}
+                          periods={periods}
+                          rangeCount={rangeCount}
+                          kind="expense"
+                        />
+                      ))}
+                      <TotalsRow
+                        label="Итого отдать"
+                        totals={data.debt_borrowed}
+                        kind="expense"
+                        periodCount={rangeCount}
+                        periods={periods}
+                        remaining={rem.section.debtOut}
+                      />
+                    </>
+                  ) : null}
 
                 </tbody>
               </table>
