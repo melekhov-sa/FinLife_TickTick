@@ -33,7 +33,7 @@ import {
   type FactDetailTarget,
 } from "@/components/budget/matrixShared";
 import type { Schemas } from "@/types/contract";
-import { hideCollapsedChildren, isFactAlarming, monthState, type FactKind } from "@/lib/budgetMatrix";
+import { categoryRemainders, hideCollapsedChildren, isFactAlarming, monthState, type FactKind } from "@/lib/budgetMatrix";
 
 
 // ── Plan Edit Modal ──────────────────────────────────────────────────────────
@@ -2535,11 +2535,12 @@ export default function BudgetMatrixPage() {
   // Перевыполнил план (заработал/потратил/отложил больше) → статья даёт 0,
   // а не минус: перевыполнение не уходит в общий итог. Закрыл статью → 0
   // (больше сюда не жду). Прошлые периоды остатка не имеют.
-  // Группа = Σ положительных остатков детей (Вариант A). Раздел = Σ листьев + «Прочие».
+  // Группа = остаток собственной части (план/факт прямо на группе) + Σ остатков
+  // подстатей (Вариант A). Раздел = Σ всех частей по разу + «Прочие».
   const rem = React.useMemo(() => {
     const n = periods.length;
     const zeros = () => new Array(n).fill(0);
-    const clamp = (cell: BudgetCell | undefined, pk: ReturnType<typeof getPeriodKind>) => {
+    const clamp = (cell: { plan: number; fact: number } | undefined, pk: ReturnType<typeof getPeriodKind>) => {
       if (!cell || pk === "past") return 0;
       const base = pk === "current" ? cell.plan - cell.fact : cell.plan;
       return base > 0 ? base : 0;
@@ -2558,28 +2559,13 @@ export default function BudgetMatrixPage() {
     };
 
     const cats = (rows: BudgetRow[] | undefined, sec: "income" | "expense") => {
-      // листья: остаток + вклад в раздел
-      for (const row of rows ?? []) {
-        if (row.category_id == null || row.is_group) continue;
-        const arr = zeros();
-        for (let i = 0; i < n; i++) {
-          const p = periods[i];
-          arr[i] = closed("category", row.category_id, p) ? 0 : clamp(row.cells[i], getPeriodKind(p));
-          section[sec][i] += arr[i];
-        }
-        catRem[row.category_id] = arr;
-      }
-      // группы: Σ остатков листьев-детей
-      for (const row of rows ?? []) {
-        if (row.category_id == null || !row.is_group) continue;
-        const arr = zeros();
-        for (const child of rows ?? []) {
-          if (child.is_group || child.parent_id !== row.category_id || child.category_id == null) continue;
-          const cr = catRem[child.category_id];
-          if (cr) for (let i = 0; i < n; i++) arr[i] += cr[i];
-        }
-        catRem[row.category_id] = arr;
-      }
+      const r = categoryRemainders(
+        rows ?? [], n,
+        (cell, i) => clamp(cell, getPeriodKind(periods[i])),
+        (id, i) => closed("category", id, periods[i]),
+      );
+      Object.assign(catRem, r.byCategory);
+      for (let i = 0; i < n; i++) section[sec][i] += r.section[i];
     };
     cats(data?.income_rows, "income");
     cats(data?.expense_rows, "expense");

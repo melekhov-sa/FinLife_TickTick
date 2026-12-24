@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hideCollapsedChildren, isFactAlarming, monthState } from "../budgetMatrix";
+import { categoryRemainders, hideCollapsedChildren, isFactAlarming, monthState } from "../budgetMatrix";
 
 // Расширенный бюджет: когда факт красить красным, какой месяц прошёл или
 // ещё не наступил, какие строки прятать у свёрнутой группы статей.
@@ -77,5 +77,93 @@ describe("hideCollapsedChildren — свёрнутая группа прячет
       { category_id: 8, parent_id: 7, title: "Б" },
     ];
     expect(titles(hideCollapsedChildren(loop, new Set([7])))).toEqual(["А"]);
+  });
+});
+
+describe("categoryRemainders — «Ост» статей, групп и раздела", () => {
+  // Остаток ячейки как на экране текущего месяца: план − факт, не меньше нуля
+  const remOf = (c: { plan: number; fact: number }) => Math.max(0, c.plan - c.fact);
+  const never = () => false;
+  const one = (plan: number, fact: number) => [{ plan, fact }];
+
+  it("статьи без групп: раздел — сумма положительных остатков, перерасход даёт 0", () => {
+    const rows = [
+      { category_id: 1, parent_id: null, cells: one(5000, 6604) },
+      { category_id: 2, parent_id: null, cells: one(8000, 0) },
+    ];
+    const r = categoryRemainders(rows, 1, remOf, never);
+    expect(r.byCategory[1]).toEqual([0]);
+    expect(r.byCategory[2]).toEqual([8000]);
+    expect(r.section).toEqual([8000]);
+  });
+
+  it("группа из подстатей: остаток — их сумма, в раздел без задвоения", () => {
+    // С бэкенда строка группы = своё + подстатьи: 88 000 + 10 000 + 10 000
+    const rows = [
+      { category_id: 10, parent_id: null, is_group: true, cells: one(108000, 61869) },
+      { category_id: 11, parent_id: 10, cells: one(88000, 44000) },
+      { category_id: 12, parent_id: 10, cells: one(10000, 8809) },
+      { category_id: 13, parent_id: 10, cells: one(10000, 9060) },
+    ];
+    const r = categoryRemainders(rows, 1, remOf, never);
+    expect(r.byCategory[10]).toEqual([44000 + 1191 + 940]);
+    expect(r.section).toEqual([44000 + 1191 + 940]);
+  });
+
+  it("план и факт на самой группе не теряются — ни в группе, ни в разделе", () => {
+    // Был план 13 500 на «Дом и ЖКХ», потом появились подстатьи без плана
+    const rows = [
+      { category_id: 6, parent_id: null, is_group: true, cells: one(13500, 8900) },
+      { category_id: 61, parent_id: 6, cells: one(0, 0) },
+      { category_id: 62, parent_id: 6, cells: one(0, 0) },
+    ];
+    const r = categoryRemainders(rows, 1, remOf, never);
+    expect(r.byCategory[6]).toEqual([4600]);
+    expect(r.section).toEqual([4600]);
+  });
+
+  it("собственная часть группы и подстатьи считаются отдельно: перерасход одной не съедает другую", () => {
+    // Своё у группы: план 2 000, факт 5 000 (перерасход → 0); подстатья: 10 000 / 1 000
+    const rows = [
+      { category_id: 20, parent_id: null, is_group: true, cells: one(12000, 6000) },
+      { category_id: 21, parent_id: 20, cells: one(10000, 1000) },
+    ];
+    const r = categoryRemainders(rows, 1, remOf, never);
+    expect(r.byCategory[20]).toEqual([9000]);
+    expect(r.section).toEqual([9000]);
+  });
+
+  it("закрытая статья даёт 0; закрытая группа обнуляет только своё", () => {
+    const rows = [
+      { category_id: 30, parent_id: null, is_group: true, cells: one(7000, 0) },
+      { category_id: 31, parent_id: 30, cells: one(4000, 0) },
+      { category_id: 32, parent_id: null, cells: one(500, 0) },
+    ];
+    const closed = (id: number) => id === 30 || id === 32;
+    const r = categoryRemainders(rows, 1, remOf, closed);
+    expect(r.byCategory[30]).toEqual([4000]);
+    expect(r.byCategory[32]).toEqual([0]);
+    expect(r.section).toEqual([4000]);
+  });
+
+  it("копейки не дают ложного остатка в группе", () => {
+    const rows = [
+      { category_id: 40, parent_id: null, is_group: true, cells: one(0.1 + 0.2, 0) },
+      { category_id: 41, parent_id: 40, cells: one(0.1, 0) },
+      { category_id: 42, parent_id: 40, cells: one(0.2, 0) },
+    ];
+    const r = categoryRemainders(rows, 1, remOf, never);
+    expect(r.section[0]).toBeCloseTo(0.3, 10);
+    expect(r.byCategory[40][0]).toBeCloseTo(0.3, 10);
+  });
+
+  it("несколько периодов и строка без статьи", () => {
+    const rows = [
+      { category_id: 50, parent_id: null, cells: [{ plan: 100, fact: 30 }, { plan: 200, fact: 0 }] },
+      { category_id: null, parent_id: null, cells: [{ plan: 999, fact: 0 }, { plan: 999, fact: 0 }] },
+    ];
+    const r = categoryRemainders(rows, 2, remOf, never);
+    expect(r.byCategory[50]).toEqual([70, 200]);
+    expect(r.section).toEqual([70, 200]);
   });
 });

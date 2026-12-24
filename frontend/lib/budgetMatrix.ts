@@ -49,3 +49,73 @@ export function hideCollapsedChildren<T extends { category_id: number | null; pa
     return true;
   });
 }
+
+type RemCell = { plan: number; fact: number };
+
+const cents = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * «Ост» статей и раздела по периодам.
+ *
+ * Строка группы с бэкенда — это её собственные план и факт плюс подстатьи
+ * (план или операции могут лежать прямо на родителе: план остался с тех пор,
+ * как подстатей не было, или операцию провели на саму группу). Поэтому
+ * собственная часть = ячейка группы − Σ ячеек подстатей, и она считается
+ * отдельной статьёй: её остаток входит и в «Ост» группы, и в раздел —
+ * ровно один раз. Раньше она терялась, и вместе с ней уезжал прогноз.
+ *
+ * remOf — остаток одной ячейки (не меньше нуля: перевыполнение одной статьи
+ * не съедает остаток другой); closed — статья закрыта в периоде, её
+ * собственная часть даёт 0 (подстатьи закрываются каждая сама).
+ */
+export function categoryRemainders(
+  rows: { category_id: number | null; parent_id: number | null; cells: RemCell[] }[],
+  n: number,
+  remOf: (cell: RemCell, periodIdx: number) => number,
+  closed: (categoryId: number, periodIdx: number) => boolean,
+): { byCategory: Record<number, number[]>; section: number[] } {
+  const ids = new Set<number>();
+  for (const r of rows) if (r.category_id != null) ids.add(r.category_id);
+  const children = new Map<number, typeof rows>();
+  for (const r of rows) {
+    if (r.category_id == null || r.parent_id == null || !ids.has(r.parent_id)) continue;
+    const list = children.get(r.parent_id) ?? [];
+    list.push(r);
+    children.set(r.parent_id, list);
+  }
+
+  const section: number[] = new Array(n).fill(0);
+  const own: Record<number, number[]> = {};
+  for (const r of rows) {
+    if (r.category_id == null) continue;
+    const kids = children.get(r.category_id) ?? [];
+    const arr: number[] = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      const cell = r.cells[i] ?? { plan: 0, fact: 0 };
+      const part = kids.length === 0 ? cell : {
+        plan: cents(cell.plan - kids.reduce((s, k) => s + (k.cells[i]?.plan ?? 0), 0)),
+        fact: cents(cell.fact - kids.reduce((s, k) => s + (k.cells[i]?.fact ?? 0), 0)),
+      };
+      arr[i] = closed(r.category_id, i) ? 0 : remOf(part, i);
+      section[i] += arr[i];
+    }
+    own[r.category_id] = arr;
+  }
+
+  const byCategory: Record<number, number[]> = {};
+  const full = (id: number, visiting: Set<number>): number[] => {
+    if (byCategory[id]) return byCategory[id];
+    const arr = [...own[id]];
+    visiting.add(id);
+    for (const k of children.get(id) ?? []) {
+      if (k.category_id == null || visiting.has(k.category_id)) continue;
+      const kr = full(k.category_id, visiting);
+      for (let i = 0; i < n; i++) arr[i] += kr[i];
+    }
+    visiting.delete(id);
+    byCategory[id] = arr.map(cents);
+    return byCategory[id];
+  };
+  for (const id of ids) full(id, new Set());
+  return { byCategory, section: section.map(cents) };
+}
