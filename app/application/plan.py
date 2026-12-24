@@ -21,6 +21,7 @@ from app.infrastructure.db.models import (
     TaskReminderModel,
 )
 from app.application.occurrence_dates import OP_OCC_DATE, TASK_OCC_DATE
+from app.application.occurrence_amount import occurrence_amount, series_amount
 from app.application.prefetch import prefetch_into as _prefetch_into
 
 
@@ -587,6 +588,7 @@ def _query_operation_occurrences(
 
 def _op_occ_to_item(occ: OperationOccurrence, tmpl: OperationTemplateModel, today: date, wc_map: dict) -> dict:
     effective_date = occ.display_date or occ.scheduled_date
+    amount = occurrence_amount(occ, tmpl)
     is_overdue = occ.status == "ACTIVE" and effective_date < today
     return {
         "kind": "planned_op",
@@ -604,8 +606,10 @@ def _op_occ_to_item(occ: OperationOccurrence, tmpl: OperationTemplateModel, toda
             "template_id": occ.template_id,
             "op_kind": tmpl.kind,
             "op_kind_label": OP_KIND_LABEL.get(tmpl.kind, tmpl.kind),
-            "amount": tmpl.amount,
-            "amount_formatted": "{:,.2f}".format(tmpl.amount).replace(",", " ") if tmpl.amount is not None else None,
+            "amount": amount,
+            "amount_formatted": "{:,.2f}".format(amount).replace(",", " ") if amount is not None else None,
+            # сумма всех повторов — окно экземпляра подсказывает «обычно …»
+            "template_amount": series_amount(tmpl),
             "wallet_id": tmpl.wallet_id,
             "destination_wallet_id": tmpl.destination_wallet_id,
             "category_id": tmpl.category_id,

@@ -17,6 +17,7 @@ from app.infrastructure.db.models import (
     GoalInfo, WalletBalance,
 )
 from app.application.occurrence_dates import OP_OCC_DATE
+from app.application.occurrence_amount import OP_OCC_AMOUNT
 from app.application.budget import MONTH_NAMES, VALID_GRAINS, DAY_NAMES_SHORT
 from app.domain.category import SYSTEM_CREDIT_REPAYMENT_TITLE
 from app.application.budget_day import BUDGET_DAY
@@ -921,7 +922,7 @@ class BudgetMatrixService:
                 OperationTemplateModel.category_id,
                 OperationTemplateModel.kind,
                 period_col,
-                func.sum(OperationTemplateModel.amount).label("total"),
+                func.sum(OP_OCC_AMOUNT).label("total"),
             )
             .join(
                 OperationOccurrence,
@@ -955,7 +956,7 @@ class BudgetMatrixService:
     ) -> set:
         """(category_id, kind, period_idx) со ЗАПЛАНИРОВАННОЙ операцией без суммы.
 
-        amount IS NULL → сумма не задана. В план такие операции дают 0, но по
+        Сумма не задана ни у экземпляра, ни у шаблона. В план такие операции дают 0, но по
         статье движение ожидается — фронт рисует точку вместо «—».
         """
         if not periods:
@@ -987,7 +988,7 @@ class BudgetMatrixService:
                 OperationTemplateModel.is_archived == False,
                 OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
                 OperationTemplateModel.category_id.isnot(None),
-                OperationTemplateModel.amount.is_(None),
+                OP_OCC_AMOUNT.is_(None),
                 OP_OCC_DATE >= global_start,
                 OP_OCC_DATE < global_end,
                 OperationOccurrence.status != "SKIPPED",

@@ -29,6 +29,7 @@ from app.application.occurrence_dates import (
     OP_OCC_DATE, TASK_OCC_DATE, effective_date,
 )
 from app.application.prefetch import prefetch_into
+from app.application.occurrence_amount import occurrence_amount
 from app.utils.money import format_money
 from app.application.event_status import MANUAL_COMPLETION, is_event_overdue
 from app.utils.clock import app_tz, local_midnight, on_local_day
@@ -404,8 +405,8 @@ class DashboardService:
                 "template_id": occ.template_id,
                 "op_kind": tmpl.kind,
                 "op_kind_label": OP_KIND_LABEL.get(tmpl.kind, tmpl.kind),
-                "amount": tmpl.amount,
-                "amount_formatted": format_money(tmpl.amount, currency),
+                "amount": occurrence_amount(occ, tmpl),
+                "amount_formatted": format_money(occurrence_amount(occ, tmpl), currency),
             },
         }
 
@@ -587,9 +588,10 @@ class DashboardService:
                 "scheduled_date": effective_date(occ),
                 "kind": tmpl.kind,
                 "kind_label": OP_KIND_LABEL.get(tmpl.kind, tmpl.kind),
-                "amount": tmpl.amount,
-                "amount_formatted": format_money(tmpl.amount, currency),
-                "days_until": (occ.scheduled_date - today).days,
+                "amount": occurrence_amount(occ, tmpl),
+                "amount_formatted": format_money(occurrence_amount(occ, tmpl), currency),
+                # по перенесённой дате, как и scheduled_date выше
+                "days_until": (effective_date(occ) - today).days,
                 "wallet_id": tmpl.wallet_id,
                 "destination_wallet_id": tmpl.destination_wallet_id,
                 "category_id": tmpl.category_id,

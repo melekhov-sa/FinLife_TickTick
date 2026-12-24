@@ -29,6 +29,7 @@ from app.infrastructure.db.models import (
 )
 from app.application.budget_day import BUDGET_DAY
 from app.application.occurrence_dates import OP_OCC_DATE
+from app.application.occurrence_amount import OP_OCC_AMOUNT
 from app.utils.clock import (
     as_utc, local_date, local_midnight, today_local,
 )
@@ -379,7 +380,7 @@ def budget_stats(
             _po_mo.label("mo"),
             OperationTemplateModel.category_id,
             OperationTemplateModel.kind,
-            func.sum(OperationTemplateModel.amount).label("total"),
+            func.sum(OP_OCC_AMOUNT).label("total"),
         )
         .join(
             OperationTemplateModel,
@@ -392,7 +393,7 @@ def budget_stats(
             OP_OCC_DATE < d_end,
             OperationTemplateModel.kind.in_(["INCOME", "EXPENSE"]),
             OperationTemplateModel.category_id != None,  # noqa: E711
-            OperationTemplateModel.amount != None,  # noqa: E711
+            OP_OCC_AMOUNT.isnot(None),
         )
         .group_by(_po_yr, _po_mo, OperationTemplateModel.category_id, OperationTemplateModel.kind)
         .all()

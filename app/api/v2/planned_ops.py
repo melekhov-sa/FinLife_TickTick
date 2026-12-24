@@ -1,5 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
 from pydantic import BaseModel
@@ -12,6 +12,7 @@ from app.api.v2.parsing import parse_amount, parse_date
 from app.application.id_sequence import next_entity_id
 from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, RecurrenceRuleModel, WalletBalance
 from app.application.occurrence_dates import OP_OCC_DATE, effective_date
+from app.application.occurrence_amount import occurrence_amount, series_amount
 from app.utils.clock import today_local
 
 router = APIRouter()
@@ -194,7 +195,7 @@ def list_upcoming(request: Request, db: Session = Depends(get_db)):
             template_id=tmpl.template_id,
             title=tmpl.title,
             kind=tmpl.kind,
-            amount=str(tmpl.amount) if tmpl.amount is not None else None,
+            amount=str(occurrence_amount(occ, tmpl)) if occurrence_amount(occ, tmpl) is not None else None,
             # В поле отдаём перенесённую дату: клиент показывает её как
             # срок, а исходная ему не нужна (она лишь ключ вхождения).
             scheduled_date=effective_date(occ).isoformat(),
@@ -211,7 +212,16 @@ def list_upcoming(request: Request, db: Session = Depends(get_db)):
 
 
 class UpdateOccurrenceRequest(BaseModel):
-    scheduled_date: str  # YYYY-MM-DD
+    """Правка одного экземпляра — остальные повторы и шаблон не меняются.
+
+    scheduled_date — перенос (YYYY-MM-DD); amount — своя сумма этого
+    экземпляра, null или "" — снова сумма шаблона.
+    """
+    scheduled_date: str | None = None
+    amount: str | None = None
+
+
+_MAX_OCC_AMOUNT = Decimal("1000000000000")
 
 
 @router.patch("/planned-ops/occurrences/{occurrence_id}")
@@ -223,13 +233,35 @@ def update_planned_op_occurrence(
 ):
     user_id = get_user_id(request, db)
     occ = _get_occurrence_or_404(occurrence_id, user_id, db)
+    fields = body.model_fields_set & {"scheduled_date", "amount"}
+    if not fields:
+        raise HTTPException(status_code=400, detail="Нечего менять: укажите дату или сумму")
     if occ.status != "ACTIVE":
-        raise HTTPException(status_code=400, detail="Можно переносить только активные операции")
-    try:
-        new_date = date.fromisoformat(body.scheduled_date)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Некорректная дата")
-    occ.display_date = new_date
+        raise HTTPException(status_code=400, detail="Менять можно только активные операции")
+
+    if "scheduled_date" in fields and body.scheduled_date:
+        try:
+            occ.display_date = date.fromisoformat(body.scheduled_date)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Некорректная дата")
+
+    if "amount" in fields:
+        if body.amount in (None, ""):
+            occ.amount_override = None
+        else:
+            value = parse_amount(body.amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            if value <= 0:
+                raise HTTPException(status_code=400, detail="Сумма должна быть больше нуля")
+            if value >= _MAX_OCC_AMOUNT:
+                raise HTTPException(status_code=400, detail="Слишком большая сумма")
+            tmpl = db.query(OperationTemplateModel).filter(
+                OperationTemplateModel.template_id == occ.template_id,
+                OperationTemplateModel.account_id == user_id,
+            ).first()
+            # Та же сумма, что у всех повторов, — не «своя»: экземпляр снова
+            # следует за шаблоном (поменяют шаблон — поменяется и он).
+            occ.amount_override = None if value == series_amount(tmpl) else value
+
     db.commit()
     return {"ok": True}
 

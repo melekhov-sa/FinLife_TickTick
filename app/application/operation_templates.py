@@ -7,6 +7,7 @@ from app.infrastructure.eventlog.repository import EventLogRepository
 from app.infrastructure.db.models import OperationTemplateModel, OperationOccurrence, WalletBalance
 from app.domain.operation_template import OperationTemplate
 from app.domain.operation_occurrence import OperationOccurrenceEvent
+from app.application.occurrence_amount import occurrence_amount
 from app.readmodels.projectors.operation_templates import OperationTemplatesProjector
 from app.application.recurrence_rules import CreateRecurrenceRuleUseCase
 from app.application.transactions import CreateTransactionUseCase
@@ -383,7 +384,7 @@ class ConfirmOperationOccurrenceUseCase:
         if not tmpl:
             raise OperationTemplateValidationError("Шаблон операции не найден")
 
-        amount = override_amount if override_amount is not None else tmpl.amount
+        amount = override_amount if override_amount is not None else occurrence_amount(occ, tmpl)
         wallet_id = override_wallet_id if override_wallet_id is not None else tmpl.wallet_id
         category_id = override_category_id if override_category_id is not None else tmpl.category_id
         description = override_description if override_description is not None else tmpl.title

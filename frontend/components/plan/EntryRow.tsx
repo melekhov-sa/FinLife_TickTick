@@ -341,7 +341,9 @@ export function EntryRow({
         )}
       </div>
 
-      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => isOp ? onExecuteOp(entry) : onEntryClick?.(entry)}>
+      {/* Тап по названию — окно записи; у платежа там сумма и дата этого раза.
+          Выполнить — кружок слева, свайп вправо или меню. */}
+      <div className="flex-1 min-w-0 cursor-pointer" onClick={() => (onEntryClick ? onEntryClick(entry) : isOp && onExecuteOp(entry))}>
         <div className="flex items-center gap-1.5">
           <span className={clsx(
             "task-title-text text-[14px] font-medium leading-snug line-clamp-2",

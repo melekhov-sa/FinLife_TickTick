@@ -992,7 +992,11 @@ export default function PlanPage() {
         />
       )}
       {detailEntry && detailEntry.kind !== "event" && (
-        <EntryDetailModal entry={detailEntry} onClose={() => setDetailEntry(null)} />
+        <EntryDetailModal
+          entry={detailEntry}
+          onClose={() => setDetailEntry(null)}
+          onExecute={(e) => { setDetailEntry(null); setExecuteEntry({ ...detailEntry, meta: e.meta }); }}
+        />
       )}
       {dayModalDate && (
         <DayListModal

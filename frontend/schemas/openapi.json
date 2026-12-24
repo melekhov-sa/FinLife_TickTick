@@ -26988,15 +26988,31 @@
    "app__api__v2__planned_ops__UpdateOccurrenceRequest": {
     "properties": {
      "scheduled_date": {
-      "type": "string",
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Scheduled Date"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount"
      }
     },
     "type": "object",
-    "required": [
-     "scheduled_date"
-    ],
-    "title": "UpdateOccurrenceRequest"
+    "title": "UpdateOccurrenceRequest",
+    "description": "Правка одного экземпляра — остальные повторы и шаблон не меняются.\n\nscheduled_date — перенос (YYYY-MM-DD); amount — своя сумма этого\nэкземпляра, null или \"\" — снова сумма шаблона."
    },
    "app__api__v2__shared_lists__ReorderRequest": {
     "properties": {

@@ -28,6 +28,7 @@ from app.infrastructure.db.models import (
     TelegramSettings,
 )
 from app.application.occurrence_dates import OP_OCC_DATE
+from app.application.occurrence_amount import occurrence_amount
 from app.utils.clock import now_local, on_local_day, today_local
 
 logger = logging.getLogger(__name__)
@@ -218,7 +219,7 @@ def _run_payment_due_tomorrow(db: Session, user_id: int, today: date, channels: 
         tmpl = db.query(OperationTemplateModel).filter_by(template_id=occ.template_id).first()
         ctx = {
             "name": tmpl.title if tmpl else f"Операция #{occ.template_id}",
-            "amount": tmpl.amount if tmpl else "?",
+            "amount": occurrence_amount(occ, tmpl) if tmpl else "?",
             "date": tomorrow.strftime("%d.%m.%Y"),
         }
         try:

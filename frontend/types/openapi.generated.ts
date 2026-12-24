@@ -8523,10 +8523,18 @@ export interface components {
             /** Sort Order */
             sort_order: number;
         };
-        /** UpdateOccurrenceRequest */
+        /**
+         * UpdateOccurrenceRequest
+         * @description Правка одного экземпляра — остальные повторы и шаблон не меняются.
+         *
+         *     scheduled_date — перенос (YYYY-MM-DD); amount — своя сумма этого
+         *     экземпляра, null или "" — снова сумма шаблона.
+         */
         app__api__v2__planned_ops__UpdateOccurrenceRequest: {
             /** Scheduled Date */
-            scheduled_date: string;
+            scheduled_date?: string | null;
+            /** Amount */
+            amount?: string | null;
         };
         /** ReorderRequest */
         app__api__v2__shared_lists__ReorderRequest: {

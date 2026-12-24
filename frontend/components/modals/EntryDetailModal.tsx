@@ -15,6 +15,7 @@ import { Button } from "@/components/primitives/Button";
 import { DateInput } from "@/components/primitives/DateInput";
 import { TimeInput } from "@/components/primitives/TimeInput";
 import { useToast } from "@/components/primitives/Toast";
+import { PlannedOccurrenceSheet } from "@/components/plan/PlannedOccurrenceSheet";
 import type * as PlanTypes from "@/components/plan/types";
 import type { Schemas } from "@/types/contract";
 
@@ -28,9 +29,25 @@ type TripListOption = Pick<Schemas["ListCard"], "id" | "title" | "list_type">;
 interface Props {
   entry: PlanEntry;
   onClose: () => void;
+  /** Плановый платёж: «Выполнить» из окна (запись — с суммой из поля). */
+  onExecute?: (entry: PlanEntry) => void;
 }
 
-export function EntryDetailModal({ entry, onClose }: Props) {
+export function EntryDetailModal({ entry, onClose, onExecute }: Props) {
+  // Плановый платёж — своё окно: сумма и дата этого раза.
+  if (entry.kind === "planned_op") {
+    return (
+      <PlannedOccurrenceSheet
+        entry={entry}
+        onClose={onClose}
+        onExecute={onExecute ? (amount) => onExecute({ ...entry, meta: { ...entry.meta, amount } }) : undefined}
+      />
+    );
+  }
+  return <TaskEntryDetail entry={entry} onClose={onClose} />;
+}
+
+function TaskEntryDetail({ entry, onClose }: Props) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const isTask = entry.kind === "task" || entry.kind === "task_occ";
