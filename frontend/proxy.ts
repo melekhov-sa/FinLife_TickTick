@@ -35,36 +35,45 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // getClaims, а не getUser: getUser — сетевой запрос в Supabase на каждый
-  // переход между страницами (каждый RSC-запрос проходит через middleware).
-  // getClaims проверяет подпись JWT локально по закэшированным ключам
-  // (JWKS), при старом симметричном ключе сам откатывается на getUser.
-  // Защищает данные всё равно бэкенд — он проверяет токен на каждом запросе
-  // к API; здесь только решаем, пускать ли на страницу или вести на /login.
-  let user: { id: string } | null = null;
+  // Здесь только решаем, пускать ли на страницу или вести на /login. Данные
+  // защищает бэкенд — он проверяет токен на каждом запросе к API, а страницы
+  // приложения — одна оболочка без данных. Поэтому хватает сессии из cookie:
+  // getSession читает её на месте и идёт в Supabase, только когда токен
+  // истёк (обновить его — новые cookie уйдут с ответом).
+  // getClaims при нашем симметричном ключе (HS256) на каждом переходе и
+  // каждой фоновой подгрузке страницы спрашивал Supabase (getUser) — лишний
+  // круг по сети перед каждым экраном.
+  let hasSession = false;
   try {
-    const { data } = await supabase.auth.getClaims();
-    const sub = data?.claims?.sub;
-    user = sub ? { id: sub } : null;
+    if (pathname === "/login") {
+      // Страницу входа открывают редко, и запирать на ней нельзя: если
+      // сессию отозвали, а cookie ещё живая, без настоящей проверки /login
+      // отправлял бы обратно в приложение, где все запросы отклоняются.
+      const { data } = await supabase.auth.getClaims();
+      hasSession = !!data?.claims?.sub;
+    } else {
+      const { data } = await supabase.auth.getSession();
+      hasSession = !!data.session?.access_token;
+    }
   } catch (err) {
-    console.error("[proxy] getClaims failed:", err);
+    console.error("[proxy] session check failed:", err);
     // Fail-safe: treat as unauthenticated
-    user = null;
+    hasSession = false;
   }
 
-  if (!user && !isPublic) {
+  if (!hasSession && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("from", pathname);
     const redirect = NextResponse.redirect(url);
-    // Forward any cookies the supabase client set during getUser (e.g. refresh)
+    // Forward any cookies the supabase client set (e.g. after refresh)
     response.cookies.getAll().forEach((c) => {
       redirect.cookies.set(c.name, c.value);
     });
     return redirect;
   }
 
-  if (user && pathname === "/login") {
+  if (hasSession && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
@@ -76,7 +85,7 @@ export async function proxy(request: NextRequest) {
 
 // Статика не должна проходить проверку авторизации: иначе запрос за шрифтом
 // или манифестом получает 307 на /login и отдаёт HTML вместо файла, а каждый
-// такой запрос ещё и зря дёргает getUser() в Supabase.
+// такой запрос ещё и зря проверял бы сессию.
 // Кроме _next/* и картинок исключаем: шрифты (public/fonts), манифест PWA и
 // service worker — всё это лежит в public и обязано отдаваться без сессии.
 //

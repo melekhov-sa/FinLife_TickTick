@@ -13,12 +13,13 @@
  */
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Check, ChevronRight, Pencil, Target, TriangleAlert } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/primitives/Button";
 import { Switch } from "@/components/primitives/Switch";
-import { CapitalChart, SERIES_MAIN } from "@/components/stats/StatsCharts";
+import { CHART_PALETTE } from "@/components/primitives/charts/chart-tokens";
 import { DeltaChip, toneColor } from "@/components/stats/StatsBlocks";
 import {
   useCapitalGoal, useDeleteCapitalGoal, useSetCapitalGoal, type CapitalGoalState,
@@ -29,6 +30,14 @@ import {
   type Tone,
 } from "@/lib/stats";
 import { todayISO } from "@/lib/utils";
+
+// График капитала — на библиотеке recharts (~340 КБ кода). Грузим его отдельно,
+// после карточки: иначе вся главная ждала бы эту библиотеку при открытии.
+const CapitalChart = dynamic(
+  () => import("@/components/stats/StatsCharts").then((m) => m.CapitalChart),
+  { ssr: false, loading: () => <div style={{ height: 64 }} aria-hidden /> },
+);
+const SERIES_MAIN = CHART_PALETTE[0];
 
 const fieldStyle = {
   background: "var(--app-card-bg)",

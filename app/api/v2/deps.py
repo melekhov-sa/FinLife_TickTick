@@ -20,11 +20,18 @@ from app.infrastructure.db.session import get_db
 
 _TOKEN_CACHE: dict[str, tuple[str, float]] = {}  # sha256(token) -> (email, expires_at)
 _CACHE_LOCK = threading.Lock()
-# Проверка симметричного токена — сетевой запрос в Supabase. Кэшируем результат
-# на 5 минут (но не дольше срока жизни самого JWT): при активной работе раз в
-# минуту один запрос ждал Supabase. Цена — отозванная сессия живёт до 5 минут.
-# Асимметричные токены проверяются локально (см. _email_from_signed_token).
-_CACHE_TTL_SEC = 300
+# Проверка симметричного токена (HS256) — сетевой запрос в Supabase. Результат
+# помним до конца срока самого JWT (не дольше часа). Раньше — 5 минут, и после
+# короткого простоя каждый экран снова ждал Supabase. Цена та же, что у
+# локальной проверки асимметричных токенов (_email_from_signed_token): выход
+# на другом устройстве срабатывает, когда истечёт срок токена.
+_CACHE_TTL_SEC = 300      # если в токене нет срока
+_CACHE_MAX_SEC = 3600
+# Проверки, которые идут прямо сейчас: остальные запросы с тем же токеном
+# ждут их результата, а не идут в Supabase сами (главная при открытии шлёт
+# несколько запросов разом).
+_INFLIGHT: dict[str, threading.Event] = {}
+_INFLIGHT_WAIT_SEC = 10
 
 
 def _decode_jwt_exp(token: str) -> float | None:
@@ -136,23 +143,43 @@ def _get_email_from_token_uncached(token: str) -> str:
         raise _invalid_token()
 
 
+def _cached_email(key: str) -> str | None:
+    with _CACHE_LOCK:
+        cached = _TOKEN_CACHE.get(key)
+        return cached[0] if cached and cached[1] > time.time() else None
+
+
 def _get_email_from_token(token: str) -> str:
     """Validate Supabase JWT and return the user's email, using a TTL cache."""
     key = hashlib.sha256(token.encode()).hexdigest()
-    now = time.time()
+    email = _cached_email(key)
+    if email:
+        return email
+
     with _CACHE_LOCK:
-        cached = _TOKEN_CACHE.get(key)
-        if cached and cached[1] > now:
-            return cached[0]
-    # miss: hit Supabase
-    email = _get_email_from_token_uncached(token)
-    jwt_exp = _decode_jwt_exp(token)
-    default_exp = now + _CACHE_TTL_SEC
-    expires_at = min(default_exp, jwt_exp) if jwt_exp else default_exp
-    with _CACHE_LOCK:
-        _cache_sweep_expired()
-        _TOKEN_CACHE[key] = (email, expires_at)
-    return email
+        running = _INFLIGHT.get(key)
+        if running is None:
+            _INFLIGHT[key] = threading.Event()
+    if running is not None:
+        # Тот же токен уже проверяется — ждём его результата. Отказ не
+        # запоминаем, поэтому после неудачи проверяем сами.
+        running.wait(_INFLIGHT_WAIT_SEC)
+        return _cached_email(key) or _get_email_from_token_uncached(token)
+
+    try:
+        email = _get_email_from_token_uncached(token)
+        now = time.time()
+        jwt_exp = _decode_jwt_exp(token)
+        expires_at = min(jwt_exp, now + _CACHE_MAX_SEC) if jwt_exp else now + _CACHE_TTL_SEC
+        with _CACHE_LOCK:
+            _cache_sweep_expired()
+            _TOKEN_CACHE[key] = (email, expires_at)
+        return email
+    finally:
+        with _CACHE_LOCK:
+            done = _INFLIGHT.pop(key, None)
+        if done is not None:
+            done.set()
 
 
 def _get_or_create_user(email: str, db: Session) -> User:

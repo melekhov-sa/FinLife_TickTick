@@ -287,15 +287,17 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
             .all()
         )
 
-        ev_cache: dict[int, CalendarEventModel] = {}
+        # События — одним запросом, а не по одному на каждое повторение.
+        event_ids = {occ.event_id for occ in occ_rows}
+        ev_cache: dict[int, CalendarEventModel] = {
+            ev.event_id: ev
+            for ev in db.query(CalendarEventModel).filter(
+                CalendarEventModel.event_id.in_(event_ids),
+                CalendarEventModel.account_id == user_id,
+            ).all()
+        } if event_ids else {}
         week_events: list[WeekEvent] = []
         for occ in occ_rows:
-            if occ.event_id not in ev_cache:
-                ev = db.query(CalendarEventModel).filter(
-                    CalendarEventModel.event_id == occ.event_id
-                ).first()
-                if ev:
-                    ev_cache[occ.event_id] = ev
             ev = ev_cache.get(occ.event_id)
             if ev and ev.is_active:
                 person_age: int | None = None
@@ -350,20 +352,22 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
             .all()
         )
 
-        contact_cache: dict[int, ContactModel] = {}
-        sub_cache: dict[int, SubscriptionModel] = {}
+        # Контакты и подписки участников — пачкой, а не по запросу на строку.
+        contact_ids = {m.contact_id for m in member_rows if m.contact_id}
+        member_sub_ids = {m.subscription_id for m in member_rows}
+        contact_cache: dict[int, ContactModel] = {
+            c.id: c for c in db.query(ContactModel).filter(
+                ContactModel.id.in_(contact_ids), ContactModel.account_id == user_id,
+            ).all()
+        } if contact_ids else {}
+        sub_cache: dict[int, SubscriptionModel] = {
+            s.id: s for s in db.query(SubscriptionModel).filter(
+                SubscriptionModel.id.in_(member_sub_ids), SubscriptionModel.account_id == user_id,
+            ).all()
+        } if member_sub_ids else {}
         expiring_subs: list[ExpiringSub] = []
 
         for m in member_rows:
-            if m.contact_id not in contact_cache:
-                c = db.query(ContactModel).filter(ContactModel.id == m.contact_id).first()
-                if c:
-                    contact_cache[m.contact_id] = c
-            if m.subscription_id not in sub_cache:
-                s = db.query(SubscriptionModel).filter(SubscriptionModel.id == m.subscription_id).first()
-                if s:
-                    sub_cache[m.subscription_id] = s
-
             contact = contact_cache.get(m.contact_id)
             sub = sub_cache.get(m.subscription_id)
             if contact and sub:

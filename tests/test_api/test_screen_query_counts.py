@@ -291,3 +291,63 @@ def test_lists_page_query_count_does_not_grow(db_session):
     assert many == few, f"запросов стало {many} вместо {few}"
     assert len(cards) == 22
     assert all(c["item_count"] == 1 for c in cards)
+
+
+# ── Главная: события недели и истекающие подписки ─────────────────────────
+
+def test_dashboard_query_count_does_not_grow(db_session):
+    """Событие недели, контакт и подписка участника раньше грузились по одному."""
+    from unittest.mock import patch
+
+    from fastapi.testclient import TestClient
+
+    from app.infrastructure.db.models import (
+        CalendarEventModel, ContactModel, EventOccurrenceModel,
+        SubscriptionMemberModel, SubscriptionModel, WorkCategory,
+    )
+    from app.infrastructure.db.session import get_db
+    from app.main import app
+
+    cat = WorkCategory(account_id=ACCT, title="Встречи", is_archived=False)
+    db_session.add(cat)
+    db_session.flush()
+    today = today_local()
+
+    def add(n):
+        for i in range(n):
+            ev = CalendarEventModel(account_id=ACCT, title=f"Событие {i}", category_id=cat.category_id)
+            contact = ContactModel(account_id=ACCT, name=f"Друг {i}")
+            sub = SubscriptionModel(account_id=ACCT, name=f"Подписка {i}",
+                                    expense_category_id=1, income_category_id=2)
+            db_session.add_all([ev, contact, sub])
+            db_session.flush()
+            db_session.add_all([
+                EventOccurrenceModel(account_id=ACCT, event_id=ev.event_id,
+                                     start_date=today + timedelta(days=i % 7)),
+                SubscriptionMemberModel(account_id=ACCT, subscription_id=sub.id, contact_id=contact.id,
+                                        paid_until=today + timedelta(days=3)),
+            ])
+        db_session.flush()
+
+    def override_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        with patch("app.api.v2.dashboard.get_user_id", return_value=ACCT):
+            client = TestClient(app)
+
+            def call():
+                resp = client.get("/api/v2/dashboard")
+                assert resp.status_code == 200, resp.text
+                return resp.json()
+
+            add(2)
+            few, _ = _selects(db_session, call)
+            add(8)
+            many, data = _selects(db_session, call)
+    finally:
+        app.dependency_overrides.clear()
+    assert many == few, f"запросов стало {many} вместо {few}"
+    assert len(data["week_events"]) == 10
+    assert len([s for s in data["expiring_subs"] if s["member_id"]]) == 10
