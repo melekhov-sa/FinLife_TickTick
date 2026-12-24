@@ -43,7 +43,7 @@ import type { Schemas } from "@/types/contract";
 // на телефоне и на ПК удобен разный.
 type Density = "compact" | "normal" | "large";
 const DENSITIES: Density[] = ["compact", "normal", "large"];
-const DENSITY_SCALE: Record<Density, number> = { compact: 1, normal: 7 / 6, large: 4 / 3 };
+const DENSITY_SCALE: Record<Density, number> = { compact: 1, normal: 13 / 12, large: 5 / 4 };
 const DENSITY_LABEL: Record<Density, string> = { compact: "Компактно", normal: "Обычно", large: "Крупно" };
 const DENSITY_KEY = "bgt_density";
 /** Колонка П/Ф на телефоне. */
@@ -846,7 +846,7 @@ function TotalsRow({
             <React.Fragment key={i}>
               <PlanTd cell={cell} isMuted />
               <FactCell cell={cell} kind={kind} isBold />
-              <td className="tabular-nums text-right px-2 py-2 text-[12px] font-semibold bg-[var(--app-accent-light)]" style={{ color: "var(--t-secondary)" }}>
+              <td className="tabular-nums text-right px-2 py-2 text-[12px] font-semibold bg-[var(--app-accent-light)]" style={{ color: cell.plan ? "var(--t-secondary)" : "var(--bgt-dash)" }}>
                 {cell.plan ? fmt(r) : "—"}
               </td>
             </React.Fragment>
@@ -958,7 +958,7 @@ function CategoryDataRow({
             const e = (row.category_id != null ? editing.catVisual?.[row.category_id] : null) ?? getCategoryEmoji(row.title);
             return e ? <span className="text-[12px] leading-none shrink-0">{e}</span> : null;
           })()}
-          <span className={clsx("min-w-0 line-clamp-2 break-words", editing.hiddenCatIds?.has(row.category_id!) && "opacity-40 line-through")}>
+          <span className={clsx("bgt-name", editing.hiddenCatIds?.has(row.category_id!) && "opacity-40 line-through")}>
             {row.title}
           </span>
           {editing.showHidden && editing.toggleVisibility && row.category_id && (
@@ -1014,8 +1014,12 @@ function CategoryDataRow({
           const showDash = isGroup ? remainder <= 0 : !cell.plan;
           const color = closed
             ? "var(--c-success-ink)"
+            : showDash
+            ? "var(--bgt-dash)"
             : isGroup || remainder > 0
             ? "var(--t-primary)"
+            : remainder === 0
+            ? "var(--t-muted)"
             : "var(--c-danger-ink)";
           return (
             <React.Fragment key={i}>
@@ -1115,7 +1119,7 @@ function GoalDataRow({
             <GripVertical size={12} className="text-slate-300 shrink-0 pointer-events-none" />
           </span>
           {(() => { const e = getCategoryEmoji(row.title); return e ? <span className="text-[12px] leading-none shrink-0 mr-1">{e}</span> : null; })()}
-          <span className={clsx("min-w-0 line-clamp-2 break-words", isHidden && "opacity-40 line-through")}>{row.title}</span>
+          <span className={clsx("bgt-name", isHidden && "opacity-40 line-through")}>{row.title}</span>
           {onToggleVisibility && (
             <Tooltip content={isHidden ? "Показать в бюджете" : "Скрыть из бюджета"}>
               <button
@@ -1237,7 +1241,7 @@ function GoalDataRow({
               <FactCell cell={cell} kind={kind} />
               <td
                 className="tabular-nums text-right px-2 py-1.5 text-[12px]"
-                style={{ color: closed ? "var(--c-success-ink)" : remainder >= 0 ? "var(--t-primary)" : "var(--c-danger-ink)" }}
+                style={{ color: closed ? "var(--c-success-ink)" : !cell.plan ? "var(--bgt-dash)" : remainder > 0 ? "var(--t-primary)" : remainder === 0 ? "var(--t-muted)" : "var(--c-danger-ink)" }}
                 title={closed ? "Закрыто на этот месяц" : undefined}
               >
                 {closed ? "✓" : cell.plan ? fmt(remainder) : "—"}
@@ -1485,7 +1489,7 @@ function DebtDataRow({
         style={{ color: "var(--t-secondary)", background: "var(--bgt-row-bg)", borderRight: "2px solid var(--bgt-sticky-border)" }}
         title={row.title}
       >
-        <span className={clsx("line-clamp-2 break-words", row.is_closed && "opacity-50 line-through")}>{row.title}</span>
+        <span className={clsx("bgt-name", row.is_closed && "opacity-50 line-through")}>{row.title}</span>
       </td>
       {cells.map((cell, i) => {
         const pk = getPeriodKind(periods[i]);
@@ -2961,9 +2965,11 @@ export default function BudgetMatrixPage() {
                 .bgt-matrix .bgt-th-fact { position: sticky; right: 0; z-index: 25; min-width: calc(80px * var(--bgt-scale, 1)); background: var(--bgt-head-bg); }
                 .bgt-matrix tr:hover .bgt-tc-plan, .bgt-matrix tr:hover .bgt-tc-fact { background-color: var(--bgt-hover-bg) !important; }
                 /* Закреплённая колонка держит название и столбик «Ср. 3 мес».
-                   Ширина жёсткая, иначе столбик среднего гулял бы по строкам;
-                   длинное название переносится на вторую строку. */
-                .bgt-matrix th:first-child, .bgt-matrix td:first-child { width: calc(270px * var(--bgt-scale, 1)); min-width: calc(270px * var(--bgt-scale, 1)); max-width: calc(270px * var(--bgt-scale, 1)); }
+                   Название всегда в одну строку (перенос сбивает глаз со строки):
+                   колонка растёт под самое длинное, а совсем длинное режется
+                   многоточием — целиком оно во всплывающей подсказке. */
+                .bgt-matrix th:first-child, .bgt-matrix td:first-child { width: 1px; min-width: calc(240px * var(--bgt-scale, 1)); }
+                .bgt-matrix .bgt-name { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(320px * var(--bgt-scale, 1)); }
                 /* Узкая и приглушённая: справка, а не второй план. */
                 .bgt-matrix .bgt-avg { width: calc(56px * var(--bgt-scale, 1)); min-width: calc(56px * var(--bgt-scale, 1)); flex-shrink: 0; text-align: right; font-size: calc(11px * var(--bgt-scale, 1)); font-variant-numeric: tabular-nums; }
               `}</style>
