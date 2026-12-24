@@ -939,8 +939,9 @@ function CategoryDataRow({
   const kind: "income" | "expense" | "neutral" =
     row.kind === "INCOME" ? "income" : "expense";
   const isTopLevel = row.is_group || row.parent_id === null;
-  // pr-3 — чтобы столбик среднего не прилипал к границе колонки
-  const indent = row.depth > 0 ? "pl-8 pr-3" : "pl-3 pr-3";
+  // pr-3 — чтобы столбик среднего не прилипал к границе колонки.
+  // На ПК отступ клетки задаёт стиль таблицы, подстатьям — класс bgt-child.
+  const indent = row.depth > 0 ? "pl-8 pr-3 bgt-child" : "pl-3 pr-3";
   const { dragHandlers } = editing;
   const canDrag = !!row.category_id; // groups AND children can be dragged
   const canReceiveDrop = !!row.category_id;
@@ -2120,8 +2121,10 @@ export default function BudgetMatrixPage() {
   const [sections, setSectionsState] = useState<{ incomeOpen: boolean; expenseOpen: boolean; goalsOpen: boolean; withdrawOpen: boolean; debtInOpen: boolean; debtOutOpen: boolean }>(() => {
     try {
       const s = JSON.parse(localStorage.getItem("bgt_sections") || "{}");
-      return { incomeOpen: s.incomeOpen ?? true, expenseOpen: s.expenseOpen ?? true, goalsOpen: s.goalsOpen ?? true, withdrawOpen: s.withdrawOpen ?? true, debtInOpen: s.debtInOpen ?? false, debtOutOpen: s.debtOutOpen ?? false };
-    } catch { return { incomeOpen: true, expenseOpen: true, goalsOpen: true, withdrawOpen: true, debtInOpen: false, debtOutOpen: false }; }
+      // Доходы при каждом открытии свёрнуты (просьба юзера 24.12): их правят
+      // редко, а итог виден и у свёрнутого блока. Раскрыли — до ухода с экрана.
+      return { incomeOpen: false, expenseOpen: s.expenseOpen ?? true, goalsOpen: s.goalsOpen ?? true, withdrawOpen: s.withdrawOpen ?? true, debtInOpen: s.debtInOpen ?? false, debtOutOpen: s.debtOutOpen ?? false };
+    } catch { return { incomeOpen: false, expenseOpen: true, goalsOpen: true, withdrawOpen: true, debtInOpen: false, debtOutOpen: false }; }
   });
 
   function setSections(updater: (prev: typeof sections) => typeof sections) {
@@ -3077,6 +3080,10 @@ export default function BudgetMatrixPage() {
                    колонка растёт под самое длинное, а совсем длинное режется
                    многоточием — целиком оно во всплывающей подсказке. */
                 .bgt-matrix th:first-child, .bgt-matrix td:first-child { width: 1px; min-width: calc(240px * var(--bgt-scale, 1)); }
+                /* Подстатьи правее группы: у статей верхнего уровня перед
+                   названием место под стрелку, без сдвига подстатьи стояли бы
+                   вровень с группой или левее. */
+                .bgt-matrix td.bgt-child { padding-left: calc(27px * var(--bgt-scale, 1)); }
                 .bgt-matrix .bgt-name { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(320px * var(--bgt-scale, 1)); }
                 /* Узкая и приглушённая: справка, а не второй план. */
                 .bgt-matrix .bgt-avg { width: calc(56px * var(--bgt-scale, 1)); min-width: calc(56px * var(--bgt-scale, 1)); flex-shrink: 0; text-align: right; font-size: calc(11px * var(--bgt-scale, 1)); font-variant-numeric: tabular-nums; }
