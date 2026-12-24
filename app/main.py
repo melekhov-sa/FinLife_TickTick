@@ -65,11 +65,18 @@ def create_app() -> FastAPI:
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import Response
 
-    from app.infrastructure import error_journal
+    from app.infrastructure import error_journal, request_stats
 
     class ObservabilityMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):
             started = _time.perf_counter()
+            stats_token = request_stats.start()
+            try:
+                return await self._dispatch(request, call_next, started)
+            finally:
+                request_stats.reset(stats_token)
+
+        async def _dispatch(self, request, call_next, started):
             try:
                 response = await call_next(request)
             except Exception as exc:
@@ -87,11 +94,13 @@ def create_app() -> FastAPI:
             elapsed_ms = int((_time.perf_counter() - started) * 1000)
             if elapsed_ms > error_journal.SLOW_REQUEST_MS:
                 path = error_journal.route_template(request.scope)
-                logger.warning("SLOW %s %s %d ms (status %s)", request.method, path,
-                               elapsed_ms, response.status_code)
+                detail = request_stats.describe(request_stats.current() or {}, elapsed_ms)
+                logger.warning("SLOW %s %s %d ms (status %s) — %s", request.method, path,
+                               elapsed_ms, response.status_code, detail)
                 await run_in_threadpool(
-                    error_journal.record_slow_request, request.method, path,
-                    elapsed_ms, response.status_code,
+                    lambda: error_journal.record_slow_request(
+                        request.method, path, elapsed_ms, response.status_code, detail=detail,
+                    )
                 )
             return response
 

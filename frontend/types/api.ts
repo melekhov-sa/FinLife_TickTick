@@ -156,6 +156,12 @@ export type SystemErrorItem = Narrow<Schemas["ErrorItem"], { source: ErrorSource
 
 export type SlowPath = Schemas["SlowPath"];
 
-export type SystemErrors = Narrow<Schemas["ErrorsOut"], { recent: SystemErrorItem[]; by_source: Partial<Record<ErrorSource, number>> }>;
+export type SystemErrorGroup = Narrow<Schemas["ErrorGroup"], { source: ErrorSource }>;
+
+export type SystemErrors = Narrow<Schemas["ErrorsOut"], {
+  recent: SystemErrorItem[];
+  by_source: Partial<Record<ErrorSource, number>>;
+  groups?: SystemErrorGroup[];
+}>;
 
 export type NotifyHealth = Schemas["NotifyHealthOut"];

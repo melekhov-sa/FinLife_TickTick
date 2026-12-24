@@ -118,9 +118,13 @@ def record_slow_request(
     duration_ms: int,
     status: int,
     *,
+    detail: str | None = None,
     session_factory: Callable | None = None,
 ) -> bool:
-    """Записать медленный запрос (вызывать только для > SLOW_REQUEST_MS)."""
+    """Записать медленный запрос (вызывать только для > SLOW_REQUEST_MS).
+
+    detail — разбивка времени (request_stats.describe).
+    """
     now = time.monotonic()
     with _lock:
         _slow_window[:] = [t for t in _slow_window if now - t < 3600]
@@ -137,6 +141,7 @@ def record_slow_request(
                 path=path[:255],
                 duration_ms=int(duration_ms),
                 status=int(status),
+                detail=detail[:200] if detail else None,
             ))
             db.commit()
         return True

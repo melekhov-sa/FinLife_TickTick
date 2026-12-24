@@ -112,6 +112,46 @@ def test_slow_request_is_written(factory):
     assert (row.path, row.duration_ms, row.status) == ("/api/v2/plan", 812, 200)
 
 
+def test_slow_request_keeps_its_breakdown(factory):
+    error_journal.record_slow_request("GET", "/api/v2/dashboard", 900, 200,
+                                      detail="БД 59 запр. 120 мс · вход 450 мс",
+                                      session_factory=factory)
+    with factory() as db:
+        [row] = db.query(SlowRequestModel).all()
+    assert row.detail == "БД 59 запр. 120 мс · вход 450 мс"
+
+
+def test_breakdown_text():
+    from app.infrastructure import request_stats
+    assert request_stats.describe({"db_n": 59, "db_ms": 120.4, "auth_ms": 450.2}, 900) == \
+        "БД 59 запр. 120 мс · вход 450 мс · прочее 330 мс"
+    # Вход из кэша (0 мс) не упоминается
+    assert request_stats.describe({"db_n": 3, "db_ms": 10, "auth_ms": 0}, 600) == \
+        "БД 3 запр. 10 мс · прочее 590 мс"
+
+
+def test_auth_time_is_counted_when_token_is_checked(monkeypatch):
+    import time as _time
+
+    from app.api.v2 import deps
+    from app.infrastructure import request_stats
+
+    def slow_check(token):
+        _time.sleep(0.02)
+        return "me@example.com"
+
+    monkeypatch.setattr(deps, "_get_email_from_token_uncached", slow_check)
+    with deps._CACHE_LOCK:
+        deps._TOKEN_CACHE.clear()
+    token = request_stats.start()
+    try:
+        assert deps._get_email_from_token("tok-for-auth-timing") == "me@example.com"
+        stats = request_stats.current()
+    finally:
+        request_stats.reset(token)
+    assert stats["auth_ms"] >= 15
+
+
 def test_slow_requests_have_an_hourly_cap(factory):
     with patch.object(error_journal, "SLOW_PER_HOUR_MAX", 3):
         results = [error_journal.record_slow_request("GET", "/a", 600, 200, session_factory=factory)
@@ -196,6 +236,42 @@ def test_errors_summary_splits_sources_and_shows_slow_paths(client, factory):
     slow = data["slow_24h"]
     assert slow["count"] == 4
     assert slow["top"][0] == {"method": "GET", "path": "/api/v2/plan", "count": 3, "max_ms": 1500, "avg_ms": 1000}
+
+
+def test_errors_summary_groups_repeated_errors(client, factory):
+    # Карточка показывала три последние записи из 27 — остальные (и сбои
+    # фоновых задач) было не увидеть. Теперь — все виды ошибок за сутки.
+    with patch.object(error_journal, "DEDUPE_SECONDS", 0):
+        for _ in range(3):
+            error_journal.record_error("csp", "CSP", "/budget", "script-src ← eval", session_factory=factory)
+        error_journal.record_error("job", "JOB", "reminders", "boom", session_factory=factory)
+    data = client.get("/api/v2/system/errors").json()
+    groups = {(g["source"], g["path"]): g for g in data["groups"]}
+    assert groups[("csp", "/budget")]["count"] == 3
+    assert groups[("csp", "/budget")]["message"] == "script-src ← eval"
+    assert groups[("job", "reminders")]["count"] == 1
+    assert all(g["last_at"] for g in data["groups"])
+
+
+def test_errors_summary_lists_slowest_with_breakdown(client, factory):
+    error_journal.record_slow_request("GET", "/api/v2/plan", 600, 200, session_factory=factory)
+    error_journal.record_slow_request("GET", "/api/v2/dashboard", 7600, 200,
+                                      detail="БД 59 запр. 300 мс · вход 7000 мс", session_factory=factory)
+    data = client.get("/api/v2/system/errors").json()
+    first = data["slowest"][0]
+    assert (first["path"], first["duration_ms"]) == ("/api/v2/dashboard", 7600)
+    assert first["detail"] == "БД 59 запр. 300 мс · вход 7000 мс"
+    assert first["occurred_at"]
+
+
+def test_slow_request_breakdown_counts_db_queries(client, factory):
+    with patch.object(error_journal, "SLOW_REQUEST_MS", -1):
+        client.get("/api/v2/system/errors")
+    with factory() as db:
+        rows = db.query(SlowRequestModel).filter(SlowRequestModel.path == "/api/v2/system/errors").all()
+    assert rows and rows[0].detail and rows[0].detail.startswith("БД ")
+    n = int(rows[0].detail.split()[1])
+    assert n >= 3  # ручка журнала сама делает несколько запросов
 
 
 def test_slow_request_is_recorded_by_route_template(client, factory):

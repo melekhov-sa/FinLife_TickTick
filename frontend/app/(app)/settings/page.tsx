@@ -116,12 +116,23 @@ function formatMs(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} с` : `${ms} мс`;
 }
 
+/** Время записи журнала: «14:05» или «вчера 23:40» (журнал — за сутки). */
+function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  const hm = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? hm : `вчера ${hm}`;
+}
+
+const GROUPS_SHOWN = 4;
+
 /**
  * Журнал ошибок за сутки: сервер, само приложение (ошибки на iPhone) и
  * фоновые задачи, плюс медленные запросы. Только для админа — остальным
  * сервер отвечает 403, и карточка не показывается.
  */
 function SystemErrorsCard() {
+  const [showAll, setShowAll] = useState(false);
+  const [opened, setOpened] = useState<Set<number>>(() => new Set());
   const { data } = useQuery<SystemErrors>({
     queryKey: ["system-errors"],
     queryFn: () => api.get<SystemErrors>("/api/v2/system/errors"),
@@ -137,6 +148,10 @@ function SystemErrorsCard() {
     .map((src) => `${SOURCE_LABEL[src]} ${data.by_source[src]}`)
     .join(" · ");
   const slow = data.slow_24h;
+  // Старый сервер групп не отдаёт — тогда последние записи по одной.
+  const groups = data.groups?.length
+    ? data.groups
+    : data.recent.map((e) => ({ ...e, count: 1, last_at: e.occurred_at }));
   return (
     <Card padding="md" className="flex items-start gap-4">
       <div
@@ -153,16 +168,44 @@ function SystemErrorsCard() {
           {clean ? "За сутки ни одной — всё спокойно" : `За сутки: ${data.count_24h} (${split})`}
         </p>
         {!clean && (
-          <ul className="mt-2 space-y-2">
-            {data.recent.slice(0, 3).map((e, i) => (
-              <li key={i} className="text-[11px] leading-snug" style={{ color: "var(--t-muted)" }}>
-                <span style={{ color: "var(--t-secondary)" }}>
-                  {SOURCE_LABEL[e.source] ?? e.source} · {e.method} {e.path}
-                </span>
-                <span className="block font-mono break-words mt-0.5">{e.message}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            {/* Все виды ошибок за сутки: одинаковые — одной строкой со счётчиком.
+                Нажатие раскрывает текст целиком (у сбоев задач он длинный). */}
+            <ul className="mt-2 space-y-2">
+              {groups.slice(0, showAll ? groups.length : GROUPS_SHOWN).map((g, i) => (
+                <li key={i} className="text-[11px] leading-snug" style={{ color: "var(--t-muted)" }}>
+                  <button
+                    type="button"
+                    className="w-full text-left"
+                    onClick={() => setOpened((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })}
+                    aria-expanded={opened.has(i)}
+                  >
+                    <span className="flex items-baseline gap-2">
+                      <span className="flex-1 min-w-0" style={{ color: "var(--t-secondary)" }}>
+                        {SOURCE_LABEL[g.source] ?? g.source} · {g.method} {g.path}
+                      </span>
+                      <span className="shrink-0 tabular-nums" style={{ color: "var(--t-faint)" }}>
+                        {g.count > 1 ? `×${g.count} · ` : ""}{formatWhen(g.last_at)}
+                      </span>
+                    </span>
+                    <span className={`font-mono break-words mt-0.5 ${opened.has(i) ? "block whitespace-pre-wrap" : "line-clamp-3"}`}>
+                      {g.message}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {groups.length > GROUPS_SHOWN && (
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                className="mt-2 text-[12px] font-medium"
+                style={{ color: "var(--app-accent)" }}
+              >
+                {showAll ? "Свернуть" : `Показать все (${groups.length})`}
+              </button>
+            )}
+          </>
         )}
         {slow.count > 0 && (
           <div className="mt-3 pt-3 border-t" style={{ borderColor: "var(--app-border)" }}>
@@ -176,6 +219,22 @@ function SystemErrorsCard() {
                 </li>
               ))}
             </ul>
+            {/* Самые долгие — с разбивкой: база, проверка входа, остальное */}
+            {(data.slowest ?? []).some((s) => s.detail) && (
+              <>
+                <p className="text-[12px] font-medium mt-2" style={{ color: "var(--t-secondary)" }}>
+                  Самые долгие
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {(data.slowest ?? []).slice(0, 3).map((s, i) => (
+                    <li key={i} className="text-[11px] font-mono break-words leading-snug" style={{ color: "var(--t-muted)" }}>
+                      {formatWhen(s.occurred_at)} {s.path} — {formatMs(s.duration_ms)}
+                      {s.detail && <span className="block" style={{ color: "var(--t-faint)" }}>{s.detail}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         )}
       </div>

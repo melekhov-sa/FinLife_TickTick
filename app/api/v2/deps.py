@@ -17,6 +17,7 @@ from app.config import get_settings
 from app.infrastructure.db.models import User
 from app.infrastructure.supabase_client import get_supabase
 from app.infrastructure.db.session import get_db
+from app.infrastructure import request_stats
 
 _TOKEN_CACHE: dict[str, tuple[str, float]] = {}  # sha256(token) -> (email, expires_at)
 _CACHE_LOCK = threading.Lock()
@@ -155,7 +156,16 @@ def _get_email_from_token(token: str) -> str:
     email = _cached_email(key)
     if email:
         return email
+    # Проверка мимо кэша (новый токен, бывает поход в Supabase) — её время
+    # попадает в разбивку медленного запроса в журнале.
+    started = time.perf_counter()
+    try:
+        return _check_and_cache(token, key)
+    finally:
+        request_stats.add_auth((time.perf_counter() - started) * 1000)
 
+
+def _check_and_cache(token: str, key: str) -> str:
     with _CACHE_LOCK:
         running = _INFLIGHT.get(key)
         if running is None:

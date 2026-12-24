@@ -24,7 +24,7 @@ from app.infrastructure.db.models import (
     WalletBalance,
 )
 from app.infrastructure.db.session import Base
-from app.utils.clock import local_midnight, today_local
+from app.utils.clock import local_date_of, local_midnight, today_local
 
 ACCT = 1
 TODAY = today_local()
@@ -165,6 +165,72 @@ class TestDebtsAndCollection:
         values = capital_on_days(db_session, ACCT, [_day(8), TODAY])
         assert values[TODAY] == 62_000
         assert values[_day(8)] == 58_000
+
+
+class TestDebtTimeline:
+    """Долги на начало каждого дня — как при прямом подсчёте «в лоб».
+
+    Цель капитала спрашивает это для ~90 дней подряд, поэтому расчёт
+    ускорен (накопленные суммы платежей, дата закрытия один раз); здесь
+    сверяем его с простым определением на долгах всех видов.
+    """
+
+    @staticmethod
+    def _naive(debts, payments, day):
+        net = Decimal("0")
+        for d in debts:
+            if d.opened_date >= day:
+                continue
+            if d.closed_at is not None and local_date_of(d.closed_at) < day:
+                continue
+            paid = sum((p.amount for p in payments if p.debt_id == d.debt_id and p.paid_date < day),
+                       Decimal("0"))
+            remaining = d.amount - paid
+            if remaining <= 0:
+                continue
+            net += remaining if d.direction == "LENT" else -remaining
+        return net
+
+    def test_matches_direct_count_every_day(self, db_session):
+        from app.application.capital_history import _Debts
+
+        specs = [
+            # направление, сумма, открыт (дней назад), закрыт (дней назад) или None
+            ("LENT", "10000", 40, None),
+            ("BORROWED", "30000", 35, None),
+            ("LENT", "5000", 30, 12),        # закрыт посреди окна
+            ("BORROWED", "8000", 25, None),  # переплачен
+            ("LENT", "7000", 3, None),       # открыт почти сегодня
+        ]
+        debts = []
+        for direction, amount, opened, closed in specs:
+            debt = DebtModel(
+                account_id=ACCT, direction=direction, counterparty="X",
+                amount=Decimal(amount), currency="RUB", opened_date=_day(opened),
+                status="CLOSED" if closed is not None else "OPEN",
+                closed_at=_noon(closed) if closed is not None else None,
+            )
+            db_session.add(debt)
+            db_session.flush()
+            debts.append(debt)
+        pays = [
+            (0, "2500", 20), (0, "2500", 20), (0, "1000", 5),   # два платежа в один день
+            (1, "10000", 30), (1, "5000", 10),
+            (2, "5000", 12),
+            (3, "6000", 20), (3, "4000", 15),                   # больше суммы долга
+        ]
+        payments = []
+        for idx, amount, ago in pays:
+            p = DebtPaymentModel(debt_id=debts[idx].debt_id, account_id=ACCT,
+                                 amount=Decimal(amount), paid_date=_day(ago))
+            db_session.add(p)
+            payments.append(p)
+        db_session.flush()
+
+        timeline = _Debts(db_session, ACCT)
+        for ago in range(45, -2, -1):
+            day = _day(ago)
+            assert timeline.net_before(day) == self._naive(debts, payments, day), day
 
 
 def test_series_covers_every_day(db_session):

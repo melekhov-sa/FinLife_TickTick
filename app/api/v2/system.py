@@ -130,11 +130,34 @@ class SlowSummary(BaseModel):
     top: list[SlowPath]
 
 
+class ErrorGroup(BaseModel):
+    """Одинаковые ошибки за сутки — одной строкой: сколько раз и когда последняя."""
+    source: str
+    method: str
+    path: str
+    message: str
+    count: int
+    last_at: datetime
+
+
+class SlowItem(BaseModel):
+    """Один из самых долгих запросов за сутки — с разбивкой времени."""
+    occurred_at: datetime
+    method: str
+    path: str
+    duration_ms: int
+    detail: str | None = None
+
+
 class ErrorsOut(BaseModel):
     count_24h: int
     by_source: dict[str, int]
     recent: list[ErrorItem]
     slow_24h: SlowSummary
+    # Все виды ошибок за сутки (карточка показывала три последние записи
+    # из десятков — сбои фоновых задач было не увидеть).
+    groups: list[ErrorGroup] = []
+    slowest: list[SlowItem] = []
 
 
 @router.get("/system/errors", response_model=ErrorsOut)
@@ -176,7 +199,36 @@ def recent_errors(db: Session = Depends(get_db), user_id: int = Depends(get_user
         .order_by(func.count(SlowRequestModel.id).desc(), func.max(SlowRequestModel.duration_ms).desc())
         .all()
     )
+    last_at = func.max(ErrorEventModel.occurred_at)
+    group_rows = (
+        db.query(
+            ErrorEventModel.source, ErrorEventModel.method, ErrorEventModel.path,
+            ErrorEventModel.message, func.count(ErrorEventModel.id), last_at,
+        )
+        .filter(ErrorEventModel.occurred_at >= since)
+        .group_by(ErrorEventModel.source, ErrorEventModel.method,
+                  ErrorEventModel.path, ErrorEventModel.message)
+        .order_by(last_at.desc())
+        .limit(30)
+        .all()
+    )
+    slowest_rows = (
+        db.query(SlowRequestModel)
+        .filter(SlowRequestModel.occurred_at >= since)
+        .order_by(SlowRequestModel.duration_ms.desc(), SlowRequestModel.id.desc())
+        .limit(5)
+        .all()
+    )
     return ErrorsOut(
+        groups=[
+            ErrorGroup(source=s, method=m, path=p, message=msg[:1500], count=c, last_at=at)
+            for s, m, p, msg, c, at in group_rows
+        ],
+        slowest=[
+            SlowItem(occurred_at=r.occurred_at, method=r.method, path=r.path,
+                     duration_ms=r.duration_ms, detail=r.detail)
+            for r in slowest_rows
+        ],
         count_24h=sum(by_source.values()),
         by_source=by_source,
         recent=[

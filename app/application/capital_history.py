@@ -26,8 +26,10 @@
 """
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Iterable
 from datetime import date, timedelta
+from itertools import accumulate
 from decimal import Decimal
 
 from sqlalchemy import func, or_
@@ -71,40 +73,56 @@ def _wallet_delta(op: TransactionFeed, wallet_ids: set[int]) -> Decimal:
 
 
 class _Debts:
-    """Чистый долг (мне должны − я должен) на начало любого дня."""
+    """Чистый долг (мне должны − я должен) на начало любого дня.
+
+    Спрашивают его для ~90 дней подряд (цель капитала), поэтому всё, что не
+    зависит от дня, готовится один раз: день закрытия, накопленные суммы
+    платежей по датам. Раньше на каждый день заново складывались все платежи
+    каждого долга и пересчитывался день закрытия — на десятках долгов это
+    были секунды на сервере.
+    """
 
     def __init__(self, db: Session, account_id: int):
-        self.debts = (
+        debts = (
             db.query(DebtModel)
             .filter(DebtModel.account_id == account_id, DebtModel.currency == "RUB")
             .all()
         )
-        self.payments: dict[int, list[DebtPaymentModel]] = {}
-        if self.debts:
+        payments: dict[int, list[DebtPaymentModel]] = {}
+        if debts:
             for pay in db.query(DebtPaymentModel).filter(
                 DebtPaymentModel.account_id == account_id,
-                DebtPaymentModel.debt_id.in_([d.debt_id for d in self.debts]),
+                DebtPaymentModel.debt_id.in_([d.debt_id for d in debts]),
             ).all():
-                self.payments.setdefault(pay.debt_id, []).append(pay)
+                payments.setdefault(pay.debt_id, []).append(pay)
+
+        # (открыт, день закрытия, сумма, знак, даты платежей, накопленные суммы)
+        self._items: list[tuple[date, date | None, Decimal, int, list[date], list[Decimal]]] = []
+        for d in debts:
+            pays = sorted(payments.get(d.debt_id, ()), key=lambda p: p.paid_date)
+            self._items.append((
+                d.opened_date,
+                # Закрытый (прощённый) долг после закрытия не считается
+                local_date_of(d.closed_at) if d.closed_at is not None else None,
+                Decimal(str(d.amount)),
+                1 if d.direction == "LENT" else -1,
+                [p.paid_date for p in pays],
+                list(accumulate((Decimal(str(p.amount)) for p in pays), initial=ZERO)),
+            ))
 
     def net_before(self, day: date) -> Decimal:
         """Мне должны − я должен на начало дня `day` (всё, что было до него)."""
         net = ZERO
-        for d in self.debts:
-            if d.opened_date >= day:
+        for opened, closed, amount, sign, pay_dates, paid_upto in self._items:
+            if opened >= day:
                 continue
-            # Закрытый (прощённый) долг после закрытия не считается
-            if d.closed_at is not None and local_date_of(d.closed_at) < day:
+            if closed is not None and closed < day:
                 continue
-            paid = sum(
-                (Decimal(str(p.amount)) for p in self.payments.get(d.debt_id, ())
-                 if p.paid_date < day),
-                ZERO,
-            )
-            remaining = Decimal(str(d.amount)) - paid
+            # Платежи строго до дня: их число — позиция дня среди дат.
+            remaining = amount - paid_upto[bisect_left(pay_dates, day)]
             if remaining <= 0:
                 continue
-            net += remaining if d.direction == "LENT" else -remaining
+            net += remaining * sign
         return net
 
 

@@ -2677,6 +2677,8 @@ class SlowRequestModel(Base):
     path: Mapped[str] = mapped_column(String(255), nullable=False)
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Куда ушло время: «БД 59 запр. 120 мс · вход 450 мс · прочее 330 мс»
+    detail: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class NotificationFailureModel(Base):

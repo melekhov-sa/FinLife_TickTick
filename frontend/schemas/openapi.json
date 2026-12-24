@@ -15629,6 +15629,46 @@
     "type": "object",
     "title": "EntryPatch"
    },
+   "ErrorGroup": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "last_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "source",
+     "method",
+     "path",
+     "message",
+     "count",
+     "last_at"
+    ],
+    "title": "ErrorGroup",
+    "description": "Одинаковые ошибки за сутки — одной строкой: сколько раз и когда последняя."
+   },
    "ErrorItem": {
     "properties": {
      "occurred_at": {
@@ -15685,6 +15725,22 @@
      },
      "slow_24h": {
       "$ref": "#/components/schemas/SlowSummary"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/ErrorGroup"
+      },
+      "type": "array",
+      "title": "Groups",
+      "default": []
+     },
+     "slowest": {
+      "items": {
+       "$ref": "#/components/schemas/SlowItem"
+      },
+      "type": "array",
+      "title": "Slowest",
+      "default": []
      }
     },
     "type": "object",
@@ -15692,7 +15748,9 @@
      "count_24h",
      "by_source",
      "recent",
-     "slow_24h"
+     "slow_24h",
+     "groups",
+     "slowest"
     ],
     "title": "ErrorsOut"
    },
@@ -23954,6 +24012,48 @@
      "want_by"
     ],
     "title": "ShoppingItem"
+   },
+   "SlowItem": {
+    "properties": {
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Occurred At"
+     },
+     "method": {
+      "type": "string",
+      "title": "Method"
+     },
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "duration_ms": {
+      "type": "integer",
+      "title": "Duration Ms"
+     },
+     "detail": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "occurred_at",
+     "method",
+     "path",
+     "duration_ms",
+     "detail"
+    ],
+    "title": "SlowItem",
+    "description": "Один из самых долгих запросов за сутки — с разбивкой времени."
    },
    "SlowPath": {
     "properties": {

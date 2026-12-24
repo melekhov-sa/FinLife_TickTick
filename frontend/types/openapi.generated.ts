@@ -5091,6 +5091,27 @@ export interface components {
             /** Category Id */
             category_id?: number | null;
         };
+        /**
+         * ErrorGroup
+         * @description Одинаковые ошибки за сутки — одной строкой: сколько раз и когда последняя.
+         */
+        ErrorGroup: {
+            /** Source */
+            source: string;
+            /** Method */
+            method: string;
+            /** Path */
+            path: string;
+            /** Message */
+            message: string;
+            /** Count */
+            count: number;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+        };
         /** ErrorItem */
         ErrorItem: {
             /**
@@ -5118,6 +5139,16 @@ export interface components {
             /** Recent */
             recent: components["schemas"]["ErrorItem"][];
             slow_24h: components["schemas"]["SlowSummary"];
+            /**
+             * Groups
+             * @default []
+             */
+            groups: components["schemas"]["ErrorGroup"][];
+            /**
+             * Slowest
+             * @default []
+             */
+            slowest: components["schemas"]["SlowItem"][];
         };
         /** EventDetail */
         EventDetail: {
@@ -7647,6 +7678,25 @@ export interface components {
             currency: string;
             /** Want By */
             want_by: string | null;
+        };
+        /**
+         * SlowItem
+         * @description Один из самых долгих запросов за сутки — с разбивкой времени.
+         */
+        SlowItem: {
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Method */
+            method: string;
+            /** Path */
+            path: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Detail */
+            detail: string | null;
         };
         /** SlowPath */
         SlowPath: {
