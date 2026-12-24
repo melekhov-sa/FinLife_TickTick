@@ -1,312 +1,74 @@
+// Типы ответов API. Где у ручки есть модель ответа на сервере — тип берётся
+// из сгенерированного контракта (types/contract.ts → openapi.generated.ts),
+// а не пишется руками: так он не разойдётся с сервером молча. Ручные
+// интерфейсы ниже — у ручек, которые пока отдают dict без модели.
+import type { Narrow, Schemas } from "./contract";
+
 // ── /api/v2/me ────────────────────────────────────────────────────────────────
 
-export interface UserMe {
-  id: number;
-  email: string;
-  theme: string | null;
-  is_admin: boolean;
-  onboarding_done: boolean;
-  enable_task_expense_link: boolean;
-  enable_task_templates: boolean;
-  enable_task_reschedule_reasons: boolean;
-  ai_digest_enabled: boolean;
-  ai_digest_available: boolean;
-  vacation?: boolean;
-  vacation_end?: string | null;
-}
+export type UserMe = Schemas["UserMeResponse"];
 
 // ── /api/v2/dashboard ─────────────────────────────────────────────────────────
 
-export interface DashboardItem {
-  kind: string;
-  id: number;
-  title: string;
-  date: string | null;
-  time: string | null;
-  is_done: boolean;
-  is_overdue: boolean;
-  category_emoji: string | null;
-  category_name: string | null;
-  meta: Record<string, unknown>;
-}
+export type DashboardItem = Schemas["DashboardItem"];
 
-export interface ProgressBlock {
-  total: number;
-  done: number;
-  left: number;
-}
+export type ProgressBlock = Schemas["ProgressBlock"];
 
-export interface HolidayInfo {
-  name: string;
-  icon: string;
-  theme: string;  // "winter" | "christmas" | "military" | "rose" | "spring" | "victory" | "tricolor" | "unity"
-}
+export type HolidayInfo = Schemas["HolidayInfo"];
 
-export interface TodayBlock {
-  overdue: DashboardItem[];
-  active: DashboardItem[];
-  done: DashboardItem[];
-  events: DashboardItem[];
-  progress: ProgressBlock;
-  holiday: HolidayInfo | null;
-  vacation?: boolean;
-  vacation_end?: string | null;
-}
+export type TodayBlock = Schemas["TodayBlock"];
 
-export interface UpcomingPayment {
-  occurrence_id: number;
-  template_id: number;
-  title: string;
-  scheduled_date: string;
-  kind: string;
-  kind_label: string;
-  /** null у шаблона без заданной суммы. */
-  amount: number | null;
-  amount_formatted: string;
-  days_until: number;
-  wallet_id: number | null;
-  destination_wallet_id: number | null;
-  category_id: number | null;
-}
+export type UpcomingPayment = Schemas["UpcomingPayment"];
 
-export interface FinancialCurrencyBlock {
-  income: number;
-  expense: number;
-  difference: number;
-}
+export type FinancialCurrencyBlock = Schemas["FinancialCurrencyBlock"];
 
-export interface FinStateBlock {
-  regular_total: number;
-  credit_total: number;
-  savings_total: number;
-  collection_total: number;
-  /** Оценка коллекции — именно она входит в активы. */
-  collection_value: number;
-  /** Сколько в коллекцию вложено. Справочно, в итог не входит. */
-  collection_cost: number;
-  /** Активы и пассивы целиком, включая долги. Разница — фин. результат. */
-  assets_total?: number;
-  liabilities_total?: number;
-  financial_result: number;
-  debt_load_pct: number | null;
-  capital_delta_30: number | null;
-}
+export type FinStateBlock = Schemas["FinStateBlock"];
 
-export interface FeedEvent {
-  icon: string;
-  title: string;
-  subtitle: string;
-  occurred_at: string;
-  time_str: string;
-  amount_label: string | null;
-  amount_css: string | null;
-}
+export type FeedEvent = Schemas["FeedEvent"];
 
-export interface FeedGroup {
-  label: string;
-  date: string;
-  events: FeedEvent[];
-}
+export type FeedGroup = Schemas["FeedGroup"];
 
-export interface LevelBlock {
-  level: number;
-  total_xp: number;
-  current_level_xp: number;
-  xp_to_next_level: number;
-  percent_progress: number;
-  xp_this_month: number;
-}
+export type LevelBlock = Schemas["LevelBlock"];
 
-export interface WeekEvent {
-  event_id: number;
-  occurrence_id: number;
-  title: string;
-  start_date: string;
-  start_time: string | null;
-  category_emoji: string | null;
-  is_today: boolean;
-  person_age: number | null;
-  is_jubilee: boolean;
-  completion_mode: string;
-  is_completed: boolean;
-}
+export type WeekEvent = Schemas["WeekEvent"];
 
-export interface ExpiringSub {
-  subscription_id: number;
-  /** null — своя часть подписки, иначе конкретный участник. */
-  member_id: number | null;
-  contact_name: string;
-  subscription_title: string;
-  paid_until: string;
-  days_left: number;
-}
+export type ExpiringSub = Schemas["ExpiringSub"];
 
-export interface ShoppingItem {
-  id: number;
-  title: string;
-  status: string;
-  sort_order: number;
-  price: number | null;
-  currency: string;
-  /** Дата, к которой хочется купить; в этот день заводится задача «Купить …». */
-  want_by: string | null;
-}
+export type ShoppingItem = Schemas["ShoppingItem"];
 
-export interface ExpiringDoc {
-  id: number;
-  title: string;
-  doc_type: string | null;
-  expiry_date: string;
-  days_left: number;
-}
+export type ExpiringDoc = Schemas["ExpiringDoc"];
 
-export interface Document {
-  id: number;
-  title: string;
-  doc_type: string | null;
-  issued_date: string | null;
-  expiry_date: string;
-  notify_days_before: number | null;
-  note: string | null;
-  is_archived: boolean;
-  days_until_expiry: number;
-  is_expired: boolean;
-}
+export type Document = Schemas["DocumentOut"];
 
-export interface DashboardData {
-  today: TodayBlock;
-  upcoming_payments: UpcomingPayment[];
-  financial_summary: Record<string, FinancialCurrencyBlock>;
-  fin_state: FinStateBlock;
-  feed: FeedGroup[];
-  /** XP-уровень: карточки нет, но на нём поздравление с новым уровнем. */
-  level: LevelBlock | null;
-  week_events: WeekEvent[];
-  expiring_subs: ExpiringSub[];
-  expiring_docs: ExpiringDoc[];
-  shopping_list_id: number | null;
-  shopping_items: ShoppingItem[];
-}
+export type DashboardData = Schemas["DashboardResponse"];
 
 // ── /api/v2/tasks ─────────────────────────────────────────────────────────────
 
-export interface TaskItem {
-  task_id: number;
-  title: string;
-  note: string | null;
-  status: string;
-  due_date: string | null;
-  due_time?: string | null;
-  due_kind?: string | null;
-  completed_at: string | null;
-  project_id: number | null;
-  category_id: number | null;
-  category_emoji: string | null;
-  is_overdue: boolean;
-  is_recurring: boolean;
-  occurrence_id: number | null;
-  tag_ids: number[];
-}
+export type TaskItem = Schemas["TaskItem"];
 
-export interface TaskAttachment {
-  id: number;
-  original_filename: string;
-  file_size: number;
-  mime_type: string;
-  url: string;
-  uploaded_at: string;
-}
+export type TaskAttachment = Schemas["AttachmentItem"];
 
 // ── /api/v2/habits ────────────────────────────────────────────────────────────
 
-export interface HabitItem {
-  habit_id: number;
-  title: string;
-  note: string | null;
-  level: number;
-  level_label: string;
-  category_id: number | null;
-  category_emoji: string | null;
-  category_title: string | null;
-  current_streak: number;
-  best_streak: number;
-  done_count_30d: number;
-  reminder_time: string | null;
-  done_today: boolean;
-  scheduled_today: boolean;
-  recent_days: boolean[];
-  is_archived: boolean;
-  habit_type: string;
-  target_count: number | null;
-  unit_label: string | null;
-  today_count: number;
-}
+export type HabitItem = Schemas["HabitItem"];
 
 // ── /api/v2/notifications ─────────────────────────────────────────────────────
 
-export interface NotificationItem {
-  id: number;
-  rule_code: string;
-  entity_type: string | null;
-  entity_id: number | null;
-  severity: string;
-  title: string;
-  body_inapp: string;
-  is_read: boolean;
-  created_at: string;
-}
+export type NotificationItem = Schemas["NotificationItem"];
 
-export interface BadgeResponse {
-  unread_count: number;
-}
+export type BadgeResponse = Schemas["BadgeResponse"];
 
 // ── /api/v2/subscriptions ─────────────────────────────────────────────────────
 
-export interface SubscriptionMember {
-  member_id: number;
-  contact_id: number;
-  contact_name: string;
-  paid_until: string | null;
-  days_left: number | null;
-  payment_per_month: number | null;
-}
+export type SubscriptionMember = Schemas["SubscriptionItem"]["members"][number];
 
-export interface SubscriptionItem {
-  id: number;
-  name: string;
-  paid_until_self: string | null;
-  days_left_self: number | null;
-  members: SubscriptionMember[];
-  total_members: number;
-  is_archived: boolean;
-}
+export type SubscriptionItem = Schemas["SubscriptionItem"];
 
 // ── /api/v2/events ────────────────────────────────────────────────────────────
 
 export type CompletionMode = "end_of_day" | "at_event_end" | "manual";
 
-export interface EventItem {
-  occurrence_id: number;
-  event_id: number;
-  title: string;
-  description: string | null;
-  start_date: string;
-  start_time: string | null;
-  end_date: string | null;
-  end_time: string | null;
-  is_all_day: boolean;
-  category_id: number | null;
-  category_emoji: string | null;
-  category_title: string | null;
-  category_slug: string | null;
-  is_today: boolean;
-  is_past: boolean;
-  birth_year: number | null;
-  person_age: number | null;
-  is_jubilee: boolean;
-  is_completed: boolean;
-  completion_mode: CompletionMode;
-}
+export type EventItem = Narrow<Schemas["EventItem"], { completion_mode: CompletionMode }>;
 
 // ── /api/v2/events/{id}/task-templates ────────────────────────────────────────
 
@@ -335,49 +97,15 @@ export interface WorkCategoryItem {
 
 // ── /api/v2/wallets ───────────────────────────────────────────────────────────
 
-export interface WalletItem {
-  wallet_id: number;
-  title: string;
-  currency: string;
-  wallet_type: string;
-  balance: string;
-  delta_30d: string;
-  /** Операций за 90 дней. Используется для сортировки в пикерах. */
-  operations_count_90d: number;
-  last_operation_at: string | null;
-  is_archived: boolean;
-}
+export type WalletItem = Schemas["WalletItem"];
 
 // ── /api/v2/task-templates ────────────────────────────────────────────────────
 
-export interface TaskTemplateItem {
-  template_id: number;
-  title: string;
-  note: string | null;
-  category_id: number | null;
-  category_emoji: string | null;
-  freq: string;
-  interval: number;
-  /** SCHEDULE — по календарю; COMPLETION — через interval после выполнения. */
-  anchor: string;
-  active_from: string;
-  active_until: string | null;
-  is_archived: boolean;
-  next_occurrence: string | null;
-}
+export type TaskTemplateItem = Schemas["TaskTemplateItem"];
 
 // ── /api/v2/fin-categories ────────────────────────────────────────────────────
 
-export interface FinCategoryItem {
-  category_id: number;
-  title: string;
-  category_type: string; // INCOME | EXPENSE
-  parent_id: number | null;
-  is_frequent: boolean;
-  is_archived?: boolean;
-  color?: string | null; // #RRGGBB; null = авто из палитры
-  emoji?: string | null; // null = авто-подбор по названию
-}
+export type FinCategoryItem = Schemas["FinCategoryItemFull"];
 
 // ── Budget Matrix ──────────────────────────────────────────────────────────
 
@@ -539,7 +267,8 @@ export interface DigestPeriodPayload {
   to: string;
 }
 
-export interface DigestPayload {
+// type, а не interface: payload у сервера — словарь, и уточнение должно в него влезать.
+export type DigestPayload = {
   period: DigestPeriodPayload;
   tasks: DigestTaskPayload;
   habits: DigestHabitsPayload;
@@ -547,181 +276,50 @@ export interface DigestPayload {
   efficiency: DigestEfficiencyPayload;
   xp: DigestXpPayload;
   highlights: DigestHighlightsPayload;
-}
+};
 
-export interface DigestListItem {
-  id: number;
-  period_type: string;
-  period_key: string;
-  generated_at: string;
-  viewed_at: string | null;
-  ai_comment: string | null;
-  tasks_completed: number;
-  habits_completion_rate: number;
-  xp_gained: number;
-}
+export type DigestListItem = Schemas["DigestListItem"];
 
-export interface DigestDetail {
-  id: number;
-  period_type: string;
-  period_key: string;
-  generated_at: string;
-  viewed_at: string | null;
-  ai_comment: string | null;
-  payload: DigestPayload;
-}
+export type DigestDetail = Narrow<Schemas["DigestDetail"], { payload: DigestPayload }>;
 
 // ── /api/v2/collection ───────────────────────────────────────────────────────
 
-export interface CollectionCategory {
-  id: number;
-  name: string;
-  emoji: string | null;
-  tracking_type: "serial" | "name" | "pokemon";
-  sort_order: number;
-  item_count: number;
-  total_value: number;
-}
+export type CollectionCategory = Narrow<Schemas["CategoryOut"], { tracking_type: "serial" | "name" | "pokemon" }>;
 
-export interface CollectionItem {
-  id: number;
-  category_id: number;
-  name: string | null;
-  serial_number: string | null;
-  denomination: string | null;
-  country: string | null;
-  issue_year: number | null;
-  series: string | null;
-  pokemon_card_id: string | null;
-  pokemon_set_name: string | null;
-  pokemon_card_number: string | null;
-  pokemon_rarity: string | null;
-  pokemon_image_url: string | null;
-  acquisition_date: string | null;
-  acquisition_price: number;
-  current_value: number;
-  roi_pct: number | null;
-  comment: string | null;
-  sort_order: number;
-}
+export type CollectionItem = Schemas["ItemOut"];
 
-export interface CollectionPriceHistory {
-  id: number;
-  valued_at: string;
-  value: number;
-  note: string | null;
-}
+export type CollectionPriceHistory = Schemas["PriceHistoryOut"];
 
-export interface CollectionSummary {
-  total_acquisition: number;
-  total_current_value: number;
-  total_roi_pct: number | null;
-  item_count: number;
-  wallet_id: number | null;
-}
+export type CollectionSummary = Schemas["CollectionSummary"];
 
-export interface PokemonCardResult {
-  id: string;
-  name: string;
-  set_id: string;
-  set_name: string;
-  number: string;
-  rarity: string | null;
-  supertype: string | null;
-  image_url_small: string | null;
-  image_url_large: string | null;
-}
+export type PokemonCardResult = Schemas["PokemonCardOut"];
 
 // ── /api/v2/counters ──────────────────────────────────────────────────────────
 
-export interface CounterItem {
-  id: number;
-  title: string;
-  emoji: string | null;
-  mode: "manual" | "auto_event" | "auto_task";
-  source_category_id: number | null;
-  period_type: "year" | "month";
-  sort_order: number;
-  current_count: number;
-  previous_count: number;
-  current_label: string;
-  previous_label: string;
-}
+export type CounterItem = Narrow<Schemas["CounterOut"], { mode: "manual" | "auto_event" | "auto_task"; period_type: "year" | "month" }>;
 
 
 // ── Кэшбеки по картам ────────────────────────────────────────────────────────
-// percent приходит строкой: FastAPI сериализует Decimal в строку.
+// percent приходит строкой: Decimal в ответе сервер отдаёт строкой.
 
-export interface CashbackEntry {
-  id: number;
-  category_id: number;
-  category_title: string;
-  percent: string;
-  is_best: boolean;
-  is_outranked: boolean;
-}
+export type CashbackEntry = Schemas["CashbackEntryOut"];
 
-export interface CashbackCard {
-  wallet_id: number;
-  title: string;
-  entries: CashbackEntry[];
-}
+export type CashbackCard = Schemas["CashbackCardOut"];
 
-export interface CashbackMonth {
-  month: string;
-  cards: CashbackCard[];
-}
+export type CashbackMonth = Schemas["CashbackMonthOut"];
 
-export interface CashbackCategory {
-  id: number;
-  title: string;
-}
+export type CashbackCategory = Schemas["CashbackCategoryOut"];
 
 // ── Состояние бэкапа (только для админа) ─────────────────────────────────────
 
-export interface BackupStatus {
-  configured: boolean;
-  healthy: boolean;
-  problem: string | null;
-  last_run_at: string | null;
-  age_hours: number | null;
-  size_text: string | null;
-  offsite_ok: boolean;
-  config_ok: boolean;
-}
+export type BackupStatus = Schemas["BackupStatusOut"];
 
 export type ErrorSource = "backend" | "frontend" | "job" | "csp";
 
-export interface SystemErrorItem {
-  occurred_at: string;
-  source: ErrorSource;
-  method: string;
-  path: string;
-  message: string;
-}
+export type SystemErrorItem = Narrow<Schemas["ErrorItem"], { source: ErrorSource }>;
 
-export interface SlowPath {
-  method: string;
-  path: string;
-  count: number;
-  max_ms: number;
-  avg_ms: number;
-}
+export type SlowPath = Schemas["SlowPath"];
 
-export interface SystemErrors {
-  count_24h: number;
-  by_source: Partial<Record<ErrorSource, number>>;
-  recent: SystemErrorItem[];
-  slow_24h: { count: number; top: SlowPath[] };
-}
+export type SystemErrors = Narrow<Schemas["ErrorsOut"], { recent: SystemErrorItem[]; by_source: Partial<Record<ErrorSource, number>> }>;
 
-export interface NotifyHealth {
-  healthy: boolean;
-  problem: string | null;
-  hint: string | null;
-  telegram_connected: boolean;
-  channel_enabled: boolean;
-  failures_24h: number;
-  last_error: string | null;
-  last_error_at: string | null;
-}
+export type NotifyHealth = Schemas["NotifyHealthOut"];

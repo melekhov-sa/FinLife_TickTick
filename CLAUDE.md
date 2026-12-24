@@ -36,8 +36,11 @@ frontend/
   components/layout/AppSidebar.tsx  # навигация (NAV_ITEMS)
   lib/api.ts                # API-клиент
   hooks/                    # react-query хуки
-  types/api.ts              # ручные TS-типы
-  schemas/api.generated.ts  # сгенерированные Zod-схемы (частично, только формы)
+  types/api.ts              # типы ответов: алиасы контракта + ручные (где нет модели)
+  types/contract.ts         # Schemas, Narrow, ResponseOf, BodyOf — доступ к контракту
+  types/openapi.generated.ts # TS-типы из openapi.json (генерируется)
+  schemas/openapi.json      # описание /api/v2 из сервера (генерируется)
+  schemas/api.generated.ts  # Zod-схемы форм (генерируется)
 scripts/                    # утилиты: сидинг, codegen
 tests/                      # pytest
 ```
@@ -54,7 +57,7 @@ tests/                      # pytest
 | Тесты backend | `py -m pytest -q -p no:cacheprovider` (SQLite в памяти, ~5 мин; CI гоняет на каждый push) |
 | Тесты на Postgres | только CI (джоб «Тесты бэкенда на Postgres»): схема из миграций, `TEST_DATABASE_URL`; идут тесты с фикстурой `db_session`. Новые тесты с базой писать на `db_session`, а не на своём SQLite-движке |
 | Сквозная проверка в браузере | CI (джоб «Сквозная проверка (браузер)»): Postgres + бэкенд + прод-сборка фронта, вход через подставной Supabase (`scripts/ci_fake_supabase.py`); сценарии — `frontend/e2e/smoke`, `npm run test:smoke` с `SMOKE_BASE_URL` (только 127.0.0.1/localhost: сценарии создают данные). Поменял текст кнопки или подписи поля — поправь и сценарий |
-| Codegen типов | `cd frontend; npm run gen:api` → `frontend/schemas/api.generated.ts` |
+| **Контракт API** (после правки моделей/ручек) | `python scripts/gen_api.py` в окружении из `requirements.txt` (FastAPI/Pydantic тех же версий, иначе схема другая) → `openapi.json`, Zod-схемы форм, `types/openapi.generated.ts`. Только TS-часть — `cd frontend; npm run gen:api:types` |
 | Деплой (на сервере) | `cd /opt/centricore; ./deploy_prod.sh` |
 | Откат (на сервере) | `./rollback_prod.sh` (на прошлую версию), `--list` — что есть |
 | Авария на проде | `RUNBOOK.md`: диагностика, откат, восстановление базы (`restore_prod_db.sh` сам снимает страховочный дамп), новый сервер |
@@ -159,9 +162,16 @@ tests/                      # pytest
   `invalidateQueries` для обновления).
 - **Ошибка сервера в форме** — `errorMessage(err, "запасной текст")` из
   `lib/formErrors.ts`: пользователь видит, почему сервер отказал, а не «Не удалось».
-- **Типы**: основной паттерн — **ручные TS-интерфейсы** (в `types/api.ts` или inline).
-  Codegen (`api.generated.ts`) частичный — только request-схемы для форм с zod-валидацией.
-  `gen:api` запускать **по необходимости**, когда подключаешь форму к сгенерированной схеме.
+- **Типы ответов — из контракта, не руками.** Если у ручки есть модель ответа
+  (`response_model`), тип на фронте — алиас: `type X = Schemas["XOut"]`
+  (`import type { Schemas } from "@/types/contract"`), уточнение строки до союза —
+  `Narrow<Schemas["X"], { mode: "a" | "b" }>`. Ручной интерфейс — только для ручки
+  без модели; новую ручку сразу делать с `response_model`. Модель ответа FastAPI
+  молча вырезает поля, которых в ней нет (так пропадал праздник на главной), — с
+  алиасом это ловит `tsc`. Поменял модель/ручку → `python scripts/gen_api.py` и
+  закоммить три сгенерированных файла; забыл — упадут стражи
+  `tests/test_api_contract.py` и `frontend/lib/__tests__/apiContract.test.ts`.
+  `Decimal` в ответе уходит строкой («1500.00») — для сумм в ответах `float`.
 - **Дизайн-система** в `components/primitives`. Важные API:
   - `PageHeader`: `title`, `subtitle`, `back={{ onClick }}` (НЕ `backHref`), `tabs`, `actions`, `divider`.
   - `EmptyState`: `action={{ label, onClick, icon? }}` — объект, не JSX.

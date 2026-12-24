@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Info, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { Card } from "@/components/primitives/Card";
+import type { Schemas } from "@/types/contract";
 
 /**
  * «О приложении»: какой коммит у интерфейса и какой у сервера.
@@ -16,10 +17,7 @@ import { Card } from "@/components/primitives/Card";
 const UI_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "dev";
 const UI_BUILD_TIME = process.env.NEXT_PUBLIC_APP_BUILD_TIME || "";
 
-interface ServerVersion {
-  version: string;
-  build_time: string | null;
-}
+type ServerVersion = Schemas["VersionOut"];
 
 function formatBuildTime(iso: string | null | undefined): string | null {
   if (!iso) return null;

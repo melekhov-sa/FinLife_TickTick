@@ -20,21 +20,11 @@ import { Switch } from "@/components/primitives/Switch";
 import { CATEGORY_PALETTE, getCategoryColor } from "@/lib/categoryColor";
 import { ActionSheet } from "@/components/primitives/ActionSheet";
 import { EMOJI_CHOICES, getCategoryEmoji } from "@/lib/categoryEmoji";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
-interface FinCategory {
-  category_id: number;
-  title: string;
-  category_type: string; // INCOME | EXPENSE
-  parent_id: number | null;
-  is_frequent: boolean;
-  is_archived: boolean;
-  is_system: boolean;
-  is_mandatory: boolean;
-  color?: string | null;
-  emoji?: string | null;
-}
+type FinCategory = Schemas["FinCategoryItemFull"];
 
 type TabType = "EXPENSE" | "INCOME";
 

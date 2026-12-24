@@ -19,27 +19,12 @@ import { Checkbox } from "@/components/primitives/Checkbox";
 import { Popover } from "@/components/primitives/Popover";
 import { GoalFormModal } from "@/components/modals/GoalFormModal";
 import { GoalSavingPlanSheet, monthLabel, type SavingPlan } from "@/components/goals/GoalSavingPlanSheet";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-interface GoalWalletItem {
-  wallet_id: number;
-  title: string;
-  amount: string;
-}
 
-interface GoalItem {
-  goal_id: number;
-  title: string;
-  currency: string;
-  target_amount: string | null;
-  current_balance: string;
-  percent: number | null;
-  wallet_count: number;
-  wallets: GoalWalletItem[];
-  is_system: boolean;
-  is_archived: boolean;
-}
+type GoalItem = Schemas["GoalItem"];
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 

@@ -6,13 +6,11 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { api } from "@/lib/api";
 import { Button } from "@/components/primitives/Button";
 import { Smartphone, RefreshCw, Copy, Check } from "lucide-react";
+import type { Schemas } from "@/types/contract";
 
 // ── API ───────────────────────────────────────────────────────────────────────
 
-interface TokenData {
-  token: string;
-  enabled: boolean;
-}
+type TokenData = Schemas["TokenResponse"];
 
 function useCalDAVToken() {
   return useQuery<TokenData>({

@@ -6,14 +6,12 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { api } from "@/lib/api";
 import { Button } from "@/components/primitives/Button";
 import { LayoutGrid, RefreshCw, Copy, Check } from "lucide-react";
+import type { Schemas } from "@/types/contract";
 
 const SCRIPT_URL =
   "https://raw.githubusercontent.com/melekhov-sa/FinLife_TickTick/main/scripts/finlife-widget.js";
 
-interface TokenData {
-  token: string;
-  enabled: boolean;
-}
+type TokenData = Schemas["WidgetTokenOut"];
 
 function useWidgetToken() {
   return useQuery<TokenData>({

@@ -2,43 +2,13 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { Schemas } from "@/types/contract";
 
-export interface MediaEntry {
-  id: number;
-  media_type: string;
-  title: string;
-  author: string | null;
-  status: string;
-  rating: number | null;
-  cover_url: string | null;
-  note: string | null;
-  finished_at: string | null;
-  release_date: string | null;
-  release_date_source: string | null;
-  kp_id: number | null;
-  episodes_count: number | null;
-  next_episode_date: string | null;
-  next_episode_label: string | null;
-  /** Событие календаря: премьера или серии. */
-  event_id: number | null;
-  episodes_total: number | null;
-  episodes_every: string | null;
-  episodes_watched: number | null;
-  last_episode_date: string | null;
-}
+export type MediaEntry = Schemas["MediaEntryOut"];
 
-export interface LookupResult {
-  title: string;
-  author: string | null;
-  cover_url: string | null;
-  kp_id: number | null;
-  year: number | null;
-}
+export type LookupResult = Schemas["LookupResult"];
 
-export interface KpPremiereResult {
-  premiere_ru: string | null;
-  premiere_world: string | null;
-}
+export type KpPremiereResult = Schemas["KpPremiereResult"];
 
 export function useMedia(mediaType?: string, status?: string) {
   const params = new URLSearchParams();

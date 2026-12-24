@@ -1,7 +1,6 @@
 /**
- * AUTO-GENERATED from Pydantic models — 2026-03-18 20:28
- * Do not edit manually. Regenerate with:
- *   pnpm gen:api   (or: .venv/Scripts/python.exe scripts/gen_frontend_schemas.py)
+ * AUTO-GENERATED from Pydantic models. Do not edit manually.
+ * Regenerate: python scripts/gen_api.py (окружение из requirements.txt).
  */
 
 import { z } from "zod";
@@ -21,12 +20,14 @@ export const CreateTaskRequestSchema = z.object({
   requires_expense: z.boolean().default(false),
   suggested_expense_category_id: z.number().int().nullish(),
   suggested_amount: z.string().nullish(),
+  list_id: z.number().int().nullish(),
   freq: z.string().nullish(),
   interval: z.number().int().default(1),
   start_date: z.string().nullish(),
   active_until: z.string().nullish(),
   by_weekday: z.string().nullish(),
   by_monthday: z.number().int().nullish(),
+  anchor: z.string().default("SCHEDULE"),
 });
 
 export type CreateTaskRequest = z.infer<typeof CreateTaskRequestSchema>;
@@ -37,7 +38,9 @@ export const UpdateTaskRequestSchema = z.object({
   title: z.string().nullish(),
   note: z.string().nullish(),
   due_date: z.string().nullish(),
+  due_time: z.string().nullish(),
   category_id: z.number().int().nullish(),
+  list_id: z.number().int().nullish(),
 });
 
 export type UpdateTaskRequest = z.infer<typeof UpdateTaskRequestSchema>;
@@ -55,11 +58,15 @@ export const CreateTransactionRequestSchema = z.object({
   to_wallet_id: z.number().int().nullish(),
   from_goal_id: z.number().int().nullish(),
   to_goal_id: z.number().int().nullish(),
+  debt_id: z.number().int().nullish(),
   sub_subscription_id: z.number().int().nullish(),
   sub_payer_type: z.string().nullish(),
   sub_member_id: z.number().int().nullish(),
   sub_start_date: z.string().nullish(),
   sub_end_date: z.string().nullish(),
+  list_id: z.number().int().nullish(),
+  budget_month: z.string().nullish(),
+  suggested_category_id: z.number().int().nullish(),
 });
 
 export type CreateTransactionRequest = z.infer<typeof CreateTransactionRequestSchema>;
@@ -107,6 +114,7 @@ export const CreateEventRequestSchema = z.object({
   end_time: z.string().nullish(),
   description: z.string().nullish(),
   category_id: z.number().int().nullish(),
+  birth_year: z.number().int().nullish(),
   freq: z.string().nullish(),
   start_date_rule: z.string().nullish(),
   until_date: z.string().nullish(),
@@ -129,6 +137,7 @@ export const UpdateOccurrenceRequestSchema = z.object({
   start_time: z.string().nullish(),
   end_date: z.string().nullish(),
   category_id: z.number().int().nullish(),
+  birth_year: z.number().int().nullish(),
 });
 
 export type UpdateOccurrenceRequest = z.infer<typeof UpdateOccurrenceRequestSchema>;

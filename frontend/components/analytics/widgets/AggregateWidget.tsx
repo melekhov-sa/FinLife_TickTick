@@ -7,6 +7,7 @@ import { clsx } from "clsx";
 import { api } from "@/lib/api";
 import type { FinCategoryItem, WalletItem } from "@/types/api";
 import type { WidgetProps } from "../types";
+import type { Schemas } from "@/types/contract";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -19,14 +20,7 @@ interface AggregateCfg {
   show_comparison: boolean;
 }
 
-interface AggregateResult {
-  total: string;
-  currency: string;
-  period_label: string;
-  prev_total: string;
-  prev_period_label: string;
-  tx_count: number;
-}
+type AggregateResult = Schemas["AggregateResponse"];
 
 const cfgKey = (id: string) => `finlife:aggregate-cfg-${id}`;
 

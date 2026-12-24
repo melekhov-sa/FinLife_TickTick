@@ -2,7 +2,7 @@
 Generate Zod schemas + TypeScript types from Pydantic request models.
 
 Usage:
-    .venv/Scripts/python.exe scripts/gen_frontend_schemas.py
+    python scripts/gen_api.py   (вызывает и этот генератор)
 
 Output:
     frontend/schemas/api.generated.ts
@@ -122,16 +122,14 @@ def model_to_zod(model_cls: type) -> tuple[str, list[str]]:
 
 # ── Main ─────────────────────────────────────────────────────────────────────
 
-def main() -> None:
+def render() -> str:
+    """Текст api.generated.ts — без даты, чтобы страж свежести сравнивал как есть."""
     import importlib
-
-    from app.utils.clock import now_local
 
     lines: list[str] = []
     lines.append("/**")
-    lines.append(f" * AUTO-GENERATED from Pydantic models — {now_local().strftime('%Y-%m-%d %H:%M')}")
-    lines.append(" * Do not edit manually. Regenerate with:")
-    lines.append(" *   pnpm gen:api   (or: .venv/Scripts/python.exe scripts/gen_frontend_schemas.py)")
+    lines.append(" * AUTO-GENERATED from Pydantic models. Do not edit manually.")
+    lines.append(" * Regenerate: python scripts/gen_api.py (окружение из requirements.txt).")
     lines.append(" */")
     lines.append("")
     lines.append('import { z } from "zod";')
@@ -170,9 +168,12 @@ def main() -> None:
     lines.append(",\n".join(meta_entries))
     lines.append("} as const;")
     lines.append("")
+    return "\n".join(lines)
 
+
+def main() -> None:
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text("\n".join(lines), encoding="utf-8")
+    OUTPUT.write_text(render(), encoding="utf-8", newline="\n")
     print(f"OK Generated {OUTPUT.relative_to(ROOT)} ({len(MODELS)} schemas)")
 
 

@@ -13,24 +13,13 @@ import {
 } from "lucide-react";
 import { clsx } from "clsx";
 import { useTheme } from "next-themes";
+import type { Schemas } from "@/types/contract";
 
-interface OpenAIConfig {
-  has_key: boolean;
-  source: "db" | "env" | "none";
-  masked: string | null;
-}
+type OpenAIConfig = Schemas["OpenAIConfigResponse"];
 
-interface KinopoiskConfig {
-  has_key: boolean;
-  source: "db" | "env" | "none";
-  masked: string | null;
-}
+type KinopoiskConfig = Schemas["KinopoiskConfigResponse"];
 
-interface TestResult {
-  ok: boolean;
-  error?: string;
-  model_used?: string;
-}
+type TestResult = Schemas["TestConnectionResponse"];
 
 export default function AISettingsPage() {
   const { resolvedTheme } = useTheme();
@@ -134,7 +123,7 @@ export default function AISettingsPage() {
   const testMut = useMutation({
     mutationFn: () => api.post<TestResult>("/api/v2/admin/openai-config/test"),
     onSuccess: (data) => setTestResult(data),
-    onError: (e: Error) => setTestResult({ ok: false, error: e?.message || "Ошибка запроса" }),
+    onError: (e: Error) => setTestResult({ ok: false, error: e?.message || "Ошибка запроса", model_used: null }),
   });
 
   if (!meLoading && me && !me.is_admin) {

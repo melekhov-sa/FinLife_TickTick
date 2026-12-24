@@ -1,41 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { Schemas } from "@/types/contract";
 
-export interface CapitalGoal {
-  target_amount: number;
-  target_date: string;
-  start_amount: number;
-  start_date: string;
-}
+export type CapitalGoal = Schemas["CapitalGoalOut"];
 
-export interface CapitalPoint {
-  date: string;
-  value: number;
-}
+export type CapitalPoint = Schemas["CapitalPoint"];
 
-export interface CapitalGoalState {
-  goal: CapitalGoal | null;
-  current_capital: number;
-  // Динамика капитала (есть и без цели). В старом кэше браузера их может не быть.
-  delta_day?: number | null;
-  delta_week?: number | null;
-  delta_month?: number | null;
-  history?: CapitalPoint[];
-  remaining: number | null;
-  /** Доля пути от старта к цели, %, без обрезки (бывает < 0 и > 100). */
-  progress?: number | null;
-  progress_pct: number | null;
-  delta_day_pp?: number | null;
-  delta_week_pp?: number | null;
-  delta_month_pp?: number | null;
-  days_left: number | null;
-  months_left: number | null;
-  need_per_month: number | null;
-  pace_per_month: number | null;
-  pace_months_used: number | null;
-  forecast_date: string | null;
-  on_track: boolean | null;
-}
+export type CapitalGoalState = Schemas["CapitalGoalState"];
 
 const KEY = ["capital-goal"];
 

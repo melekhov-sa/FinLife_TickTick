@@ -43,12 +43,21 @@ class DashboardItem(BaseModel):
         return v.isoformat() if v else None
 
 
+class HolidayInfo(BaseModel):
+    name: str
+    icon: str
+    theme: str
+
+
 class TodayBlock(BaseModel):
     overdue: list[DashboardItem]
     active: list[DashboardItem]
     done: list[DashboardItem]
     events: list[DashboardItem]
     progress: ProgressBlock
+    # Федеральный праздник сегодня — баннер на главной. Без поля в модели
+    # FastAPI молча вырезал его из ответа.
+    holiday: HolidayInfo | None = None
     vacation: bool = False
     vacation_end: str | None = None
 
@@ -175,7 +184,7 @@ class ShoppingItem(BaseModel):
     title: str
     status: str
     sort_order: int
-    price: Decimal | None = None
+    price: float | None = None  # число, а не строка «1500.00» (так отдаётся Decimal)
     currency: str = "RUB"
     # Дата, к которой хочется купить; в этот день заводится задача «Купить …»
     want_by: date | None = None
@@ -432,6 +441,7 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
         done=[_to_item(x) for x in today_block_raw["done"]],
         events=[_to_item(x) for x in today_block_raw["events"]],
         progress=ProgressBlock(**today_block_raw["progress"]),
+        holiday=today_block_raw.get("holiday"),
         vacation=today_block_raw.get("vacation", False),
         vacation_end=today_block_raw.get("vacation_end"),
     )

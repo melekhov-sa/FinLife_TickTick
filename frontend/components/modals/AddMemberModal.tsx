@@ -7,11 +7,9 @@ import { Select } from "@/components/ui/Select";
 import { DateInput } from "@/components/primitives/DateInput";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
 import { errorMessage } from "@/lib/formErrors";
+import type { Schemas } from "@/types/contract";
 
-interface ContactItem {
-  id: number;
-  name: string;
-}
+type ContactItem = Schemas["ContactItem"];
 
 interface Props {
   subId: number;

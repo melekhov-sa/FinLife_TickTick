@@ -2,21 +2,9 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { Schemas } from "@/types/contract";
 
-export interface MaintenanceItem {
-  id: number;
-  title: string;
-  description: string | null;
-  interval_days: number;
-  last_done_date: string | null;
-  last_done_note: string | null;
-  notify_days_before: number | null;
-  is_archived: boolean;
-  next_due_date: string | null;
-  days_until_next: number | null;
-  is_overdue: boolean;
-  is_never_done: boolean;
-}
+export type MaintenanceItem = Schemas["MaintenanceOut"];
 
 export function useMaintenance() {
   return useQuery<MaintenanceItem[]>({

@@ -12,11 +12,9 @@ import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
 import { Avatar } from "@/components/primitives/Avatar";
 import { EmptyState } from "@/components/primitives/EmptyState";
+import type { Schemas } from "@/types/contract";
 
-interface Contact {
-  id: number;
-  name: string;
-}
+type Contact = Schemas["ContactItem"];
 
 export default function ContactsPage() {
   const { data: me } = useMe();

@@ -4,12 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { usePrimaryCurrencySym } from "../usePrimaryCurrency";
 import type { WidgetProps } from "../types";
+import type { Schemas } from "@/types/contract";
 
-interface PlannedOp {
-  id: number; template_id: number; title: string; kind: string;
-  amount: string; scheduled_date: string; status: string;
-  is_overdue: boolean; wallet_id: number | null; category_id: number | null;
-}
+type PlannedOp = Schemas["UpcomingOccurrence"];
 
 function fmt(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}М`;
@@ -75,7 +72,8 @@ export function PlannedOpsWidget({ instanceId: _ }: WidgetProps) {
       </span>
       <div className="flex-1 flex flex-col gap-1.5 overflow-hidden">
         {data.slice(0, 6).map((op) => {
-          const amount = parseFloat(op.amount);
+          // Сумма может быть не задана (плановая без суммы) — тогда «—», а не NaN.
+          const amount = op.amount != null ? parseFloat(op.amount) : null;
           const isExpense = op.kind === "EXPENSE";
 
           return (
@@ -98,7 +96,7 @@ export function PlannedOpsWidget({ instanceId: _ }: WidgetProps) {
                 className="text-[12px] font-semibold tabular-nums shrink-0"
                 style={{ color: isExpense ? "var(--c-danger-ink)" : "var(--c-success-ink)" }}
               >
-                {isExpense ? "-" : "+"}{sym}{fmt(amount)}
+                {amount == null ? "—" : `${isExpense ? "-" : "+"}${sym}${fmt(amount)}`}
               </span>
             </div>
           );

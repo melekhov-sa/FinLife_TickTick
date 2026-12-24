@@ -1,3 +1,9 @@
 # Shell scripts run on the Linux prod server — must always be LF,
 # иначе CRLF в shebang ломает запуск (bash: bad interpreter).
 *.sh text eol=lf
+
+# Сгенерированный контракт API (scripts/gen_api.py) — всегда LF: страж
+# свежести сравнивает файлы побайтно с тем, что выдаёт генератор.
+frontend/schemas/openapi.json text eol=lf
+frontend/schemas/api.generated.ts text eol=lf
+frontend/types/openapi.generated.ts text eol=lf

@@ -22,6 +22,7 @@ import { Select, type SelectOption } from "@/components/ui/Select";
 import { hapticSuccess, hapticTick } from "@/lib/native";
 import { CountUp } from "@/components/primitives/CountUp";
 import { clsx } from "clsx";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -56,10 +57,7 @@ interface DebtsResponse {
   items: Debt[];
 }
 
-interface Contact {
-  id: number;
-  name: string;
-}
+type Contact = Schemas["ContactItem"];
 
 function fmt(n: number): string {
   return n.toLocaleString("ru-RU", { maximumFractionDigits: 0 });

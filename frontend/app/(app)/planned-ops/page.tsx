@@ -16,43 +16,13 @@ import { SectionHeader } from "@/components/primitives/SectionHeader";
 import { Stat } from "@/components/primitives/Stat";
 import { ConfirmDialog } from "@/components/primitives/ConfirmDialog";
 import { todayISO } from "@/lib/utils";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface PlannedOpItem {
-  template_id: number;
-  title: string;
-  kind: string;
-  amount: string | null;
-  wallet_id: number | null;
-  wallet_title: string | null;
-  destination_wallet_id: number | null;
-  destination_wallet_title: string | null;
-  category_id: number | null;
-  from_goal_id: number | null;
-  to_goal_id: number | null;
-  freq: string | null;
-  interval: number;
-  active_from: string;
-  active_until: string | null;
-  is_archived: boolean;
-}
+type PlannedOpItem = Schemas["PlannedOpItem"];
 
-interface UpcomingOccurrence {
-  id: number;
-  template_id: number;
-  title: string;
-  kind: string;
-  amount: string | null;
-  scheduled_date: string;
-  status: string;
-  is_overdue: boolean;
-  wallet_id: number | null;
-  destination_wallet_id: number | null;
-  category_id: number | null;
-  from_goal_id: number | null;
-  to_goal_id: number | null;
-}
+type UpcomingOccurrence = Schemas["UpcomingOccurrence"];
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 

@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { EmptyState } from "@/components/primitives/EmptyState";
 
 function DigestListCard({ digest, onClick }: { digest: DigestListItem; onClick: () => void }) {
-  const pct = Math.round(digest.habits_completion_rate * 100);
+  const pct = Math.round(digest.habit_completion_rate * 100);
   const isNew = !digest.viewed_at;
 
   return (

@@ -27,6 +27,7 @@ import { DateInput } from "@/components/primitives/DateInput";
 import { DateTimeInput } from "@/components/primitives/DateTimeInput";
 import { useToast } from "@/components/primitives/Toast";
 import { useSyncOnChange } from "@/hooks/useSyncOnChange";
+import type { Schemas } from "@/types/contract";
 
 type OpType = "INCOME" | "EXPENSE" | "TRANSFER";
 
@@ -60,18 +61,8 @@ const DEBT_CATEGORY_TITLE: Record<"INCOME" | "EXPENSE", string> = {
  */
 const DEBT_CATEGORY_PENDING = -100;
 
-interface GoalWalletItem {
-  wallet_id: number;
-  amount: string;
-}
 
-interface GoalItem {
-  goal_id: number;
-  title: string;
-  currency: string;
-  is_system?: boolean;
-  wallets: GoalWalletItem[];
-}
+type GoalItem = Schemas["GoalItem"];
 
 /**
  * Список кошельков для селекта: три самых используемых отдельной группой,

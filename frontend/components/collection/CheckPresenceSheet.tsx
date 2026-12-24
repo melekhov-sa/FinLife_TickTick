@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/primitives/Button";
 import type { CollectionCategory } from "@/types/api";
+import type { Schemas } from "@/types/contract";
 
 /**
  * «Есть ли у меня это?» — проверка перед покупкой.
@@ -17,30 +18,11 @@ import type { CollectionCategory } from "@/types/api";
  * добавление были бы двумя разными походами по интерфейсу.
  */
 
-export interface CheckMatch {
-  item_id: number;
-  title: string;
-  subtitle: string | null;
-  category_id: number;
-  category_name: string;
-  image_url: string | null;
-}
+export type CheckMatch = Schemas["CheckMatch"];
 
-export interface CheckCard {
-  card_id: string;
-  name: string;
-  set_name: string;
-  number: string;
-  rarity: string | null;
-  image_url_small: string | null;
-  owned_count: number;
-}
+export type CheckCard = Schemas["CheckCard"];
 
-interface CheckResult {
-  query: string;
-  matches: CheckMatch[];
-  cards: CheckCard[];
-}
+type CheckResult = Schemas["CheckResult"];
 
 export function CheckPresenceSheet({
   categories,

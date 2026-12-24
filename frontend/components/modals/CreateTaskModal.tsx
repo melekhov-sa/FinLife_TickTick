@@ -23,6 +23,7 @@ import { DateInput } from "@/components/primitives/DateInput";
 import { TimeInput } from "@/components/primitives/TimeInput";
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { useToast } from "@/components/primitives/Toast";
+import type { Schemas } from "@/types/contract";
 
 interface Props {
   onClose: () => void;
@@ -40,11 +41,7 @@ interface TaskPreset {
   default_task_category_id: number | null;
 }
 
-interface ReminderPreset {
-  id: number;
-  label: string;
-  offset_minutes: number;
-}
+type ReminderPreset = Schemas["ReminderPresetItem"];
 
 interface ReminderEntry {
   offset_minutes: number;

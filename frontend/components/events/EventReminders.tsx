@@ -7,21 +7,11 @@ import { api } from "@/lib/api";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { useToast } from "@/components/primitives/Toast";
 import { Tooltip } from "@/components/primitives/Tooltip";
+import type { Schemas } from "@/types/contract";
 
-interface EventReminder {
-  id: number;
-  channel: string;
-  mode: string;
-  offset_minutes: number | null;
-  fixed_time: string | null;
-  is_enabled: boolean;
-}
+type EventReminder = Schemas["EventReminderItem"];
 
-interface ReminderPreset {
-  id: number;
-  label: string;
-  offset_minutes: number;
-}
+type ReminderPreset = Schemas["ReminderPresetItem"];
 
 interface Props {
   eventId: number;

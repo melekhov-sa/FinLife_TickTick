@@ -11,8 +11,8 @@ export function DigestCard() {
 
   if (isPending || !digest) return null;
 
-  const pct = digest.habits_completion_rate != null
-    ? Math.round(digest.habits_completion_rate * 100)
+  const pct = digest.habit_completion_rate != null
+    ? Math.round(digest.habit_completion_rate * 100)
     : null;
   const href = `/digest/${digest.period_type}/${digest.period_key}`;
 

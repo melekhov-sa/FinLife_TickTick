@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Select } from "@/components/ui/Select";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/formErrors";
+import type { Schemas } from "@/types/contract";
 
 /**
  * Накопительный план на цель: «к декабрю надо 30 000, копить с января».
@@ -22,46 +23,11 @@ import { errorMessage } from "@/lib/formErrors";
  * бы при первой же правке.
  */
 
-export interface SavingPlanMonth {
-  month: string;
-  current: string;
-  next: string;
-  /** Сумма вписана руками — расчёт на этот месяц не повлияет. */
-  manual: boolean;
-}
+export type SavingPlanMonth = Schemas["SavingPlanMonth"];
 
-export interface SavingPlanSchedule {
-  first_month: string;
-  last_month: string;
-  months: number;
-  monthly_amount: string;
-  /** Сколько накопится к сроку: с округлением это больше цели. */
-  total: string;
-  rows: SavingPlanMonth[];
-}
+export type SavingPlanSchedule = Schemas["SavingPlanSchedule"];
 
-export interface SavingPlan {
-  id: number;
-  goal_id: number;
-  goal_title: string;
-  /** «На др брата» — чтобы в разбивке месяца было видно, что есть что. */
-  title: string;
-  target_amount: string;
-  start_month: string;
-  target_month: string;
-  save_in_target_month: boolean;
-  repeat_yearly: boolean;
-  is_active: boolean;
-  /** В целевом месяце подставить «Взять из отложенного». */
-  withdraw_in_target: boolean;
-  /** Статья, куда подставить плановый расход в целевом месяце. */
-  expense_category_id: number | null;
-  /** Округлять взнос вверх до сотни. */
-  round_to_100: boolean;
-  schedule: SavingPlanSchedule | null;
-  /** Разовый план с прошедшим сроком: в бюджет уже ничего не подставляет. */
-  is_finished: boolean;
-}
+export type SavingPlan = Schemas["SavingPlanItem"];
 
 const MONTHS_RU = [
   "январь", "февраль", "март", "апрель", "май", "июнь",

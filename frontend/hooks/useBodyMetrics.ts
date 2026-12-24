@@ -2,15 +2,9 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { Schemas } from "@/types/contract";
 
-export interface BodyMetric {
-  id: number;
-  metric_type: string;
-  value: number;
-  value2: number | null;
-  recorded_at: string;
-  note: string | null;
-}
+export type BodyMetric = Schemas["BodyMetricOut"];
 
 export function useBodyMetrics(metricType?: string) {
   const params = metricType ? `?metric_type=${metricType}` : "";

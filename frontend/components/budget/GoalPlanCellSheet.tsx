@@ -6,6 +6,7 @@ import { PiggyBank } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/formErrors";
+import type { Schemas } from "@/types/contract";
 
 /**
  * Разбор клетки «Отложить» за месяц.
@@ -27,25 +28,8 @@ export interface GoalPlanCellTarget {
   periodLabel: string;
 }
 
-interface PlanShare {
-  plan_id: number;
-  title: string;
-  amount: string;
-  target_amount: string;
-  target_month: string;
-  repeat_yearly: boolean;
-}
 
-interface Breakdown {
-  goal_id: number;
-  year: number;
-  month: number;
-  manual: string | null;
-  note: string;
-  computed_total: string;
-  plans: PlanShare[];
-  effective: string;
-}
+type Breakdown = Schemas["GoalMonthBreakdown"];
 
 function money(raw: string | number): string {
   const n = typeof raw === "number" ? raw : Number(raw);

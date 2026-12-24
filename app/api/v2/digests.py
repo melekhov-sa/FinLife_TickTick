@@ -33,6 +33,7 @@ class DigestListItem(BaseModel):
     habit_completion_rate: float
     xp_gained: int
     efficiency_score: int
+    ai_comment: Optional[str] = None
 
 
 class DigestDetail(BaseModel):
@@ -62,6 +63,7 @@ def _to_list_item(d: DigestModel) -> DigestListItem:
         habit_completion_rate=p.get("habits", {}).get("completion_rate", 0.0),
         xp_gained=p.get("xp", {}).get("gained", 0),
         efficiency_score=p.get("efficiency", {}).get("score", 0),
+        ai_comment=d.ai_comment,
     )
 
 

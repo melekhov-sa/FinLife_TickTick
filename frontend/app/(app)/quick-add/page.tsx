@@ -23,33 +23,15 @@ import { Tabs } from "@/components/primitives/Tabs";
 import { Button } from "@/components/primitives/Button";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import type { WalletItem, FinCategoryItem } from "@/types/api";
+import type { Schemas } from "@/types/contract";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-interface GoalWalletItem { wallet_id: number; amount: string }
-interface GoalItem { goal_id: number; title: string; currency: string; wallets: GoalWalletItem[] }
+type GoalItem = Schemas["GoalItem"];
 
-interface AiProposal {
-  operation_type: "INCOME" | "EXPENSE" | "TRANSFER";
-  amount: string | null;
-  description: string;
-  occurred_at: string | null;
-  category_id: number | null;
-  category_alternatives: number[];
-  wallet_id: number | null;
-  to_goal_id: number | null;
-  merchant: string | null;
-  confidence: "high" | "medium" | "low";
-  reason: string;
-  duplicate_hint?: string | null;
-}
+type AiProposal = Schemas["ProposalOut"];
 
-interface ParseResponse {
-  parse_id: number | null;
-  engine: string;
-  proposals: AiProposal[];
-  error: string | null;
-}
+type ParseResponse = Schemas["ParseResponse"];
 
 interface EditableOp extends AiProposal {
   included: boolean;
@@ -57,13 +39,7 @@ interface EditableOp extends AiProposal {
   save_error?: string;
 }
 
-interface BankRef {
-  id: number;
-  wallet_id: number;
-  wallet_title: string;
-  ref_type: string;
-  ref_digits: string;
-}
+type BankRef = Schemas["BankRefOut"];
 
 const CONFIDENCE_META: Record<string, { label: string; color: string; bg: string; Icon: typeof CheckCircle2 }> = {
   high:   { label: "распознано уверенно",    color: "#059669", bg: "rgba(16,185,129,0.12)", Icon: CheckCircle2 },
@@ -548,15 +524,7 @@ function ProposalCard({
 
 // ── History tab ───────────────────────────────────────────────────────────────
 
-interface HistoryItem {
-  id: number;
-  created_at: string;
-  status: string;
-  engine: string;
-  source_text: string;
-  proposed_count: number;
-  saved_count: number;
-}
+type HistoryItem = Schemas["HistoryItem"];
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   PENDING:   { label: "не завершено", color: "var(--t-faint)" },
@@ -612,14 +580,7 @@ function HistoryTab() {
 
 // ── Rules tab ─────────────────────────────────────────────────────────────────
 
-interface RuleItem {
-  id: number;
-  merchant_key: string;
-  category_id: number | null;
-  category_title: string | null;
-  wallet_title: string | null;
-  hits: number;
-}
+type RuleItem = Schemas["RuleItem"];
 
 function RulesTab({ cats }: { cats: FinCategoryItem[] }) {
   const qc = useQueryClient();

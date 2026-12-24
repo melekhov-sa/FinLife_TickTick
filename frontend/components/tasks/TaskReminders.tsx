@@ -6,19 +6,11 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/primitives/Toast";
 import { Tooltip } from "@/components/primitives/Tooltip";
+import type { Schemas } from "@/types/contract";
 
-interface TaskReminder {
-  id: number;
-  reminder_kind: string;
-  offset_minutes: number;
-  fixed_time: string | null;
-}
+type TaskReminder = Schemas["TaskReminderItem"];
 
-interface ReminderPreset {
-  id: number;
-  label: string;
-  offset_minutes: number;
-}
+type ReminderPreset = Schemas["ReminderPresetItem"];
 
 interface Props {
   taskId: number;
