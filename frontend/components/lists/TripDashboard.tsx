@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Plus, Trash2, Pencil, Plane, Check } from "lucide-react";
 
 import { api } from "@/lib/api";
+import { completeTaskLike, uncompleteTaskLike } from "@/lib/completion";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { ConfirmDeleteModal } from "@/components/modals/ConfirmDeleteModal";
 import { CreateTaskModal } from "@/components/modals/lazy";
@@ -402,9 +403,11 @@ function TasksSection({ listId }: { listId: number }) {
 
   const [showCreate, setShowCreate] = useState(false);
 
+  // Отметка — через complete/uncomplete, как везде: PATCH /tasks/{id} поля
+  // status не знает и молча его отбрасывал — галочка ничего не меняла.
   const { mutate: toggleStatus } = useMutation({
-    mutationFn: ({ taskId, status }: { taskId: number; status: string }) =>
-      api.patch(`/api/v2/tasks/${taskId}`, { status }),
+    mutationFn: ({ taskId, done }: { taskId: number; done: boolean }) =>
+      done ? completeTaskLike("task", taskId) : uncompleteTaskLike("task", taskId),
     onSuccess: invalidate,
   });
 
@@ -440,7 +443,7 @@ function TasksSection({ listId }: { listId: number }) {
                   className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50/50 dark:hover:bg-white/[0.03] transition-colors"
                 >
                   <button
-                    onClick={() => toggleStatus({ taskId: t.task_id, status: done ? "ACTIVE" : "DONE" })}
+                    onClick={() => toggleStatus({ taskId: t.task_id, done: !done })}
                     className="shrink-0"
                     aria-label={done ? "Снять отметку" : "Отметить выполненной"}
                   >
