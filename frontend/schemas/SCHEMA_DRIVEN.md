@@ -21,12 +21,14 @@ frontend/components/modals/*       ← Формы используют схем�
 ## Как обновить типы после изменений backend
 
 ```bash
-# Из папки frontend:
-pnpm gen:api
-
-# Или из корня проекта:
-.venv/Scripts/python.exe scripts/gen_frontend_schemas.py
+# Из корня проекта (окружение из requirements.txt — иначе схема выйдет другой):
+python scripts/gen_api.py
+# Или из папки frontend:
+npm run gen:api
 ```
+
+Скрипт обновляет все три сгенерированных файла: `schemas/openapi.json`,
+`schemas/api.generated.ts` и `types/openapi.generated.ts` — коммитить их вместе.
 
 ## Как работает валидация в формах
 
@@ -63,7 +65,7 @@ if (parsed.fieldErrors) setFieldErrors(parsed.fieldErrors);
 
 1. Добавить Pydantic-модель в backend (`app/api/v2/*.py`)
 2. Добавить модель в реестр `MODELS` в `scripts/gen_frontend_schemas.py`
-3. Запустить `pnpm gen:api`
+3. Запустить `npm run gen:api`
 4. В форме:
    ```typescript
    import { NewModelSchema } from "@/schemas/api.generated";

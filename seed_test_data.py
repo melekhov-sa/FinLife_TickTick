@@ -1,6 +1,6 @@
 """
-Seed test data for admin@finlife.local (account_id=1).
-Run:  .venv/Scripts/python.exe seed_test_data.py
+Тестовые данные для локальной базы: пользователь с id=1 (account_id=1).
+Запуск:  py seed_test_data.py   (база — DATABASE_URL из .env; вход — через Supabase)
 """
 import sys
 from decimal import Decimal
@@ -247,4 +247,4 @@ else:
 
 # ═══════════════════════════════════════════════════════════════
 db.close()
-print("\nDone! Login: admin@finlife.local / admin123")
+print("\nDone! Данные созданы для пользователя id=1.")
