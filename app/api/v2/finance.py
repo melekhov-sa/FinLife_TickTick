@@ -167,15 +167,6 @@ def restore_wallet(wallet_id: int, request: Request, db: Session = Depends(get_d
 
 # ── Financial categories ───────────────────────────────────────────────────
 
-class FinCategoryItem(BaseModel):
-    category_id: int
-    title: str
-    category_type: str   # INCOME | EXPENSE
-    parent_id: int | None
-    is_frequent: bool = False
-    color: str | None = None
-    emoji: str | None = None
-
 
 class FinCategoryItemFull(BaseModel):
     category_id: int
@@ -792,13 +783,6 @@ _STOP_TOKENS = {
     "оплата", "покупка", "покупки", "перевод", "платеж", "платёж", "магазин",
     "оплатить", "счет", "счёт", "карта", "карты", "рублей", "руб",
 }
-
-
-def _time_bucket(hour: int) -> int:
-    if 6 <= hour < 12: return 0
-    if 12 <= hour < 18: return 1
-    if 18 <= hour < 22: return 2
-    return 3
 
 
 def _amount_similarity(a: float, b: float) -> float:

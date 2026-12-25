@@ -9,7 +9,6 @@ def _create_user(db, email="test@example.com", enable_task_templates=False):
     now = datetime.now(timezone.utc)
     user = User(
         email=email,
-        password_hash="fakehash",
         created_at=now,
         enable_task_templates=enable_task_templates,
     )

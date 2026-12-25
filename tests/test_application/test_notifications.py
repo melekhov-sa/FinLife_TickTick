@@ -54,7 +54,6 @@ def _user(db, user_id=USER_ID) -> User:
         u = User(
             id=user_id,
             email=f"test{user_id}@example.com",
-            password_hash="x",
         )
         db.add(u)
         db.flush()

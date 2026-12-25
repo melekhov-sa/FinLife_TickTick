@@ -35,12 +35,6 @@ class Settings(BaseSettings):
     # Telegram Bot (for notification delivery)
     TELEGRAM_BOT_TOKEN: str = ""
 
-    # Email (SMTP stub — configure to activate)
-    EMAIL_SMTP_HOST: str = ""
-    EMAIL_SMTP_PORT: int = 587
-    EMAIL_SMTP_USER: str = ""
-    EMAIL_SMTP_PASSWORD: str = ""
-
     # File uploads
     UPLOADS_DIR: str = "uploads"
     USER_UPLOAD_QUOTA_MB: int = 500  # total upload quota per user (task attachments + list images)
@@ -60,8 +54,6 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
     OPENAI_BASE_URL: str = "https://api.aitunnel.ru/v1/"
-    # Future-proof: Anthropic key placeholder (not used yet)
-    ANTHROPIC_API_KEY: str = ""
 
     # Media log cover lookup
     KINOPOISK_API_KEY: str = ""  # kinopoiskapiunofficial.tech — movies & series covers

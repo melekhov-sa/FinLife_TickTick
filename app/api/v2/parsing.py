@@ -48,14 +48,3 @@ def parse_amount(value, what: str = "сумма") -> Decimal:
     return amount
 
 
-def parse_month(value: str | None, what: str = "месяц") -> date | None:
-    """«ГГГГ-ММ» → первое число месяца; пусто → None."""
-    if not value:
-        return None
-    try:
-        year, month = value.split("-")
-        if len(year) != 4 or len(month) != 2:
-            raise ValueError(value)
-        return date(int(year), int(month), 1)
-    except (TypeError, ValueError):
-        raise bad_input(f"Неверный месяц ({what}): нужен формат ГГГГ-ММ") from None

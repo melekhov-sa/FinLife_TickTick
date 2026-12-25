@@ -187,12 +187,6 @@ def list_tasks(
     return all_items
 
 
-class WorkCategoryItem(BaseModel):
-    category_id: int
-    title: str
-    emoji: str | None
-
-
 class WorkCategoryFullItem(BaseModel):
     category_id: int
     title: str

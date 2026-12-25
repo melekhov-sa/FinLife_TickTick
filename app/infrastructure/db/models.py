@@ -18,7 +18,6 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     created_at: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True),
@@ -29,16 +28,9 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     # UI-настройки: {"quick_expense": {"wallets": [...], "categories": [...]}, ...}
     ui_prefs: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}", default={})
-    last_seen_at: Mapped[DateTime | None] = mapped_column(
-        TIMESTAMP(timezone=True), nullable=True
-    )
 
     # UI theme: "{name}-{mode}", e.g. "graphite-emerald-light"
     theme: Mapped[str | None] = mapped_column(String(50), nullable=True)
-
-    # Budget view preferences persisted across sessions
-    budget_grain: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    budget_range_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Daily digest push notifications
     digest_morning: Mapped[bool | None] = mapped_column(Boolean, nullable=True, server_default="true")
@@ -56,8 +48,10 @@ class User(Base):
     # Task reschedule reasons feature toggle
     enable_task_reschedule_reasons: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
-    # AI-generated commentary in weekly digests (opt-in; needs server OPENAI_API_KEY to actually work)
-    ai_digest_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    # В базе есть ещё колонки без использования: password_hash (вход через
+    # Supabase), last_seen_at, budget_grain, budget_range_count,
+    # ai_digest_enabled. Из модели убраны 25.12 — все nullable или с default,
+    # вставка без них работает. Удалить из базы — следующим релизом.
 
 
 class EventLog(Base):

@@ -29,7 +29,7 @@ TODAY = date(2026, 4, 18)
 def _user(db, user_id=USER_ID):
     u = db.query(User).filter_by(id=user_id).first()
     if not u:
-        u = User(id=user_id, email=f"test{user_id}@example.com", password_hash="x")
+        u = User(id=user_id, email=f"test{user_id}@example.com")
         db.add(u)
         db.flush()
     return u
