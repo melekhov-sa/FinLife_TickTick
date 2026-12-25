@@ -213,6 +213,13 @@ if [ -n "${BACKUP_GIT_DIR:-}" ] && [ -d "$BACKUP_GIT_DIR/.git" ]; then
         git commit -q -m "backup $TS" >/dev/null
         git branch -q -D "$br" 2>/dev/null || true
         git branch -q -m "$br"
+        # Сплющенная история не уменьшает сам .git: прошлые снапшоты, а с ними
+        # каждый когда-либо снятый дамп, остаются в нём недостижимыми
+        # объектами, и сборка мусора сама дошла бы до них через годы. Нужен
+        # только последний снапшот. Push — последней строкой: по нему
+        # решается «git ок / ПРОВАЛ».
+        git reflog expire --expire=now --all
+        git gc -q --prune=now
         git push -qf origin "$br"
       ); then
     GIT_STATE=" · git ок"

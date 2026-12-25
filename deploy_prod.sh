@@ -54,6 +54,16 @@ prune_images() {  # $1 репозиторий, $2 тег, который нел�
     || true
 }
 
+prune_build_leftovers() {
+  # Кэш сборки и безымянные слои прибавляются с каждым `up --build` и сами
+  # не чистятся (раньше — только аварийной командой из RUNBOOK, когда место
+  # уже кончилось). Кэш, которым пользовались за последнюю неделю, остаётся:
+  # следующая сборка не начнёт npm ci и pip install с нуля. Образы версий
+  # для отката помечены тегами — `image prune` без -a их не трогает.
+  docker image prune -f >/dev/null 2>&1 || true
+  docker builder prune -f --filter until=168h >/dev/null 2>&1 || true
+}
+
 smoke_frontend() {  # фронт поднялся и через свой прокси видит новый бэкенд
   local dc=(docker compose -f "$COMPOSE_FILE" exec -T frontend) out
   "${dc[@]}" wget -qO /dev/null http://127.0.0.1:3000/login 2>/dev/null || return 1
@@ -243,6 +253,7 @@ main() {
     log_history "$APP_VERSION" ok
     prune_images "$APP_REPO" "$APP_VERSION"
     prune_images "$FRONT_REPO" "$APP_VERSION"
+    prune_build_leftovers
     echo "==> OK: работает версия $APP_VERSION. Откат при необходимости: ./rollback_prod.sh"
     exit 0
   fi

@@ -1,8 +1,19 @@
+# Логи контейнеров (docker logs) — с ротацией. Без неё Docker пишет их в один
+# файл без предела, и за месяцы бэкенд (строка на каждый запрос) и прокси
+# набирают гигабайты. Последних 5 × 10 МБ на сервис хватает разобрать свежий
+# сбой; история ошибок бэкенда — в журнале в Настройках.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: postgres:16
     container_name: centricore_db
     restart: unless-stopped
+    logging: *logging
     # Статистика запросов для поиска медленных (slow_queries_prod.sh).
     # Тексты запросов в ней без значений — только шаблоны с $1, $2.
     command: >
@@ -38,6 +49,7 @@ services:
         APP_BUILD_TIME: ${APP_BUILD_TIME:-}
     container_name: centricore_app
     restart: unless-stopped
+    logging: *logging
     env_file:
       - .env
     environment:
@@ -84,6 +96,7 @@ services:
         NEXT_PUBLIC_APP_BUILD_TIME: ${APP_BUILD_TIME:-}
     container_name: centricore_frontend
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - app
     networks:
@@ -94,6 +107,7 @@ services:
     image: caddy:2
     container_name: centricore_caddy
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"
@@ -113,6 +127,7 @@ services:
     image: teddysun/xray:latest
     container_name: centricore_xray
     restart: unless-stopped
+    logging: *logging
     # Профиля здесь намеренно НЕТ: с ним обычный `docker compose up -d` не
     # поднимал прокси, и он жил только потому, что когда-то был запущен
     # вручную. После перезагрузки сервера все уведомления тихо умерли бы —
