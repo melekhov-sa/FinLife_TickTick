@@ -174,6 +174,13 @@ tests/                      # pytest
   `Decimal` в ответе уходит строкой («1500.00») — для сумм в ответах `float`.
   Новая GET-ручка без модели ответа не пройдёт храповик `UNTYPED_GET` в
   `tests/test_api_contract.py`; описал модель старой — убери её из списка.
+- **Тела запросов — тоже из контракта.** Лишние поля в теле Pydantic молча
+  отбрасывает и отвечает 200: форма «сохраняет», а ничего не меняется (так
+  не работала галочка задачи в поездке и дата обслуживания при правке).
+  Тело в хуке — `Schemas["XCreate"]` / `Schemas["XUpdate"] & { id: number }`,
+  не тип ответа и не `Record<string, unknown>`. Поле, которое форма может
+  очистить, сервер применяет по `model_fields_set` (null — очистить), а не
+  `if body.x is not None`. Страж — `frontend/lib/__tests__/requestBodies.test.ts`.
 - **Дизайн-система** в `components/primitives`. Важные API:
   - `PageHeader`: `title`, `subtitle`, `back={{ onClick }}` (НЕ `backHref`), `tabs`, `actions`, `divider`.
   - `EmptyState`: `action={{ label, onClick, icon? }}` — объект, не JSX.
