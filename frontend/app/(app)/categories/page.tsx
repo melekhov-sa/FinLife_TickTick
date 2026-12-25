@@ -21,6 +21,7 @@ import { CATEGORY_PALETTE, getCategoryColor } from "@/lib/categoryColor";
 import { ActionSheet } from "@/components/primitives/ActionSheet";
 import { EMOJI_CHOICES, getCategoryEmoji } from "@/lib/categoryEmoji";
 import type { Schemas } from "@/types/contract";
+import { MONEY_TABS, moneyTabFor } from "@/lib/moneyTabs";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -538,22 +539,6 @@ function AddCategoryForm({
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-const MONEY_TABS = [
-  { id: "/money",      label: "Операции" },
-  { id: "/wallets",    label: "Кошельки" },
-  { id: "/categories", label: "Категории" },
-  { id: "/goals",      label: "Цели" },
-  { id: "/savings",    label: "Накопления" },
-];
-
-function getMoneyTab(pathname: string | null): string {
-  if (!pathname) return "/money";
-  if (pathname.startsWith("/wallets"))    return "/wallets";
-  if (pathname.startsWith("/categories")) return "/categories";
-  if (pathname.startsWith("/goals"))      return "/goals";
-  if (pathname.startsWith("/savings"))    return "/savings";
-  return "/money";
-}
 
 export default function CategoriesPage() {
   useTabSwipe(["/money", "/wallets", "/categories", "/goals", "/savings"], "/categories");
@@ -622,7 +607,7 @@ export default function CategoriesPage() {
         tabs={
           <Tabs
             items={MONEY_TABS}
-            active={getMoneyTab(pathname)}
+            active={moneyTabFor(pathname)}
             onChange={(id) => router.push(id)}
           />
         }

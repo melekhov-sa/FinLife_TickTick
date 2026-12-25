@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { DayPicker } from "react-day-picker";
 import { ru } from "date-fns/locale";
 import { CalendarClock, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, dateToISO, isValidTime } from "@/lib/utils";
 import "react-day-picker/dist/style.css";
 
 type Size = "sm" | "md" | "lg";
@@ -48,16 +48,9 @@ function parseDateOnly(v?: string): Date | undefined {
   return new Date(y, m - 1, d);
 }
 
-function toISODate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
 function combine(date: Date | undefined, time: string): string {
   if (!date) return "";
-  return `${toISODate(date)}T${time || "09:00"}`;
+  return `${dateToISO(date)}T${time || "09:00"}`;
 }
 
 function formatDisplay(v: string): string {
@@ -65,10 +58,6 @@ function formatDisplay(v: string): string {
   if (!date) return "";
   const datePart = date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
   return time ? `${datePart}, ${time}` : datePart;
-}
-
-function isValidTime(s: string): boolean {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 }
 
 export function DateTimeInput({

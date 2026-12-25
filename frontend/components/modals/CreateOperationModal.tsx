@@ -27,7 +27,7 @@ import { useToast } from "@/components/primitives/Toast";
 import { useSyncOnChange } from "@/hooks/useSyncOnChange";
 import { WalletRecentOps, useWalletRecentOps } from "@/components/modals/WalletRecentOps";
 import { findDuplicate } from "@/lib/walletRecentOps";
-import { todayISO } from "@/lib/utils";
+import { formatWalletBalance, todayISO } from "@/lib/utils";
 import type { Schemas } from "@/types/contract";
 
 type OpType = "INCOME" | "EXPENSE" | "TRANSFER";
@@ -67,7 +67,7 @@ type GoalItem = Schemas["GoalItem"];
  */
 function buildWalletOptions(list: WalletItem[], placeholder: string): SelectOption[] {
   const opts: SelectOption[] = [{ value: "", label: placeholder }];
-  const label = (w: WalletItem) => `${w.title} · ${fmtBalance(w.balance, w.currency)}`;
+  const label = (w: WalletItem) => `${w.title} · ${formatWalletBalance(w.balance, w.currency)}`;
   const top3 = list.slice(0, 3);
   const rest = list.slice(3);
   if (rest.length > 0) {
@@ -103,12 +103,6 @@ interface Props {
 }
 
 type TripListOption = Pick<Schemas["ListCard"], "id" | "title" | "list_type">;
-
-function fmtBalance(balance: string, currency: string): string {
-  const n = parseFloat(balance);
-  if (isNaN(n)) return balance;
-  return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n) + " " + currency;
-}
 
 const chipBaseCls = "px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer";
 const chipActiveCls = "bg-[var(--app-accent)] border-[var(--app-accent)] text-[#fff]";
@@ -595,13 +589,13 @@ export function CreateOperationModal({ onClose, initialValues, occurrenceId, ini
       if (opType === "EXPENSE" && walletId) {
         const w = (wallets ?? []).find((x) => x.wallet_id === walletId);
         if (w?.wallet_type === "REGULAR" && amountVal > parseFloat(w.balance)) {
-          custom.wallet_id = `Недостаточно средств (баланс: ${fmtBalance(w.balance, w.currency)})`;
+          custom.wallet_id = `Недостаточно средств (баланс: ${formatWalletBalance(w.balance, w.currency)})`;
         }
       }
       if (opType === "TRANSFER" && fromWalletId) {
         const w = (wallets ?? []).find((x) => x.wallet_id === fromWalletId);
         if (w?.wallet_type === "REGULAR" && amountVal > parseFloat(w.balance)) {
-          custom.from_wallet_id = `Недостаточно средств (баланс: ${fmtBalance(w.balance, w.currency)})`;
+          custom.from_wallet_id = `Недостаточно средств (баланс: ${formatWalletBalance(w.balance, w.currency)})`;
         }
       }
     }

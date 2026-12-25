@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { Table, type TableColumn } from "@/components/primitives/Table";
 import { Badge } from "@/components/primitives/Badge";
 import type { Schemas } from "@/types/contract";
+import { MONEY_TABS, moneyTabFor } from "@/lib/moneyTabs";
 
 type TransactionItem = Schemas["TransactionItem"];
 
@@ -249,22 +250,6 @@ function formatTime(iso: string) {
   return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 }
 
-const MONEY_TABS = [
-  { id: "/money",      label: "Операции" },
-  { id: "/wallets",    label: "Кошельки" },
-  { id: "/categories", label: "Категории" },
-  { id: "/goals",      label: "Цели" },
-  { id: "/savings",    label: "Накопления" },
-];
-
-function getMoneyTab(pathname: string | null): string {
-  if (!pathname) return "/money";
-  if (pathname.startsWith("/wallets"))    return "/wallets";
-  if (pathname.startsWith("/categories")) return "/categories";
-  if (pathname.startsWith("/goals"))      return "/goals";
-  if (pathname.startsWith("/savings"))    return "/savings";
-  return "/money";
-}
 
 export default function MoneyPage() {
   useTabSwipe(["/money", "/wallets", "/categories", "/goals", "/savings"], "/money");
@@ -431,7 +416,7 @@ export default function MoneyPage() {
         tabs={
           <Tabs
             items={MONEY_TABS}
-            active={getMoneyTab(pathname)}
+            active={moneyTabFor(pathname)}
             onChange={(id) => router.push(id)}
           />
         }

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { clsx } from "clsx";
 import type * as PlanTypes from "@/components/plan/types";
+import { ENTRY_GROUP_LABELS, ENTRY_GROUP_ORDER, entryGroupType } from "@/components/plan/types";
 
 type PlanEntry = PlanTypes.PlanEntry;
 
@@ -15,23 +16,6 @@ interface Props {
   onClose: () => void;
   onEntryClick: (entry: PlanEntry) => void;
   onAddTask: () => void;
-}
-
-type EntryGroupType = "tasks" | "habits" | "events" | "ops";
-
-const ENTRY_GROUP_ORDER: EntryGroupType[] = ["tasks", "habits", "events", "ops"];
-const ENTRY_GROUP_LABELS: Record<EntryGroupType, string> = {
-  tasks: "Задачи",
-  habits: "Привычки",
-  events: "События",
-  ops: "Финансы",
-};
-
-function entryGroupType(kind: string): EntryGroupType {
-  if (kind === "task" || kind === "task_occ") return "tasks";
-  if (kind === "habit") return "habits";
-  if (kind === "event") return "events";
-  return "ops";
 }
 
 function kindBadgeCls(kind: string): string {

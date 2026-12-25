@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { Tabs } from "@/components/primitives/Tabs";
 import { Skeleton } from "@/components/primitives/Skeleton";
 import { AssignGoalSheet, type AssignGoalTarget } from "@/components/goals/AssignGoalSheet";
+import { MONEY_TABS } from "@/lib/moneyTabs";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -54,14 +55,6 @@ interface SavingsReport {
   months: MonthPoint[];
   wallets: SavingsWallet[];
 }
-
-const MONEY_TABS = [
-  { id: "/money",      label: "Операции" },
-  { id: "/wallets",    label: "Кошельки" },
-  { id: "/categories", label: "Категории" },
-  { id: "/goals",      label: "Цели" },
-  { id: "/savings",    label: "Накопления" },
-];
 
 function fmt(n: number, frac = 0): string {
   return n.toLocaleString("ru-RU", { minimumFractionDigits: frac, maximumFractionDigits: 2 });

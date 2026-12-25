@@ -14,7 +14,7 @@ import { X } from "lucide-react";
 import { addChange, amountOnDate, resolveChangeAmount, type AmountChange } from "@/lib/amountSchedule";
 import { api } from "@/lib/api";
 import { sortWalletsByUsage } from "@/lib/walletOrder";
-import { todayISO } from "@/lib/utils";
+import { formatWalletBalance, todayISO } from "@/lib/utils";
 
 interface GoalOption {
   goal_id: number;
@@ -89,12 +89,6 @@ function intervalHint(freq: string, n: number): string {
   return `Каждые ${n} ${word}`;
 }
 
-function fmtBalance(balance: string, currency: string): string {
-  const n = parseFloat(balance);
-  if (isNaN(n)) return balance;
-  return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n) + " " + currency;
-}
-
 export function PlannedOpEditModal({ template, onClose }: Props) {
   const qc = useQueryClient();
   const isCreate = template === null;
@@ -164,14 +158,14 @@ export function PlannedOpEditModal({ template, onClose }: Props) {
 
   const allWalletOptions: SelectOption[] = useMemo(() => [
     { value: "", label: "— кошелёк —" },
-    ...rankedWallets.map((w) => ({ value: String(w.wallet_id), label: `${w.title} · ${fmtBalance(w.balance, w.currency)}` })),
+    ...rankedWallets.map((w) => ({ value: String(w.wallet_id), label: `${w.title} · ${formatWalletBalance(w.balance, w.currency)}` })),
   ], [rankedWallets]);
 
   const expenseWalletOptions: SelectOption[] = useMemo(() => [
     { value: "", label: "— кошелёк —" },
     ...rankedWallets.filter((w) => w.wallet_type !== "SAVINGS").map((w) => ({
       value: String(w.wallet_id),
-      label: `${w.title} · ${fmtBalance(w.balance, w.currency)}`,
+      label: `${w.title} · ${formatWalletBalance(w.balance, w.currency)}`,
     })),
   ], [rankedWallets]);
 

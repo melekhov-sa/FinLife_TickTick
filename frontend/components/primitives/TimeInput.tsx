@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, isValidTime } from "@/lib/utils";
 import { hapticTick } from "@/lib/native";
 
 type Size = "sm" | "md" | "lg";
@@ -29,10 +29,6 @@ const sizeClasses: Record<Size, string> = {
 };
 
 const DEFAULT_PRESETS = ["09:00", "10:00", "12:00", "15:00", "18:00", "21:00"];
-
-function isValidTime(s: string): boolean {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
-}
 
 /**
  * Маска ручного ввода: юзер печатает только цифры, двоеточие ставится само.

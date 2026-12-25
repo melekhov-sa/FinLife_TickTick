@@ -41,6 +41,18 @@ export function utcDateToISO(d: Date): string {
   return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
 }
 
+/** «ЧЧ:ММ» в 24-часовом формате (00:00–23:59). */
+export function isValidTime(s: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+}
+
+/** Баланс кошелька для подписи: «12 345,5 RUB»; не число — как есть. */
+export function formatWalletBalance(balance: string, currency: string): string {
+  const n = parseFloat(balance);
+  if (isNaN(n)) return balance;
+  return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n) + " " + currency;
+}
+
 /** YYYY-MM-DD, сдвинутая на n дней (по календарю, без часов и поясов). */
 export function addDaysISO(iso: string, n: number): string {
   const [y, m, d] = iso.split("-").map(Number);

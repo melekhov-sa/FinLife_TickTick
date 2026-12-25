@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { DayPicker } from "react-day-picker";
 import { ru } from "date-fns/locale";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, dateToISO } from "@/lib/utils";
 import "react-day-picker/dist/style.css";
 
 interface DateInputProps {
@@ -40,13 +40,6 @@ function parseISO(value: string): Date | undefined {
   const [y, m, d] = value.split("-").map(Number);
   if (!y || !m || !d) return undefined;
   return new Date(y, m - 1, d);
-}
-
-function toISO(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 function formatDisplay(value: string): string {
@@ -149,7 +142,7 @@ export function DateInput({
         selected={selected}
         onSelect={(d) => {
           if (d) {
-            onChange(toISO(d));
+            onChange(dateToISO(d));
             setOpen(false);
           }
         }}
@@ -179,7 +172,7 @@ export function DateInput({
             </button>
             <button
               type="button"
-              onClick={() => { onChange(toISO(new Date())); setOpen(false); }}
+              onClick={() => { onChange(dateToISO(new Date())); setOpen(false); }}
               className="text-[var(--app-accent)] hover:text-[var(--app-accent)] font-semibold transition-colors"
             >
               Сегодня

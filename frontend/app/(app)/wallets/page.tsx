@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { EmptyState } from "@/components/primitives/EmptyState";
 import { Popover } from "@/components/primitives/Popover";
 import { Wallet } from "lucide-react";
+import { MONEY_TABS, moneyTabFor } from "@/lib/moneyTabs";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -253,20 +254,6 @@ function WalletRow({ wallet }: { wallet: WalletItem }) {
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 
-const MONEY_TABS = [
-  { id: "/money",      label: "Операции" },
-  { id: "/wallets",    label: "Кошельки" },
-  { id: "/categories", label: "Категории" },
-  { id: "/goals",      label: "Цели" },
-];
-
-function getMoneyTab(pathname: string | null): string {
-  if (!pathname) return "/money";
-  if (pathname.startsWith("/wallets"))    return "/wallets";
-  if (pathname.startsWith("/categories")) return "/categories";
-  if (pathname.startsWith("/goals"))      return "/goals";
-  return "/money";
-}
 
 export default function WalletsPage() {
   useTabSwipe(["/money", "/wallets", "/categories", "/goals", "/savings"], "/wallets");
@@ -302,7 +289,7 @@ export default function WalletsPage() {
         tabs={
           <Tabs
             items={MONEY_TABS}
-            active={getMoneyTab(pathname)}
+            active={moneyTabFor(pathname)}
             onChange={(id) => router.push(id)}
           />
         }

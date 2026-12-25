@@ -41,7 +41,6 @@ import {
   formatMonthLabel,
   monthStartOf,
   monthToISO,
-  toISODate,
 } from "@/components/plan/calendar";
 import { PullToRefresh } from "@/components/primitives/PullToRefresh";
 import { getHolidayRU } from "@/lib/holidays";
@@ -68,7 +67,7 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { Button } from "@/components/primitives/Button";
 import { Popover } from "@/components/primitives/Popover";
 import { FormRow } from "@/components/ui/FormRow";
-import { todayISO } from "@/lib/utils";
+import { dateToISO, todayISO } from "@/lib/utils";
 
 
 // ── Reschedule Modal ──────────────────────────────────────────────────────────
@@ -718,7 +717,7 @@ export default function PlanPage() {
   async function handleRescheduleAll(entries: PlanEntry[], target: "today" | "tomorrow") {
     const d = new Date();
     if (target === "tomorrow") d.setDate(d.getDate() + 1);
-    const newDate = toISODate(d);
+    const newDate = dateToISO(d);
 
     const moved = entries.filter((e) => e.date && e.date !== newDate);
     if (moved.length === 0) return;
@@ -856,7 +855,7 @@ export default function PlanPage() {
   const calendarRangeDays = Math.round(
     (calendarGridEndDate.getTime() - calendarGridStartDate.getTime()) / 86_400_000
   ) + 1;
-  const calendarStartISO = toISODate(calendarGridStartDate);
+  const calendarStartISO = dateToISO(calendarGridStartDate);
   const calendarMonthKey = monthToISO(calendarMonth);
 
   const { data: calendarRaw, isLoading: calendarLoading } = useQuery<PlanData>({
@@ -931,7 +930,7 @@ export default function PlanPage() {
     for (let i = 0; i < data.range_days; i++) {
       const d = new Date(today + "T00:00:00");
       d.setDate(d.getDate() + i);
-      const iso = toISODate(d);
+      const iso = dateToISO(d);
 
       // For "done" tab: stop at future days and skip empty days
       if (tab === "done" && iso > today) break;

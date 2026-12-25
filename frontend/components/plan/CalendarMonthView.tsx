@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { CalendarDayCell, type PlanEntry, type VacationSpan } from "./CalendarDayCell";
 import type * as PlanTypes from "@/components/plan/types";
+import { dateToISO } from "@/lib/utils";
 
 const RU_MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 
@@ -30,13 +31,6 @@ function getMondayOfWeek(d: Date): Date {
 }
 
 /** Returns ISO date string YYYY-MM-DD for a Date in local time. */
-function toISO(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
 /** Build 42-cell grid (6 rows × 7 cols) for a given month. */
 function buildCalendarGrid(monthStart: Date): Date[] {
   // First day of month
@@ -92,7 +86,7 @@ export function CalendarMonthView({
   const horizonISO = useMemo(() => {
     const d = new Date(data.today + "T00:00:00");
     d.setDate(d.getDate() + 90);
-    return toISO(d);
+    return dateToISO(d);
   }, [data.today]);
 
   const horizonLabel = useMemo(() => {
@@ -101,7 +95,7 @@ export function CalendarMonthView({
   }, [horizonISO]);
 
   const hasHorizonCells = useMemo(
-    () => cells.some((d) => d.getMonth() === currentMonth && toISO(d) > horizonISO),
+    () => cells.some((d) => d.getMonth() === currentMonth && dateToISO(d) > horizonISO),
     [cells, currentMonth, horizonISO],
   );
 
@@ -142,7 +136,7 @@ export function CalendarMonthView({
       {/* Calendar grid: thin lines via gap-px on slate background */}
       <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-white/[0.08] border border-slate-200 dark:border-white/[0.08] rounded-lg overflow-hidden">
         {cells.map((cellDate) => {
-          const iso = toISO(cellDate);
+          const iso = dateToISO(cellDate);
           const isCurrentMonth = cellDate.getMonth() === currentMonth;
           const isToday = iso === todayISO;
           const group = groupByDate.get(iso) ?? null;
