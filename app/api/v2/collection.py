@@ -96,6 +96,11 @@ class ItemUpdate(BaseModel):
     country: Optional[str] = None
     issue_year: Optional[int] = None
     series: Optional[str] = None
+    pokemon_card_id: Optional[str] = None
+    pokemon_set_name: Optional[str] = None
+    pokemon_card_number: Optional[str] = None
+    pokemon_rarity: Optional[str] = None
+    pokemon_image_url: Optional[str] = None
     acquisition_date: Optional[date] = None
     acquisition_price: Optional[int] = None
     current_value: Optional[int] = None
@@ -371,6 +376,13 @@ def create_item(body: ItemCreate, user_id: int = Depends(get_user_id), db: Sessi
     return _item_out(item)
 
 
+_ITEM_NULLABLE_FIELDS = frozenset({
+    "name", "serial_number", "denomination", "country", "issue_year", "series",
+    "pokemon_card_id", "pokemon_set_name", "pokemon_card_number", "pokemon_rarity",
+    "pokemon_image_url", "acquisition_date", "comment",
+})
+
+
 @router.patch("/items/{item_id}", response_model=ItemOut)
 def update_item(item_id: int, body: ItemUpdate,
                 user_id: int = Depends(get_user_id), db: Session = Depends(get_db)):
@@ -381,11 +393,13 @@ def update_item(item_id: int, body: ItemUpdate,
     if not item:
         raise HTTPException(404)
 
-    for field in ("name", "serial_number", "denomination", "country", "issue_year",
-                  "series", "acquisition_date", "comment", "sort_order"):
-        val = getattr(body, field)
-        if val is not None:
-            setattr(item, field, val)
+    # Поля, которые могут быть пустыми, меняем, если их прислали — в том числе
+    # null: так форма очищает комментарий или дату. Не присланные не трогаем.
+    for field in _ITEM_NULLABLE_FIELDS & body.model_fields_set:
+        setattr(item, field, getattr(body, field))
+    # Порядок и суммы в базе NOT NULL: null для них — «не менять».
+    if body.sort_order is not None:
+        item.sort_order = body.sort_order
     if body.acquisition_price is not None:
         item.acquisition_price = Decimal(body.acquisition_price)
     if body.current_value is not None:

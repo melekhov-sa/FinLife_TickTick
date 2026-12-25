@@ -84,7 +84,6 @@ export function ItemFormModal({ item, categoryId, categories, prefill, onClose, 
     setError(null);
 
     const payload: Record<string, unknown> = {
-      category_id: categoryId,
       acquisition_date: acquisitionDate || null,
       acquisition_price: parseInt(acquisitionPrice) || 0,
       current_value: parseInt(currentValue) || 0,
@@ -112,7 +111,8 @@ export function ItemFormModal({ item, categoryId, categories, prefill, onClose, 
       if (isEdit) {
         await api.patch(`/api/v2/collection/items/${item!.id}`, payload);
       } else {
-        await api.post("/api/v2/collection/items", payload);
+        // Папка — только при создании: между папками предмет не переносится.
+        await api.post("/api/v2/collection/items", { ...payload, category_id: categoryId });
       }
       onSaved();
     } catch {

@@ -17999,6 +17999,61 @@
       ],
       "title": "Series"
      },
+     "pokemon_card_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pokemon Card Id"
+     },
+     "pokemon_set_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pokemon Set Name"
+     },
+     "pokemon_card_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pokemon Card Number"
+     },
+     "pokemon_rarity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pokemon Rarity"
+     },
+     "pokemon_image_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pokemon Image Url"
+     },
      "acquisition_date": {
       "anyOf": [
        {

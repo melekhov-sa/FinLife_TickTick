@@ -5819,6 +5819,16 @@ export interface components {
             issue_year?: number | null;
             /** Series */
             series?: string | null;
+            /** Pokemon Card Id */
+            pokemon_card_id?: string | null;
+            /** Pokemon Set Name */
+            pokemon_set_name?: string | null;
+            /** Pokemon Card Number */
+            pokemon_card_number?: string | null;
+            /** Pokemon Rarity */
+            pokemon_rarity?: string | null;
+            /** Pokemon Image Url */
+            pokemon_image_url?: string | null;
             /** Acquisition Date */
             acquisition_date?: string | null;
             /** Acquisition Price */
