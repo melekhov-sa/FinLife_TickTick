@@ -23,10 +23,6 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     DISABLE_NOTIFICATIONS: bool = False  # Set True on test environments to skip all push/telegram/email
 
-    # Analytics (Microsoft Clarity)
-    CLARITY_PROJECT_ID: str = ""
-    CLARITY_ENABLED: bool = False
-
     # Web Push (VAPID)
     VAPID_PUBLIC_KEY: str = ""
     VAPID_PRIVATE_KEY: str = ""

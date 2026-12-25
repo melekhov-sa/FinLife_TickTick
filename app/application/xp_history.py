@@ -20,15 +20,6 @@ XP_TYPE_LABELS: dict[str, str] = {
     "goal_achieved": "Достигнута цель",
 }
 
-# Human-readable labels for the filter dropdown (same keys)
-XP_REASON_FILTER_OPTIONS: list[tuple[str, str]] = [
-    ("task_completed", "Закрыта задача (одноразовая)"),
-    ("task_occurrence_completed", "Закрыта задача (повторяющаяся)"),
-    ("habit_occurrence_completed", "Выполнена привычка"),
-    ("transaction_created", "Добавлена операция"),
-    ("goal_achieved", "Достигнута цель"),
-]
-
 
 def describe_xp_event(
     reason: str,

@@ -14,8 +14,6 @@ class OperationTemplateValidationError(ValueError):
     pass
 
 
-MONEY_FIELDS = {"kind", "amount", "wallet_id", "destination_wallet_id", "category_id"}
-
 
 class CreateOperationTemplateUseCase:
     def __init__(self, db: Session):

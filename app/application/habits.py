@@ -14,8 +14,6 @@ from app.application.occurrence_generator import OccurrenceGenerator
 from app.application.id_sequence import next_entity_id
 from app.utils.clock import now_utc, today_local
 
-TOGGLE_WINDOW_DAYS = 14
-
 
 class HabitValidationError(ValueError):
     pass

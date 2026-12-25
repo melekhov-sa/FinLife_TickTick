@@ -132,14 +132,12 @@ class WalletBalance(Base):
         server_default="0"
     )
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
-    folder_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Dynamics fields for wallets list
     balance_30d_ago: Mapped[Decimal | None] = mapped_column(Numeric(precision=20, scale=2), nullable=True)
-    # ВНИМАНИЕ: не заполняется ничем — проектор её не трогает, всегда 0.
-    # Не сортировать по ней. Частота использования считается на лету:
-    # app/application/wallet_usage.py (поле operations_count_90d в API).
-    operations_count_30d: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # В базе есть ещё folder_id (папки кошельков удалены) и operations_count_30d
+    # (ничем не заполнялась; частота считается на лету — app/application/
+    # wallet_usage.py). Из модели убраны 25.12, удалить из базы — следующим релизом.
     last_operation_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
 
     created_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)

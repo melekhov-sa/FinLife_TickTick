@@ -21,7 +21,6 @@ from app.application.occurrence_generator import OccurrenceGenerator
 from app.utils.clock import app_tz
 
 MSK = app_tz()
-ALL_DAY_START_HOUR = 9  # for reminder calculations
 
 
 class EventValidationError(ValueError):

@@ -31,13 +31,6 @@ class BudgetValidationError(ValueError):
 # Ordered from finest to coarsest
 GRANULARITY_ORDER = ["day", "week", "month", "year"]
 
-GRANULARITY_LABELS = {
-    "day": "День",
-    "week": "Неделя",
-    "month": "Месяц",
-    "year": "Год",
-}
-
 
 def get_allowed_granularities(base_granularity: str) -> List[str]:
     """Return list of view granularities allowed for the given base.
