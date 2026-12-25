@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Document } from "@/types/api";
+import type { Schemas } from "@/types/contract";
 
 export function useDocuments(includeArchived = false) {
   return useQuery<Document[]>({
@@ -15,14 +16,8 @@ export function useDocuments(includeArchived = false) {
 export function useCreateDocument() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: {
-      title: string;
-      doc_type?: string | null;
-      issued_date?: string | null;
-      expiry_date: string;
-      notify_days_before?: number | null;
-      note?: string | null;
-    }) => api.post<Document>("/api/v2/documents", data),
+    // Тела — модели запроса из контракта: лишнее поле сервер молча отбросил бы.
+    mutationFn: (data: Schemas["DocumentCreate"]) => api.post<Document>("/api/v2/documents", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["documents"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -33,7 +28,7 @@ export function useCreateDocument() {
 export function useUpdateDocument() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: number; [key: string]: unknown }) =>
+    mutationFn: ({ id, ...data }: Schemas["DocumentUpdate"] & { id: number }) =>
       api.patch<Document>(`/api/v2/documents/${id}`, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["documents"] });

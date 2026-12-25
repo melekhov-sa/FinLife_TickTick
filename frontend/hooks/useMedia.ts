@@ -33,7 +33,9 @@ export function useLookupMedia(mediaType: string, q: string) {
 export function useCreateMedia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: Omit<MediaEntry, "id"> & { media_type: string }) =>
+    // Тело — модель запроса из контракта, не тип ответа: в ответе есть поля,
+    // которых сервер при записи не принимает (молча отбросил бы).
+    mutationFn: (data: Schemas["MediaCreate"]) =>
       api.post<MediaEntry>("/api/v2/media", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["media"] }),
   });
@@ -42,7 +44,7 @@ export function useCreateMedia() {
 export function useUpdateMedia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...data }: Partial<MediaEntry> & { id: number }) =>
+    mutationFn: ({ id, ...data }: Schemas["MediaUpdate"] & { id: number }) =>
       api.patch<MediaEntry>(`/api/v2/media/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["media"] }),
   });

@@ -88,6 +88,9 @@ class MediaUpdate(BaseModel):
     author: Optional[str] = None
     release_date: Optional[date] = None
     release_date_source: Optional[str] = None
+    # Другой фильм, выбранный в подсказках при правке: без него привязка к
+    # Кинопоиску (премьеры) оставалась бы от старого.
+    kp_id: Optional[int] = None
     next_episode_date: Optional[date] = None
     next_episode_label: Optional[str] = None
     episodes_total: Optional[int] = None

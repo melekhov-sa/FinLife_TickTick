@@ -118,11 +118,16 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
     const title = selected?.title || query.trim();
     if (!title) return;
 
+    // Автор, обложка и привязка к Кинопоиску — от фильма из подсказок. Ввод
+    // названия руками выбор сбрасывает; при правке (исправить опечатку) это
+    // не должно стирать обложку и kp_id — тогда их просто не шлём.
+    const picked = selected || !isEdit
+      ? { author: selected?.author ?? null, cover_url: selected?.cover_url ?? null, kp_id: selected?.kp_id ?? null }
+      : {};
     const payload = {
       media_type: type,
       title,
-      author: selected?.author ?? null,
-      cover_url: selected?.cover_url ?? null,
+      ...picked,
       status,
       rating: rating || null,
       note: note.trim() || null,
@@ -131,13 +136,12 @@ export function MediaModal({ entry, defaultType = "movie", onClose }: Props) {
       episodes_total: type === "series" ? Number(episodesTotal) || 1 : 1,
       episodes_every: type === "series" ? episodesEvery : null,
       finished_at: status === "done" ? todayISO() : null,
-      kp_id: selected?.kp_id ?? null,
     };
 
     if (isEdit) {
       update({ id: entry.id, ...payload }, { onSuccess: onClose });
     } else {
-      create(payload as Parameters<typeof create>[0], { onSuccess: onClose });
+      create(payload, { onSuccess: onClose });
     }
   }
 

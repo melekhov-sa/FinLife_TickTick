@@ -16,13 +16,8 @@ export function useMaintenance() {
 export function useCreateMaintenance() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: {
-      title: string;
-      description?: string | null;
-      interval_days: number;
-      last_done_date?: string | null;
-      notify_days_before?: number | null;
-    }) => api.post<MaintenanceItem>("/api/v2/maintenance", data),
+    // Тела — модели запроса из контракта: лишнее поле сервер молча отбросил бы.
+    mutationFn: (data: Schemas["MaintenanceCreate"]) => api.post<MaintenanceItem>("/api/v2/maintenance", data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["maintenance"] }),
   });
 }
@@ -30,7 +25,7 @@ export function useCreateMaintenance() {
 export function useUpdateMaintenance() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: number; [key: string]: unknown }) =>
+    mutationFn: ({ id, ...data }: Schemas["MaintenanceUpdate"] & { id: number }) =>
       api.patch<MaintenanceItem>(`/api/v2/maintenance/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["maintenance"] }),
   });

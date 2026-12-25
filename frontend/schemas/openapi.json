@@ -18944,6 +18944,18 @@
       ],
       "title": "Interval Days"
      },
+     "last_done_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Done Date"
+     },
      "notify_days_before": {
       "anyOf": [
        {
@@ -19995,6 +20007,17 @@
        }
       ],
       "title": "Release Date Source"
+     },
+     "kp_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kp Id"
      },
      "next_episode_date": {
       "anyOf": [

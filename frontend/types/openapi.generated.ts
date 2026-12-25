@@ -6087,6 +6087,8 @@ export interface components {
             description?: string | null;
             /** Interval Days */
             interval_days?: number | null;
+            /** Last Done Date */
+            last_done_date?: string | null;
             /** Notify Days Before */
             notify_days_before?: number | null;
         };
@@ -6403,6 +6405,8 @@ export interface components {
             release_date?: string | null;
             /** Release Date Source */
             release_date_source?: string | null;
+            /** Kp Id */
+            kp_id?: number | null;
             /** Next Episode Date */
             next_episode_date?: string | null;
             /** Next Episode Label */

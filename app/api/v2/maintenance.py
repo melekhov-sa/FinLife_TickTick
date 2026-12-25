@@ -44,6 +44,9 @@ class MaintenanceUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     interval_days: Optional[int] = Field(None, ge=1, le=36500)
+    # Поле «Последний раз выполнено» в форме правки: поправить дату, если
+    # отметили позже, чем сделали (null — «ещё не выполнялось»).
+    last_done_date: Optional[date] = None
     notify_days_before: Optional[int] = None
 
 
