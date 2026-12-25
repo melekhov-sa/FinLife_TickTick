@@ -15,8 +15,23 @@ set -euo pipefail
 
 PROJECT_DIR="/opt/centricore"
 BACKUP_DIR="$PROJECT_DIR/backups"
-KEEP=14            # сколько дампов держать на сервере
+KEEP=14            # сколько ночных дампов держать (сервер, Я.Диск, git)
 KEEP_UPLOADS=3     # сколько архивов загрузок держать на Я.Диске (они крупнее)
+KEEP_PREDEPLOY=5   # сколько дампов перед деплоем держать на сервере
+
+# Без параметров — обычный (ночной) бэкап: дамп, Я.Диск, git-зеркало.
+# --predeploy — дамп в начале деплоя (зовёт deploy_prod.sh). Он нужен только
+# для отката этой выкладки, поэтому остаётся на сервере, со своим префиксом
+# и своей ротацией. Раньше деплой снимал обычный бэкап, и в день с десятком
+# выкладок все 14 мест занимали дампы деплоев: ночные копии вытеснялись и
+# на сервере, и на Я.Диске (25.12 вся история уместилась в 20 часов).
+PREDEPLOY=0
+for arg in "$@"; do
+  case "$arg" in
+    --predeploy) PREDEPLOY=1 ;;
+    *) echo "Неизвестный параметр: $arg (есть только --predeploy)" >&2; exit 2 ;;
+  esac
+done
 
 cd "$PROJECT_DIR"
 
@@ -41,7 +56,11 @@ YADISK_BASE="https://webdav.yandex.ru"
 BACKUP_INCLUDE_ENV="${BACKUP_INCLUDE_ENV:-$(_envget BACKUP_INCLUDE_ENV)}"
 
 TS="$(date +%Y%m%d-%H%M%S)"
-GZ="$BACKUP_DIR/prod_${TS}.sql.gz"
+if [ "$PREDEPLOY" = 1 ]; then
+  GZ="$BACKUP_DIR/predeploy_${TS}.sql.gz"
+else
+  GZ="$BACKUP_DIR/prod_${TS}.sql.gz"
+fi
 mkdir -p "$BACKUP_DIR"
 
 # socks5 → socks5h, чтобы DNS резолвился через прокси (api.telegram.org в РФ блочат)
@@ -151,7 +170,7 @@ ya_upload_uploads() {
 
 on_err() {
   echo "!! backup failed at line $1" >&2
-  tg_msg "❌ <b>Бэкап FinLife не удался</b>
+  tg_msg "❌ <b>Бэкап FinLife не удался</b>$([ "$PREDEPLOY" = 1 ] && echo ' (перед деплоем)')
 $(date '+%F %T') · строка $1"
 }
 trap 'on_err "$LINENO"' ERR
@@ -161,6 +180,15 @@ echo "==> pg_dump → $GZ"
 docker compose -f docker-compose.prod.yml exec -T db \
   pg_dump -U finlife -d finlife --no-owner --no-privileges | gzip -c > "$GZ"
 SIZE="$(du -h "$GZ" | cut -f1)"
+
+# Дамп перед деплоем на этом готов. Я.Диск, git-зеркало, отметка «последний
+# бэкап» в приложении и сообщение в Telegram — дело ночного бэкапа.
+if [ "$PREDEPLOY" = 1 ]; then
+  ls -1t "$BACKUP_DIR"/predeploy_*.sql.gz 2>/dev/null | tail -n +"$((KEEP_PREDEPLOY+1))" | xargs -r rm -f
+  trap - ERR
+  echo "==> Done: $GZ ($SIZE; только на сервере, хранятся $KEEP_PREDEPLOY последних)"
+  exit 0
+fi
 
 # 2) off-site на Яндекс.Диск — основной канал. Доступен с РФ-сервера напрямую,
 #    в отличие от Telegram, которому нужен прокси (из-за чего файлы туда и
@@ -187,7 +215,7 @@ else
   echo "==> Яндекс.Диск не настроен (нет YADISK_USER/YADISK_TOKEN) — только локальный дамп"
 fi
 
-# 3) ротация
+# 3) ротация ночных дампов (predeploy_* сюда не попадают)
 ls -1t "$BACKUP_DIR"/prod_*.sql.gz 2>/dev/null | tail -n +"$((KEEP+1))" | xargs -r rm -f
 
 trap - ERR
