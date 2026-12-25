@@ -38,25 +38,6 @@ def habit_level2(db_session, sample_account_id, daily_rule):
     return habit
 
 
-@pytest.fixture
-def habit_level3(db_session, sample_account_id):
-    """Daily habit with level=3."""
-    rule = RecurrenceRuleModel(
-        rule_id=101, account_id=sample_account_id,
-        freq="DAILY", interval=1, start_date=date(2026, 1, 1),
-    )
-    db_session.add(rule)
-    db_session.flush()
-    habit = HabitModel(
-        habit_id=101, account_id=sample_account_id,
-        title="Спорт", rule_id=101, active_from=date(2026, 1, 1),
-        is_archived=False, level=3, current_streak=5, best_streak=5, done_count_30d=5,
-    )
-    db_session.add(habit)
-    db_session.flush()
-    return habit
-
-
 # --- Level tests ---
 
 class TestLevel:

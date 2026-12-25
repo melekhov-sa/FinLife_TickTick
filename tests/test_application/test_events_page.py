@@ -32,20 +32,6 @@ def _get_event(db, event_id):
     ).first()
 
 
-def _active_events(db):
-    return db.query(CalendarEventModel).filter(
-        CalendarEventModel.account_id == ACCOUNT,
-        CalendarEventModel.is_active == True,
-    ).order_by(CalendarEventModel.title).all()
-
-
-def _archived_events(db):
-    return db.query(CalendarEventModel).filter(
-        CalendarEventModel.account_id == ACCOUNT,
-        CalendarEventModel.is_active == False,
-    ).order_by(CalendarEventModel.title).all()
-
-
 # ======================================================================
 # 1. Create one-time event
 # ======================================================================

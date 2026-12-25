@@ -24,20 +24,6 @@ def regular_wallet(db_session, sample_account_id):
 
 
 @pytest.fixture
-def credit_wallet(db_session, sample_account_id):
-    """Create a CREDIT wallet"""
-    wallet_id = CreateWalletUseCase(db_session).execute(
-        account_id=sample_account_id,
-        title="Кредитка",
-        currency="RUB",
-        wallet_type="CREDIT",
-        initial_balance="-5000",
-        actor_user_id=sample_account_id,
-    )
-    return wallet_id
-
-
-@pytest.fixture
 def savings_wallet(db_session, sample_account_id):
     """Create a SAVINGS wallet"""
     wallet_id = CreateWalletUseCase(db_session).execute(
