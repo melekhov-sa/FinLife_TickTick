@@ -33,13 +33,16 @@ router = APIRouter()
 # Сколько полных месяцев берём в расчёт темпа. Три — компромисс: один месяц
 # слишком скачет от крупной покупки, полгода слишком инертны к новой привычке.
 PACE_MONTHS = 3
-# Сколько дней истории отдаём для графика на карточке.
-HISTORY_DAYS = 90
+# Сколько дней истории отдаём вместе с карточкой: полгода — период графика
+# по умолчанию. «1 мес», «3 мес» и «Полгода» фронт нарезает из неё без
+# второго запроса; «Год» и «3 года» — отдельно, /capital-goal/history.
+# Считается тем же одним проходом по ленте, что и 90 дней.
+CARD_HISTORY_DAYS = 183
 # Кнопки периода на карточке: (дней назад, шаг в днях). Шаг растёт с
 # периодом, чтобы на маленьком графике было 90–160 точек, а не тысяча.
 HISTORY_PERIODS: dict[str, tuple[int, int]] = {
-    "3m": (HISTORY_DAYS, 1),
-    "6m": (183, 1),
+    "3m": (90, 1),
+    "6m": (CARD_HISTORY_DAYS, 1),
     "1y": (365, 3),
     "3y": (1095, 7),
 }
@@ -109,7 +112,7 @@ def _build_state(db: Session, account_id: int, goal: CapitalGoalModel | None) ->
     # Все нужные дни — одним проходом по истории.
     pace_end = _month_start(today, 0) - timedelta(days=1)            # конец прошлого месяца
     pace_start = _month_start(today, PACE_MONTHS) - timedelta(days=1)  # конец месяца до окна
-    history_days = [today - timedelta(days=k) for k in range(HISTORY_DAYS, -1, -1)]
+    history_days = [today - timedelta(days=k) for k in range(CARD_HISTORY_DAYS, -1, -1)]
     marks = {
         "day": today - timedelta(days=1),
         "week": today - timedelta(days=7),

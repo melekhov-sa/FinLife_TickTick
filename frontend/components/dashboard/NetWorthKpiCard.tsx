@@ -4,8 +4,8 @@
  * Главный показатель на дашборде — чистый капитал (активы минус долги).
  *
  *   • крупно — капитал сейчас и его изменение за день / неделю / месяц;
- *   • график за месяц, 3 месяца, полгода, год или 3 года (выбор
- *     запоминается); максимум и минимум отмечены суммами; с целью — её
+ *   • график за месяц, 3 месяца, полгода, год или 3 года (по умолчанию
+ *     полгода, выбор запоминается); максимум и минимум отмечены суммами; с целью — её
  *     пунктир, линия зелёная выше цели и красная ниже;
  *   • если поставлена цель — доля пройденного пути от старта к цели
  *     (бывает меньше нуля и больше 100 %), то же изменение в пунктах
@@ -56,11 +56,13 @@ const RANGES: { id: CapitalRange; label: string }[] = [
   { id: "3y", label: "3 года" },
 ];
 const RANGE_KEY = "capital_chart_range";
+// По умолчанию — полгода (просьба юзера 25.12); выбранный период запоминается.
+const DEFAULT_RANGE: CapitalRange = "6m";
 
 function readRange(): CapitalRange {
-  if (typeof window === "undefined") return "3m";
+  if (typeof window === "undefined") return DEFAULT_RANGE;
   const saved = window.localStorage.getItem(RANGE_KEY);
-  return RANGES.find((r) => r.id === saved)?.id ?? "3m";
+  return RANGES.find((r) => r.id === saved)?.id ?? DEFAULT_RANGE;
 }
 
 function dirOf(v: number): "up" | "down" | "flat" {
@@ -75,14 +77,14 @@ export function NetWorthKpiCard() {
   const { data, isLoading } = useCapitalGoal();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [range, setRange] = useState<CapitalRange>(readRange);
-  // 1 и 3 месяца приходят вместе с карточкой; длинные периоды — отдельным запросом.
+  // До полугода история приходит вместе с карточкой; год и 3 года — отдельным запросом.
   const longHistory = useCapitalHistory(isLongRange(range) ? range : null);
 
   if (isLoading || !data) return null;
   const goal = data.goal;
   const history = data.history ?? [];
-  const points = range === "1m"
-    ? history.slice(-31) // 30 дней назад и сегодня
+  const points = range === "1m" ? history.slice(-31)  // 30 дней назад и сегодня
+    : range === "3m" ? history.slice(-91)             // 90 дней назад и сегодня
     : isLongRange(range) ? (longHistory.data ?? history) : history;
   const chartStale = isLongRange(range) && (longHistory.isPlaceholderData || !longHistory.data);
 

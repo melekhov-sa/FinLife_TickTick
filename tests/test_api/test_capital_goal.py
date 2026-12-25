@@ -352,11 +352,13 @@ class TestDynamics:
         assert body["delta_day_pp"] == pytest.approx(1.0)
 
     def test_history_ends_with_todays_capital(self, client, db):
+        # Полгода по дням: «Полгода» — период по умолчанию на карточке, и
+        # он, как «1 мес» и «3 мес», рисуется без второго запроса.
         _wallet(db, 1, 100_000)
         _op_on(db, 1, "INCOME", 10_000, days_ago=5)
         body = client.get("/api/v2/capital-goal").json()
         hist = body["history"]
-        assert len(hist) == 91
+        assert len(hist) == 184
         assert hist[-1] == {"date": str(TODAY), "value": 100_000}
         assert hist[0]["value"] == 90_000
 

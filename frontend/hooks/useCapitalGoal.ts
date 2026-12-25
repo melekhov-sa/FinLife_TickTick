@@ -19,14 +19,15 @@ export function useCapitalGoal() {
 }
 
 /**
- * Период графика на карточке капитала. 1 и 3 месяца — из истории, что
- * приходит вместе с карточкой (90 дней); длинные — отдельным запросом.
+ * Период графика на карточке капитала. 1 месяц, 3 месяца и полгода — из
+ * истории, что приходит вместе с карточкой (183 дня); год и 3 года —
+ * отдельным запросом.
  */
-export type CapitalRange = "1m" | "3m" | LongCapitalRange;
-export type LongCapitalRange = "6m" | "1y" | "3y";
+export type CapitalRange = "1m" | "3m" | "6m" | LongCapitalRange;
+export type LongCapitalRange = "1y" | "3y";
 
 export function isLongRange(r: CapitalRange): r is LongCapitalRange {
-  return r === "6m" || r === "1y" || r === "3y";
+  return r === "1y" || r === "3y";
 }
 
 /** История за длинный период; null — не запрашивать. */
