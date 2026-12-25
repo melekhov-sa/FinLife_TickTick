@@ -1,56 +1,29 @@
 # FinLife_TickTick
 Соединение 1С:Деньги и TickTick, только удобнее!
 
-## Admin Panel
+Финансы и продуктивность в одном приложении (внутреннее имя — Centricore):
+деньги, бюджет, цели и накопления, подписки, долги, задачи, привычки,
+события, списки и др. Работает в браузере и как PWA на телефоне.
 
-### Назначить себя админом
+- **Backend**: FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL; вход через Supabase.
+- **Frontend**: Next.js, React, Tailwind, TypeScript, react-query.
+
+## Где что лежит
+
+| Файл | О чём |
+|---|---|
+| [CLAUDE.md](CLAUDE.md) | структура репозитория, команды (запуск, тесты, контракт API), конвенции кода |
+| [RUNBOOK.md](RUNBOOK.md) | что делать, если прод сломался: диагностика, откат, восстановление базы |
+| [BACKUP.md](BACKUP.md) | как устроены бэкапы и как из них восстановиться |
+
+## Админ
+
+Глобальные настройки (ключи ИИ, Кинопоиска) меняет только админ. Назначить:
 
 ```sql
 UPDATE users SET is_admin = true WHERE email = 'your@email.com';
 ```
 
-### Миграция (добавляет is_admin и last_seen_at)
-
-```bash
-# Локально
-DATABASE_URL="postgresql://finlife:password@localhost:5432/finlife" alembic upgrade head
-
-# Docker
-docker exec -it finlife-app alembic upgrade head
-```
-
-### Доступ
-
-- `/admin/overview` — сводка: пользователи, DAU/WAU/MAU, retention, топ активных
-- `/admin/users` — таблица пользователей с метриками активности
-- `/admin/users/new` — создание пользователя (email + пароль + is_admin)
-- `/admin/users/{id}` — карточка пользователя, лента последних 50 событий
-
-Доступ только для `is_admin = true`. Все остальные получают HTTP 403.
-
-### События для статистики активности
-
-Источник данных — таблица `event_log`. Типы событий, учитываемые как "активность":
-
-| Тип события | Описание |
-|---|---|
-| `user_logged_in` | Вход в систему |
-| `transaction_created` | Создана финансовая операция |
-| `task_created` | Создана задача |
-| `task_completed` | Задача выполнена |
-| `task_occurrence_completed` | Повторяющаяся задача выполнена |
-| `habit_occurrence_completed` | Привычка выполнена |
-| `calendar_event_created` | Создано событие |
-| `wallet_created` | Создан кошелёк |
-| `category_created` | Создана категория |
-| `wish_created` | Создана хотелка |
-| `goal_created` | Создана цель |
-| `budget_month_created` | Создан бюджет |
-
-### Метрики
-
-- **DAU**: уникальные пользователи с активностью за сегодня
-- **WAU**: за последние 7 дней
-- **MAU**: за последние 30 дней
-- **Retention 14d**: пользователи, активные в 2+ разных дня за последние 14 дней
-- **Топ-10 активных**: по количеству событий за 30 дней
+Регистрации нет (`ALLOW_SIGNUP=false`): чтобы завести пользователя, создать
+его в Supabase и добавить строку в `users` (или на время включить флаг) —
+см. комментарий в `app/config.py`.
