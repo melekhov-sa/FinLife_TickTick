@@ -1,4 +1,4 @@
-"""Правка предмета коллекции (PATCH /collection/items/{id}).
+"""Правка предметов и папок коллекции (PATCH /collection/items, /categories).
 
 Форма правки шлёт все поля разом: пустые — как null, а при перевыборе
 карточки покемона — её id, сет, номер, редкость и картинку. Раньше сервер
@@ -89,3 +89,13 @@ def test_null_money_fields_do_not_break_the_item(client, db_session, pokemon_ite
     out = _patch(client, pokemon_item, {"acquisition_price": None, "current_value": None})
     assert out["acquisition_price"] == 100
     assert out["current_value"] == 500
+
+
+def test_category_emoji_can_be_removed(client, db_session, pokemon_item):
+    # Форма папки шлёт пустой значок как null — раньше его пропускали.
+    db_session.get(CollectionCategory, 1).emoji = "⚡"
+    db_session.flush()
+    r = client.patch("/api/v2/collection/categories/1", json={"name": "Покемоны", "emoji": None})
+    assert r.status_code == 200, r.text
+    assert r.json()["emoji"] is None
+    assert r.json()["name"] == "Покемоны"

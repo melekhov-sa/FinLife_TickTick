@@ -283,8 +283,9 @@ def update_category(category_id: int, body: CategoryUpdate,
         raise HTTPException(404)
     if body.name is not None:
         cat.name = body.name
-    if body.emoji is not None:
-        cat.emoji = body.emoji
+    # Значок можно убрать: форма шлёт пустой как null.
+    if "emoji" in body.model_fields_set:
+        cat.emoji = body.emoji or None
     if body.sort_order is not None:
         cat.sort_order = body.sort_order
     db.commit()
