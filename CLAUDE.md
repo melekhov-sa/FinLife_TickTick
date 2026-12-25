@@ -89,7 +89,7 @@ tests/                      # pytest
   `Integer` с индексом, **без ForeignKey**:
   `account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)`.
   В миграции — колонка + `op.create_index`, без `ForeignKeyConstraint` на `accounts`.
-  FK на собственные таблицы проекта (напр. `flashcards.id`) — можно.
+  FK на собственные таблицы проекта (напр. `shared_lists.id`) — можно.
 - **Pydantic-схемы** определяются inline в файле роутера (`BaseModel`), у эндпоинтов — `response_model`.
 - **Модели**: SQLAlchemy 2.0 (`Mapped`/`mapped_column`).
   В `models.py` импорт `from datetime import date as date_type, time as time_type` —
