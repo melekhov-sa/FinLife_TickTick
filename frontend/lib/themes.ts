@@ -4,8 +4,9 @@
  * и цвета для превью.
  *
  * family: "emerald" — тёмные темы с цветным подтоном, собранные из общей
- * формы Emerald (раздел 6 в globals.css). Их id должны стоять в каждом
- * списке :is(...) семейства — это проверяет lib/__tests__/themes.test.ts.
+ * формы Emerald (раздел 6 в globals.css); "emerald-light" — светлые темы
+ * той же формы (раздел 6б). Их id должны стоять в каждом списке :is(...)
+ * своего семейства — это проверяет lib/__tests__/themes.test.ts.
  */
 
 export interface ThemeDef {
@@ -13,7 +14,7 @@ export interface ThemeDef {
   name: string;
   desc: string;
   mode: "dark" | "light";
-  family?: "emerald";
+  family?: "emerald" | "emerald-light";
   /** gradient — для разноцветных тем: кружок превью рисуется им. */
   preview: { bg: string; sidebar: string; accent: string; card: string; gradient?: string };
 }
@@ -184,6 +185,61 @@ export const THEMES: ThemeDef[] = [
     preview: {
       bg: "#100C0A", sidebar: "#16110F", accent: "#F84F2F", card: "#1E1816",
       gradient: "linear-gradient(135deg, #DC2626 0%, #F97316 50%, #FBBF24 100%)",
+    },
+  },
+  // Светлое семейство Emerald (25.12)
+  {
+    id: "mint",
+    name: "Mint",
+    desc: "Светлый Emerald: изумрудный акцент на мятно-белом.",
+    mode: "light",
+    family: "emerald-light",
+    preview: { bg: "#F1FBF6", sidebar: "#E7F7EF", accent: "#07815A", card: "#FFFFFF" },
+  },
+  {
+    id: "sky",
+    name: "Sky",
+    desc: "Как Sapphire, но светлая: синий акцент на небесно-белом.",
+    mode: "light",
+    family: "emerald-light",
+    preview: { bg: "#F3F9FF", sidebar: "#E9F4FE", accent: "#2A69E6", card: "#FFFFFF" },
+  },
+  {
+    id: "lilac",
+    name: "Lilac",
+    desc: "Как Amethyst, но светлая: аметист на лавандово-белом.",
+    mode: "light",
+    family: "emerald-light",
+    preview: { bg: "#F9F7FF", sidebar: "#F3F0FF", accent: "#7F55DF", card: "#FFFFFF" },
+  },
+  {
+    id: "sand",
+    name: "Sand",
+    desc: "Как Gold, но светлая: золото на тёплом песке.",
+    mode: "light",
+    family: "emerald-light",
+    preview: { bg: "#FEF8ED", sidebar: "#FCF1DF", accent: "#A85F01", card: "#FFFFFF" },
+  },
+  {
+    id: "sakura",
+    name: "Sakura",
+    desc: "Сакура: розовый, персиковый и сиреневый свет на светлом.",
+    mode: "light",
+    family: "emerald-light",
+    preview: {
+      bg: "#FFF6F9", sidebar: "#FDEEF4", accent: "#CD3078", card: "#FFFFFF",
+      gradient: "linear-gradient(135deg, #F9A8D4 0%, #FDBA74 50%, #C4B5FD 100%)",
+    },
+  },
+  {
+    id: "breeze",
+    name: "Breeze",
+    desc: "Бриз: небесный, бирюзовый и мятный свет на светлом.",
+    mode: "light",
+    family: "emerald-light",
+    preview: {
+      bg: "#F1FBFB", sidebar: "#E5F6F7", accent: "#087C91", card: "#FFFFFF",
+      gradient: "linear-gradient(135deg, #38BDF8 0%, #2DD4BF 50%, #4ADE80 100%)",
     },
   },
 ];

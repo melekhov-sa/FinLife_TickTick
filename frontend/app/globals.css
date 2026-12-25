@@ -1693,6 +1693,642 @@ html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-
 html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"], [data-color-theme="ruby"], [data-color-theme="copper"], [data-color-theme="orchid"], [data-color-theme="lagoon"], [data-color-theme="prism"], [data-color-theme="ember"]) .rne-content code { color: var(--app-accent-ink); background: rgba(var(--fam-accent-rgb),0.14); }
 html.dark:is([data-color-theme="emerald"], [data-color-theme="sapphire"], [data-color-theme="amethyst"], [data-color-theme="gold"], [data-color-theme="aurora"], [data-color-theme="sunset"], [data-color-theme="tropic"], [data-color-theme="ruby"], [data-color-theme="copper"], [data-color-theme="orchid"], [data-color-theme="lagoon"], [data-color-theme="prism"], [data-color-theme="ember"]) .rne-content pre  { background: var(--fam-sidebar); color: var(--t-secondary); }
 
+/* ── 6б. Светлое семейство Emerald — светлые темы с цветным подтоном ────────
+   Та же мысль, что у тёмного семейства (25.12): фон с подтоном тона темы и
+   двумя мягкими свечениями, нейтрали и slate с тем же подтоном вместо
+   холодного серого, белые карточки с тенью в цвет темы. Семена --fam-* —
+   в блоке темы, общий блок ниже собирает из них остальное.
+   Шапка — насыщенная полоса в цвет темы с белым текстом, как у «Живого» и
+   светлой по умолчанию: на iPhone часы и батарея поверх шапки белые, на
+   светлой шапке они бы пропали.
+   Новая тема семейства: блок семян + id в списках ниже и в lib/themes.ts
+   (страж — lib/__tests__/themes.test.ts). Акцент подбирать так, чтобы и
+   акцент текстом на фоне, и белый текст на кнопке были ≥ 4.5:1; палитру
+   графиков — проверять на различимость соседей на светлом фоне темы. */
+html:not(.dark):is([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) {
+  --app-bg: radial-gradient(ellipse 60% 40% at 15% 5%, rgba(var(--fam-glow),var(--fam-bg-a1)) 0%, transparent 50%),
+            radial-gradient(ellipse 50% 40% at 85% 90%, rgba(var(--fam-glow-2),var(--fam-bg-a2)) 0%, transparent 50%),
+            var(--fam-canvas);
+  --app-canvas:        var(--fam-canvas);
+  --app-sidebar-bg:    var(--fam-sidebar);
+  --app-topbar-bg:     var(--fam-topbar);
+  --app-topbar-text:   #FFFFFF;
+  --topbar-gloss:      rgba(255,255,255,0.14);
+  --app-border:        rgba(var(--fam-line),0.16);
+  --app-border-subtle: rgba(var(--fam-line),0.08);
+  --app-sidebar-border: rgba(var(--fam-line),0.12);
+  --t-label:           var(--t-secondary);
+
+  /* Поверхности: белые карточки, свечение фона чуть просвечивает сквозь них */
+  --app-card-bg:       rgba(255,255,255,0.82);
+  --app-card-border:   rgba(var(--fam-line),0.12);
+  --app-sheet-bg:      var(--fam-sheet);
+  --app-surface-raised: var(--fam-raised);
+  --dash-card-bg:      rgba(255,255,255,0.86);
+  --dash-card-border:  rgba(var(--fam-line),0.11);
+  --dash-card-shadow:  0 1px 2px rgba(var(--fam-shadow),0.05), 0 12px 28px -16px rgba(var(--fam-shadow),0.22);
+
+  /* Акцент: сам цвет, текст и градиенты — в блоке темы */
+  --app-accent-rgb:   var(--fam-accent-rgb);
+  --app-accent-light: rgba(var(--fam-accent-rgb),0.08);
+  --app-accent-weak:  rgba(var(--fam-accent-rgb),0.12);
+  --lock-bg: radial-gradient(ellipse 70% 50% at 15% 0%, rgba(var(--fam-glow),0.30) 0%, transparent 55%),
+             radial-gradient(ellipse 60% 45% at 90% 100%, rgba(var(--fam-glow-2),0.24) 0%, transparent 55%),
+             var(--fam-canvas);
+
+  --shadow-card:   0 1px 2px rgba(var(--fam-shadow),0.05), 0 8px 24px -14px rgba(var(--fam-shadow),0.18);
+  --shadow-topbar: 0 1px 0 rgba(var(--fam-shadow),0.12), 0 10px 26px -18px rgba(var(--fam-shadow),0.60);
+  --shadow-fab:    0 1px 2px rgba(var(--fam-shadow),.18), 0 12px 28px -10px rgba(var(--fam-accent-rgb),.55);
+  --shadow-mobile: 0 -1px 0 rgba(var(--fam-line),.10), 0 -6px 24px -12px rgba(var(--fam-shadow),.20);
+  --shadow-widget: 0 1px 2px rgba(var(--fam-shadow),.05);
+
+  /* Бюджет-матрица: как в тёмном семействе — ровная подложка разделов и
+     смысловая кромка слева (полупрозрачный красный поверх мятного — грязь) */
+  --bgt-cell-border:        rgba(var(--fam-line),0.13);
+  --bgt-cell-border-strong: rgba(var(--fam-line),0.24);
+  --bgt-sticky-border:      rgba(var(--fam-line),0.34);
+  --bgt-row-bg:             var(--fam-sheet);
+  --bgt-row-group:          var(--fam-row-group);
+  --bgt-section-bg:         var(--fam-section);
+  --bgt-head-bg:            var(--fam-sidebar);
+  --bgt-subhead-bg:         var(--fam-section);
+  --bgt-totals-bg:          rgba(var(--fam-accent-rgb),0.10);
+  --bgt-hover-bg:           rgba(var(--fam-accent-rgb),0.05);
+  --bgt-dash:               rgba(var(--fam-ink),0.22);
+  --bgt-sec-pos:  var(--fam-section);
+  --bgt-sec-neg:  var(--fam-section);
+  --bgt-sec-warn: var(--fam-section);
+  --bgt-sec-save: var(--fam-section);
+  --bgt-sec-edge-pos:  #16A34A;
+  --bgt-sec-edge-neg:  #DC2626;
+  --bgt-sec-edge-warn: #D97706;
+  --bgt-sec-edge-save: #0284C7;
+
+  --c-neutral-bg:  rgba(var(--fam-muted-rgb),.12);
+  --c-neutral-ink: var(--t-muted);
+
+  /* Карточка «Сегодня» на дашборде */
+  --today-hero-bg:     linear-gradient(135deg, rgba(var(--fam-accent-rgb),0.10) 0%, rgba(var(--fam-hero-end),var(--fam-hero-end-a)) 100%);
+  --today-hero-border: rgba(var(--fam-accent-rgb),0.20);
+  --today-group-ink:   var(--app-accent-ink);
+
+  /* Свечение по времени суток */
+  --daypart-morning: rgba(var(--fam-morning),0.18);
+  --daypart-day:     rgba(var(--fam-glow),0.10);
+}
+
+/* Светлые подмены «белых» классов (раздел Light mode выше: text-white → серый
+   и т. п.) — в тон темы, а не холодным серым. :where — чтобы вес правил не
+   вырос: белый текст шапки (header .text-white) по-прежнему сильнее. */
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .text-white, .text-white\/90, .text-white\/85, .text-white\/80
+) { color: var(--t-primary) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(.text-white\/75, .text-white\/72) { color: var(--t-secondary) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .text-white\/68, .text-white\/60, .text-white\/55, .text-white\/50
+) { color: var(--t-muted) !important; }
+/* Наведение — отдельно: :hover в одном :is с обычными классами поднял бы вес
+   всего списка выше белого текста шапки */
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .hover\:text-white\/80:hover { color: var(--t-secondary) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(.hover\:text-white\/65, .hover\:text-white\/60):hover { color: var(--t-muted) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .text-white\/40, .text-white\/30
+) { color: var(--t-faint) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .placeholder-white\/25::placeholder { color: var(--t-faint) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .bg-white\/\[0\.12\], .bg-white\/\[0\.09\]
+) { background-color: rgba(var(--fam-line),0.13) !important; color: var(--t-primary) !important; box-shadow: none !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .bg-white\/\[0\.07\] { background-color: rgba(var(--fam-line),0.07) !important; box-shadow: none !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .bg-white\/\[0\.02\] { background-color: rgba(var(--fam-line),0.035) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .bg-white\/\[0\.05\], .bg-white\/\[0\.06\], .bg-white\/\[0\.08\], .bg-white\/\[0\.10\]
+) { box-shadow: 0 1px 3px rgba(var(--fam-shadow),0.06), 0 0 0 1px rgba(var(--fam-line),0.14) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .bg-\[\#1a2233\] { background-color: var(--app-sheet-bg) !important; box-shadow: 0 8px 24px rgba(var(--fam-shadow),0.12), 0 0 0 1px rgba(var(--fam-line),0.14) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .hover\:bg-white\/\[0\.04\]:hover { background-color: rgba(var(--fam-line),0.05) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .hover\:bg-white\/\[0\.05\]:hover, .hover\:bg-white\/\[0\.06\]:hover
+) { background-color: rgba(var(--fam-line),0.07) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .hover\:bg-white\/\[0\.07\]:hover, .hover\:bg-white\/\[0\.08\]:hover
+) { background-color: rgba(var(--fam-line),0.10) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .border-white\/\[0\.05\] { border-color: rgba(var(--fam-line),0.14) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(
+  .border-white\/\[0\.06\], .border-white\/\[0\.07\], .border-white\/\[0\.08\]
+) { border-color: rgba(var(--fam-line),0.20) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) :is(.border-white\/\[0\.10\], .border-white\/15) { border-color: rgba(var(--fam-line),0.30) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .border-dashed.border-white\/\[0\.06\] { border-color: rgba(var(--fam-line),0.30) !important; }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .border-white\/20 { border-color: rgba(var(--fam-line),0.26) !important; }
+
+/* Редактор и кружки задач — в цвет темы (по умолчанию: тёмно-синий блок кода
+   и фиолетовые кружки) */
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .rne-content pre { background: rgb(var(--fam-ink)); color: var(--fam-canvas); }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .entry-check { border-color: rgba(var(--fam-accent-rgb),0.40); }
+html:not(.dark):where([data-color-theme="mint"], [data-color-theme="sky"], [data-color-theme="lilac"], [data-color-theme="sand"], [data-color-theme="sakura"], [data-color-theme="breeze"]) .entry-check:hover { background-color: rgba(var(--fam-accent-rgb),0.10); border-color: var(--app-accent); }
+
+/* Mint — светлый Emerald: изумруд на мятно-белом. Акцент: белый на кнопке 4.9:1, акцент текстом 4.6:1. */
+html:not(.dark)[data-color-theme="mint"] {
+  --fam-canvas: #F1FBF6;
+  --fam-sidebar: #E7F7EF;
+  --fam-sheet: #FCFFFE;
+  --fam-raised: #F8FDFB;
+  --fam-row-group: #E8F7EF;
+  --fam-section: #DDF2E7;
+  --fam-accent-rgb: 7,129,90;
+  --fam-glow: 52,211,153;
+  --fam-glow-2: 45,212,191;
+  --fam-bg-a1: 0.12;
+  --fam-bg-a2: 0.08;
+  --fam-line: 50,96,77;
+  --fam-shadow: 1,55,38;
+  --fam-ink: 8,36,25;
+  --fam-muted-rgb: 75,108,93;
+  --fam-hero-end: 20,184,166;
+  --fam-hero-end-a: 0.08;
+  --fam-morning: 110,231,183;
+  --fam-topbar: linear-gradient(120deg, #064E3B 0%, #047857 55%, #0F766E 100%);
+
+  --t-primary: #082419;
+  --t-secondary: #29493B;
+  --t-muted: #4B6C5D;
+  --t-faint: #708A7E;
+  --c-neutral-fg: #29493B;
+  --app-accent: #07815A;
+  --app-accent-ink: #056143;
+  --app-accent-gradient: linear-gradient(135deg, #07815A 0%, #10B981 100%);
+  --brand-gradient: linear-gradient(135deg, #047857 0%, #10B981 100%);
+  --today-habit-ink: #7C3AED;
+
+  --chart-accent: #049F6F;
+  --chart-2nd: #0166C7;
+  --chart-3rd: #886004;
+  --chart-4th: #937DFF;
+  --chart-5th: #F16502;
+  --chart-6th: #B82989;
+
+  --background: oklch(0.98 0.012 165);
+  --foreground: oklch(0.24 0.030 165);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.030 165);
+  --popover: oklch(0.997 0.003 165);
+  --popover-foreground: oklch(0.24 0.030 165);
+  --primary: oklch(0.53 0.11 163);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.015 165);
+  --secondary-foreground: oklch(0.24 0.030 165);
+  --muted: oklch(0.955 0.015 165);
+  --muted-foreground: oklch(0.50 0.04 165);
+  --accent: oklch(0.945 0.02 165);
+  --accent-foreground: oklch(0.24 0.030 165);
+  --border: oklch(0.45 0.06 165 / 16%);
+  --input: oklch(0.45 0.06 165 / 20%);
+  --ring: oklch(0.53 0.11 163);
+  --chart-1: oklch(0.53 0.11 163);
+  --chart-2: oklch(0.60 0.15 230);
+  --chart-3: oklch(0.70 0.15 70);
+  --chart-4: oklch(0.60 0.19 20);
+  --chart-5: oklch(0.55 0.18 300);
+  --sidebar: #E7F7EF;
+  --sidebar-foreground: oklch(0.24 0.030 165);
+  --sidebar-primary: oklch(0.53 0.11 163);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.02 165);
+  --sidebar-accent-foreground: oklch(0.24 0.030 165);
+  --sidebar-border: oklch(0.45 0.06 165 / 12%);
+  --sidebar-ring: oklch(0.53 0.11 163);
+
+  --color-slate-50: #F8FAF9;
+  --color-slate-100: #F0F6F3;
+  --color-slate-200: #E0EAE5;
+  --color-slate-300: #C7D9D0;
+  --color-slate-400: #89A899;
+  --color-slate-500: #597C6C;
+  --color-slate-600: #3D5C4E;
+  --color-slate-700: #29483A;
+  --color-slate-800: #132F24;
+  --color-slate-900: #011E13;
+  --color-slate-950: #000A05;
+}
+
+/* Sky — небо: сапфировый акцент на голубовато-белом. Акцент: белый на кнопке 4.9:1, акцент текстом 4.6:1. */
+html:not(.dark)[data-color-theme="sky"] {
+  --fam-canvas: #F3F9FF;
+  --fam-sidebar: #E9F4FE;
+  --fam-sheet: #FDFEFF;
+  --fam-raised: #FAFCFE;
+  --fam-row-group: #E9F4FE;
+  --fam-section: #DEEEFD;
+  --fam-accent-rgb: 42,105,230;
+  --fam-glow: 96,165,250;
+  --fam-glow-2: 56,189,248;
+  --fam-bg-a1: 0.12;
+  --fam-bg-a2: 0.09;
+  --fam-line: 56,89,117;
+  --fam-shadow: 1,48,80;
+  --fam-ink: 12,32,48;
+  --fam-muted-rgb: 78,102,124;
+  --fam-hero-end: 14,165,233;
+  --fam-hero-end-a: 0.08;
+  --fam-morning: 186,230,253;
+  --fam-topbar: linear-gradient(120deg, #1E3A8A 0%, #1D4ED8 55%, #0369A1 100%);
+
+  --t-primary: #0C2030;
+  --t-secondary: #2C4458;
+  --t-muted: #4E667C;
+  --t-faint: #728697;
+  --c-neutral-fg: #2C4458;
+  --app-accent: #2A69E6;
+  --app-accent-ink: #154DBC;
+  --app-accent-gradient: linear-gradient(135deg, #2A69E6 0%, #3B82F6 100%);
+  --brand-gradient: linear-gradient(135deg, #1D4ED8 0%, #38BDF8 100%);
+  --today-habit-ink: #7C3AED;
+
+  --chart-accent: #438AF1;
+  --chart-2nd: #04771E;
+  --chart-3rd: #E95AB4;
+  --chart-4th: #F16400;
+  --chart-5th: #AE3F69;
+  --chart-6th: #BD8601;
+
+  --background: oklch(0.98 0.012 245);
+  --foreground: oklch(0.24 0.030 245);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.030 245);
+  --popover: oklch(0.997 0.003 245);
+  --popover-foreground: oklch(0.24 0.030 245);
+  --primary: oklch(0.56 0.20 262);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.015 245);
+  --secondary-foreground: oklch(0.24 0.030 245);
+  --muted: oklch(0.955 0.015 245);
+  --muted-foreground: oklch(0.50 0.04 245);
+  --accent: oklch(0.945 0.02 245);
+  --accent-foreground: oklch(0.24 0.030 245);
+  --border: oklch(0.45 0.06 245 / 16%);
+  --input: oklch(0.45 0.06 245 / 20%);
+  --ring: oklch(0.56 0.20 262);
+  --chart-1: oklch(0.56 0.20 262);
+  --chart-2: oklch(0.60 0.15 230);
+  --chart-3: oklch(0.70 0.15 70);
+  --chart-4: oklch(0.60 0.19 20);
+  --chart-5: oklch(0.55 0.18 300);
+  --sidebar: #E9F4FE;
+  --sidebar-foreground: oklch(0.24 0.030 245);
+  --sidebar-primary: oklch(0.56 0.20 262);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.02 245);
+  --sidebar-accent-foreground: oklch(0.24 0.030 245);
+  --sidebar-border: oklch(0.45 0.06 245 / 12%);
+  --sidebar-ring: oklch(0.56 0.20 262);
+
+  --color-slate-50: #F8FAFC;
+  --color-slate-100: #F1F5F9;
+  --color-slate-200: #E1E9F0;
+  --color-slate-300: #C8D6E2;
+  --color-slate-400: #8BA3B7;
+  --color-slate-500: #5C768C;
+  --color-slate-600: #40576B;
+  --color-slate-700: #2C4356;
+  --color-slate-800: #162B3C;
+  --color-slate-900: #05192A;
+  --color-slate-950: #000814;
+}
+
+/* Lilac — сирень: аметистовый акцент на лавандово-белом. Акцент: белый на кнопке 4.9:1, акцент текстом 4.6:1. */
+html:not(.dark)[data-color-theme="lilac"] {
+  --fam-canvas: #F9F7FF;
+  --fam-sidebar: #F3F0FF;
+  --fam-sheet: #FEFEFF;
+  --fam-raised: #FCFBFE;
+  --fam-row-group: #F3F0FE;
+  --fam-section: #EDE9FC;
+  --fam-accent-rgb: 127,85,223;
+  --fam-glow: 167,139,250;
+  --fam-glow-2: 232,121,249;
+  --fam-bg-a1: 0.12;
+  --fam-bg-a2: 0.07;
+  --fam-line: 87,79,115;
+  --fam-shadow: 49,36,81;
+  --fam-ink: 31,26,47;
+  --fam-muted-rgb: 101,94,123;
+  --fam-hero-end: 192,132,252;
+  --fam-hero-end-a: 0.08;
+  --fam-morning: 221,214,254;
+  --fam-topbar: linear-gradient(120deg, #3B0764 0%, #5B21B6 55%, #6D28D9 100%);
+
+  --t-primary: #1F1A2F;
+  --t-secondary: #433C57;
+  --t-muted: #655E7B;
+  --t-faint: #847F96;
+  --c-neutral-fg: #433C57;
+  --app-accent: #7F55DF;
+  --app-accent-ink: #633AB6;
+  --app-accent-gradient: linear-gradient(135deg, #7F55DF 0%, #8B5CF6 100%);
+  --brand-gradient: linear-gradient(135deg, #6D28D9 0%, #A78BFA 100%);
+  --today-habit-ink: #DB2777;
+
+  --chart-accent: #9873F8;
+  --chart-2nd: #FA5754;
+  --chart-3rd: #0065C6;
+  --chart-4th: #AE4702;
+  --chart-5th: #0B9EB7;
+  --chart-6th: #04771E;
+
+  --background: oklch(0.98 0.012 295);
+  --foreground: oklch(0.24 0.030 295);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.030 295);
+  --popover: oklch(0.997 0.003 295);
+  --popover-foreground: oklch(0.24 0.030 295);
+  --primary: oklch(0.57 0.20 293);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.015 295);
+  --secondary-foreground: oklch(0.24 0.030 295);
+  --muted: oklch(0.955 0.015 295);
+  --muted-foreground: oklch(0.50 0.04 295);
+  --accent: oklch(0.945 0.02 295);
+  --accent-foreground: oklch(0.24 0.030 295);
+  --border: oklch(0.45 0.06 295 / 16%);
+  --input: oklch(0.45 0.06 295 / 20%);
+  --ring: oklch(0.57 0.20 293);
+  --chart-1: oklch(0.57 0.20 293);
+  --chart-2: oklch(0.60 0.15 230);
+  --chart-3: oklch(0.70 0.15 70);
+  --chart-4: oklch(0.60 0.19 20);
+  --chart-5: oklch(0.55 0.18 300);
+  --sidebar: #F3F0FF;
+  --sidebar-foreground: oklch(0.24 0.030 295);
+  --sidebar-primary: oklch(0.57 0.20 293);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.02 295);
+  --sidebar-accent-foreground: oklch(0.24 0.030 295);
+  --sidebar-border: oklch(0.45 0.06 295 / 12%);
+  --sidebar-ring: oklch(0.57 0.20 293);
+
+  --color-slate-50: #FAF9FC;
+  --color-slate-100: #F5F4F9;
+  --color-slate-200: #E8E6F0;
+  --color-slate-300: #D4D1E1;
+  --color-slate-400: #A19BB7;
+  --color-slate-500: #746E8B;
+  --color-slate-600: #56506A;
+  --color-slate-700: #423C55;
+  --color-slate-800: #2A243B;
+  --color-slate-900: #191429;
+  --color-slate-950: #090416;
+}
+
+/* Sand — песок: золотой акцент на тёплом песочном. Акцент: белый на кнопке 4.9:1, акцент текстом 4.6:1. */
+html:not(.dark)[data-color-theme="sand"] {
+  --fam-canvas: #FEF8ED;
+  --fam-sidebar: #FCF1DF;
+  --fam-sheet: #FFFEFD;
+  --fam-raised: #FFFBF6;
+  --fam-row-group: #FBF1E1;
+  --fam-section: #F8EAD3;
+  --fam-accent-rgb: 168,95,1;
+  --fam-glow: 252,211,77;
+  --fam-glow-2: 253,186,116;
+  --fam-bg-a1: 0.16;
+  --fam-bg-a2: 0.11;
+  --fam-line: 108,80,27;
+  --fam-shadow: 62,42,0;
+  --fam-ink: 42,27,0;
+  --fam-muted-rgb: 117,96,60;
+  --fam-hero-end: 251,191,36;
+  --fam-hero-end-a: 0.10;
+  --fam-morning: 253,230,138;
+  --fam-topbar: linear-gradient(120deg, #92400E 0%, #B45309 50%, #A16207 100%);
+
+  --t-primary: #2A1B00;
+  --t-secondary: #513D19;
+  --t-muted: #75603C;
+  --t-faint: #928164;
+  --c-neutral-fg: #513D19;
+  --app-accent: #A85F01;
+  --app-accent-ink: #804804;
+  --app-accent-gradient: linear-gradient(135deg, #A85F01 0%, #F59E0B 100%);
+  --brand-gradient: linear-gradient(135deg, #B45309 0%, #FBBF24 100%);
+  --today-habit-ink: #7C3AED;
+
+  --chart-accent: #C37C01;
+  --chart-2nd: #937DFF;
+  --chart-3rd: #C2216A;
+  --chart-4th: #0279EA;
+  --chart-5th: #04771E;
+  --chart-6th: #0D9EB8;
+
+  --background: oklch(0.98 0.016 80);
+  --foreground: oklch(0.24 0.039 80);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.039 80);
+  --popover: oklch(0.997 0.003 80);
+  --popover-foreground: oklch(0.24 0.039 80);
+  --primary: oklch(0.56 0.13 62);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.015 80);
+  --secondary-foreground: oklch(0.24 0.039 80);
+  --muted: oklch(0.955 0.015 80);
+  --muted-foreground: oklch(0.50 0.04 80);
+  --accent: oklch(0.945 0.02 80);
+  --accent-foreground: oklch(0.24 0.039 80);
+  --border: oklch(0.45 0.06 80 / 16%);
+  --input: oklch(0.45 0.06 80 / 20%);
+  --ring: oklch(0.56 0.13 62);
+  --chart-1: oklch(0.56 0.13 62);
+  --chart-2: oklch(0.60 0.15 230);
+  --chart-3: oklch(0.70 0.15 70);
+  --chart-4: oklch(0.60 0.19 20);
+  --chart-5: oklch(0.55 0.18 300);
+  --sidebar: #FCF1DF;
+  --sidebar-foreground: oklch(0.24 0.039 80);
+  --sidebar-primary: oklch(0.56 0.13 62);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.02 80);
+  --sidebar-accent-foreground: oklch(0.24 0.039 80);
+  --sidebar-border: oklch(0.45 0.06 80 / 12%);
+  --sidebar-ring: oklch(0.56 0.13 62);
+
+  --color-slate-50: #FBF9F7;
+  --color-slate-100: #F8F4EE;
+  --color-slate-200: #EEE7DB;
+  --color-slate-300: #DED2BF;
+  --color-slate-400: #B19D7B;
+  --color-slate-500: #856F4A;
+  --color-slate-600: #65512F;
+  --color-slate-700: #503D1A;
+  --color-slate-800: #362504;
+  --color-slate-900: #221500;
+  --color-slate-950: #0C0600;
+}
+
+/* Sakura — сакура: розовый, персиковый и сиреневый свет, розовый акцент. Акцент: белый на кнопке 4.9:1, акцент текстом 4.6:1. */
+html:not(.dark)[data-color-theme="sakura"] {
+  --fam-canvas: #FFF6F9;
+  --fam-sidebar: #FDEEF4;
+  --fam-sheet: #FEFEFE;
+  --fam-raised: #FFFAFC;
+  --fam-row-group: #FCEEF4;
+  --fam-section: #F9E6EE;
+  --fam-accent-rgb: 205,48,120;
+  --fam-glow: 249,168,212;
+  --fam-glow-2: 253,186,116;
+  --fam-bg-a1: 0.18;
+  --fam-bg-a2: 0.13;
+  --fam-line: 108,73,89;
+  --fam-shadow: 71,29,51;
+  --fam-ink: 43,23,32;
+  --fam-muted-rgb: 118,90,102;
+  --fam-hero-end: 167,139,250;
+  --fam-hero-end-a: 0.10;
+  --fam-morning: 254,215,170;
+  --fam-topbar: linear-gradient(120deg, #9D174D 0%, #BE185D 45%, #7E22CE 100%);
+
+  --t-primary: #2B1720;
+  --t-secondary: #523844;
+  --t-muted: #765A66;
+  --t-faint: #937C86;
+  --c-neutral-fg: #523844;
+  --app-accent: #CD3078;
+  --app-accent-ink: #A30E5A;
+  --app-accent-gradient: linear-gradient(135deg, #EC4899 0%, #F97316 50%, #A855F7 100%);
+  --brand-gradient: linear-gradient(135deg, #DB2777 0%, #EA580C 50%, #9333EA 100%);
+  --today-habit-ink: #7C3AED;
+
+  --chart-accent: #E6598E;
+  --chart-2nd: #927CFF;
+  --chart-3rd: #886004;
+  --chart-4th: #0D9EB8;
+  --chart-5th: #07A72E;
+  --chart-6th: #0065C6;
+
+  --background: oklch(0.98 0.011 350);
+  --foreground: oklch(0.24 0.027 350);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.027 350);
+  --popover: oklch(0.997 0.003 350);
+  --popover-foreground: oklch(0.24 0.027 350);
+  --primary: oklch(0.57 0.20 358);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.015 350);
+  --secondary-foreground: oklch(0.24 0.027 350);
+  --muted: oklch(0.955 0.015 350);
+  --muted-foreground: oklch(0.50 0.04 350);
+  --accent: oklch(0.945 0.02 350);
+  --accent-foreground: oklch(0.24 0.027 350);
+  --border: oklch(0.45 0.06 350 / 16%);
+  --input: oklch(0.45 0.06 350 / 20%);
+  --ring: oklch(0.57 0.20 358);
+  --chart-1: oklch(0.57 0.20 358);
+  --chart-2: oklch(0.60 0.15 230);
+  --chart-3: oklch(0.70 0.15 70);
+  --chart-4: oklch(0.60 0.19 20);
+  --chart-5: oklch(0.55 0.18 300);
+  --sidebar: #FDEEF4;
+  --sidebar-foreground: oklch(0.24 0.027 350);
+  --sidebar-primary: oklch(0.57 0.20 358);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.02 350);
+  --sidebar-accent-foreground: oklch(0.24 0.027 350);
+  --sidebar-border: oklch(0.45 0.06 350 / 12%);
+  --sidebar-ring: oklch(0.57 0.20 358);
+
+  --color-slate-50: #FBF9FA;
+  --color-slate-100: #F8F3F5;
+  --color-slate-200: #EEE4E8;
+  --color-slate-300: #DFCFD6;
+  --color-slate-400: #B297A3;
+  --color-slate-500: #866976;
+  --color-slate-600: #654C57;
+  --color-slate-700: #513843;
+  --color-slate-800: #37212B;
+  --color-slate-900: #25101A;
+  --color-slate-950: #110209;
+}
+
+/* Breeze — бриз: небо, бирюза и мята, бирюзовый акцент. Акцент: белый на кнопке 4.9:1, акцент текстом 4.6:1. */
+html:not(.dark)[data-color-theme="breeze"] {
+  --fam-canvas: #F1FBFB;
+  --fam-sidebar: #E5F6F7;
+  --fam-sheet: #FCFFFF;
+  --fam-raised: #F8FDFD;
+  --fam-row-group: #E7F6F7;
+  --fam-section: #DBF1F2;
+  --fam-accent-rgb: 8,124,145;
+  --fam-glow: 125,211,252;
+  --fam-glow-2: 110,231,183;
+  --fam-bg-a1: 0.16;
+  --fam-bg-a2: 0.12;
+  --fam-line: 44,94,97;
+  --fam-shadow: 2,53,56;
+  --fam-ink: 4,35,37;
+  --fam-muted-rgb: 71,107,108;
+  --fam-hero-end: 110,231,183;
+  --fam-hero-end-a: 0.10;
+  --fam-morning: 165,243,252;
+  --fam-topbar: linear-gradient(120deg, #0C4A6E 0%, #0E7490 50%, #047857 100%);
+
+  --t-primary: #042325;
+  --t-secondary: #254849;
+  --t-muted: #476B6C;
+  --t-faint: #6E898B;
+  --c-neutral-fg: #254849;
+  --app-accent: #087C91;
+  --app-accent-ink: #015E6F;
+  --app-accent-gradient: linear-gradient(135deg, #0EA5E9 0%, #14B8A6 50%, #22C55E 100%);
+  --brand-gradient: linear-gradient(135deg, #0284C7 0%, #0D9488 50%, #16A34A 100%);
+  --today-habit-ink: #7C3AED;
+
+  --chart-accent: #019AAB;
+  --chart-2nd: #AE4703;
+  --chart-3rd: #937DFF;
+  --chart-4th: #01781E;
+  --chart-5th: #0266C7;
+  --chart-6th: #FB5855;
+
+  --background: oklch(0.98 0.011 200);
+  --foreground: oklch(0.24 0.027 200);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.027 200);
+  --popover: oklch(0.997 0.003 200);
+  --popover-foreground: oklch(0.24 0.027 200);
+  --primary: oklch(0.54 0.09 215);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.955 0.015 200);
+  --secondary-foreground: oklch(0.24 0.027 200);
+  --muted: oklch(0.955 0.015 200);
+  --muted-foreground: oklch(0.50 0.04 200);
+  --accent: oklch(0.945 0.02 200);
+  --accent-foreground: oklch(0.24 0.027 200);
+  --border: oklch(0.45 0.06 200 / 16%);
+  --input: oklch(0.45 0.06 200 / 20%);
+  --ring: oklch(0.54 0.09 215);
+  --chart-1: oklch(0.54 0.09 215);
+  --chart-2: oklch(0.60 0.15 230);
+  --chart-3: oklch(0.70 0.15 70);
+  --chart-4: oklch(0.60 0.19 20);
+  --chart-5: oklch(0.55 0.18 300);
+  --sidebar: #E5F6F7;
+  --sidebar-foreground: oklch(0.24 0.027 200);
+  --sidebar-primary: oklch(0.54 0.09 215);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.02 200);
+  --sidebar-accent-foreground: oklch(0.24 0.027 200);
+  --sidebar-border: oklch(0.45 0.06 200 / 12%);
+  --sidebar-ring: oklch(0.54 0.09 215);
+
+  --color-slate-50: #F8FAFA;
+  --color-slate-100: #F0F6F6;
+  --color-slate-200: #DFEAEA;
+  --color-slate-300: #C6D8D9;
+  --color-slate-400: #86A7A8;
+  --color-slate-500: #567A7C;
+  --color-slate-600: #3A5B5D;
+  --color-slate-700: #254748;
+  --color-slate-800: #0E2E30;
+  --color-slate-900: #011C1E;
+  --color-slate-950: #00090A;
+}
+
 /* ── 7. Vivid («Живой») — electric violet + fuchsia, bright fintech ────── */
 html:not(.dark)[data-color-theme="vivid"] {
   --app-bg:            radial-gradient(ellipse 60% 45% at 12% 4%, rgba(124,58,237,0.09) 0%, transparent 55%),
