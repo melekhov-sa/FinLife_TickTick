@@ -759,25 +759,6 @@ class EventFilterPresetModel(Base):
 
 
 # ============================================================================
-# Event Task Templates
-# ============================================================================
-
-
-class EventOccurrenceTask(Base):
-    """Tracks which tasks were auto-created from a template for a specific occurrence date."""
-    __tablename__ = "event_occurrence_tasks"
-
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    template_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)  # -> event_task_templates
-    occurrence_date: Mapped[date_type] = mapped_column(Date, nullable=False)
-    task_id: Mapped[int] = mapped_column(Integer, nullable=False)
-
-    __table_args__ = (
-        UniqueConstraint('template_id', 'occurrence_date', name='uq_event_occ_task'),
-    )
-
-
-# ============================================================================
 # Budget Read Models
 # ============================================================================
 
