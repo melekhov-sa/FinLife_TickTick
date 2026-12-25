@@ -22,7 +22,10 @@ def client(db_session):
         yield db_session
 
     app.dependency_overrides[get_db] = override_db
-    with patch("app.api.v2.media.get_user_id", return_value=ACCT):
+    # Без ключа Кинопоиска создание с kp_id не ходит в сеть, даже если ключ
+    # задан в .env разработчика.
+    with patch("app.api.v2.media.get_user_id", return_value=ACCT), \
+         patch("app.api.v2.media.get_kinopoisk_key", return_value=None):
         yield TestClient(app)
     app.dependency_overrides.clear()
 
