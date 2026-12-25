@@ -3,7 +3,17 @@ import logging
 import time as _time
 from pathlib import Path
 
+from app.config import get_settings
+
 _log = logging.getLogger(__name__)
+
+_PROJECT_ROOT = Path(__file__).parents[2]  # app/infrastructure/file_utils.py → корень проекта
+
+
+def uploads_dir() -> Path:
+    """Папка загрузок (UPLOADS_DIR); относительный путь — от корня проекта."""
+    p = Path(get_settings().UPLOADS_DIR)
+    return p if p.is_absolute() else _PROJECT_ROOT / p
 
 # Magic byte signatures for file type detection.
 # Order matters: more specific signatures first.

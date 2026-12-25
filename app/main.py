@@ -135,16 +135,10 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    import os as _os
-
     # Ensure uploads directory exists (files served via authenticated endpoint, not static mount)
-    import pathlib as _pathlib
-    _project_root = _pathlib.Path(_os.path.dirname(_os.path.dirname(__file__)))
-    _uploads_dir = _pathlib.Path(settings.UPLOADS_DIR)
-    if not _uploads_dir.is_absolute():
-        _uploads_dir = _project_root / _uploads_dir
+    from app.infrastructure.file_utils import uploads_dir
     try:
-        _uploads_dir.mkdir(parents=True, exist_ok=True)
+        uploads_dir().mkdir(parents=True, exist_ok=True)
     except Exception:
         pass
 

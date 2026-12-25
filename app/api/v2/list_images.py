@@ -1,9 +1,6 @@
 """Image upload/serve for shared list items."""
-import os
 import pathlib
 import uuid
-
-_PROJECT_ROOT = pathlib.Path(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
 from app.api.v2.rate_limit import limit
@@ -13,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import SharedListItem, SharedList
-from app.infrastructure.file_utils import detect_mime, user_upload_total_bytes
+from app.infrastructure.file_utils import detect_mime, uploads_dir, user_upload_total_bytes
 from app.config import get_settings
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
@@ -21,13 +18,6 @@ ALLOWED_IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 MAX_SIZE = 5 * 1024 * 1024  # 5 MB
 
 router = APIRouter()
-
-
-def _uploads_dir() -> pathlib.Path:
-    p = pathlib.Path(get_settings().UPLOADS_DIR)
-    if not p.is_absolute():
-        p = _PROJECT_ROOT / p
-    return p
 
 
 def _get_item_with_auth(item_id: int, user_id: int, db: Session) -> SharedListItem:
@@ -61,7 +51,7 @@ def upload_image(item_id: int, request: Request, file: UploadFile = File(...), d
 
     # Quota check
     quota_bytes = get_settings().USER_UPLOAD_QUOTA_MB * 1024 * 1024
-    current = user_upload_total_bytes(user_id, _uploads_dir())
+    current = user_upload_total_bytes(user_id, uploads_dir())
     if current + len(content) > quota_bytes:
         raise HTTPException(400, f"Upload quota exceeded ({get_settings().USER_UPLOAD_QUOTA_MB} MB per user)")
 
@@ -70,7 +60,7 @@ def upload_image(item_id: int, request: Request, file: UploadFile = File(...), d
 
     # Save new image
     filename = f"{uuid.uuid4().hex[:12]}{ext}"
-    save_dir = _uploads_dir() / str(user_id) / "lists" / str(item_id)
+    save_dir = uploads_dir() / str(user_id) / "lists" / str(item_id)
     save_dir.mkdir(parents=True, exist_ok=True)
     filepath = save_dir / filename
     filepath.write_bytes(content)
@@ -118,7 +108,7 @@ def delete_image(item_id: int, request: Request, db: Session = Depends(get_db)):
 
 
 def _find_image_file(item_id: int, account_id: int) -> pathlib.Path | None:
-    d = _uploads_dir() / str(account_id) / "lists" / str(item_id)
+    d = uploads_dir() / str(account_id) / "lists" / str(item_id)
     if not d.exists():
         return None
     files = list(d.iterdir())
@@ -126,7 +116,7 @@ def _find_image_file(item_id: int, account_id: int) -> pathlib.Path | None:
 
 
 def _delete_file(item: SharedListItem, user_id: int):
-    d = _uploads_dir() / str(user_id) / "lists" / str(item.id)
+    d = uploads_dir() / str(user_id) / "lists" / str(item.id)
     if d.exists():
         for f in d.iterdir():
             f.unlink(missing_ok=True)
