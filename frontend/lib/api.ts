@@ -6,8 +6,34 @@
  * IMPORTANT: Never calls signOut() — only AuthGuard handles logout.
  */
 import { supabase } from "@/lib/supabase";
+import { createRequestTimer } from "@/lib/requestTiming";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
+
+// Медленные запросы — в журнал ошибок, с разбивкой «вход / ответ сервера»
+// (см. lib/requestTiming.ts). Отчёт сам идёт через apiFetch — его не меряем.
+const CLIENT_ERRORS_PATH = "/api/v2/system/client-errors";
+const timeRequest = createRequestTimer({
+  onVisible: (cb) => {
+    if (typeof document === "undefined") return;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") cb();
+    });
+  },
+});
+
+// Зависший вход тормозит сразу все запросы экрана — хватит одной записи.
+let lastSlowReportAt = 0;
+
+function reportSlow(text: string | null): void {
+  if (!text || Date.now() - lastSlowReportAt < 30_000) return;
+  lastSlowReportAt = Date.now();
+  // Динамический импорт: errorReporter сам импортирует api.
+  void import("@/lib/errorReporter").then(
+    (m) => m.reportClientError("error", new Error(text)),
+    () => {},
+  );
+}
 
 // ── Refresh mutex ─────────────────────────────────────────────────────────
 let refreshPromise: Promise<string | null> | null = null;
@@ -37,7 +63,9 @@ async function getToken(): Promise<string | null> {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const timing = path === CLIENT_ERRORS_PATH ? null : timeRequest(init?.method ?? "GET", path);
   const token = await getToken();
+  timing?.authDone(token);
 
   const isFormData = init?.body instanceof FormData;
   const contentHeaders: Record<string, string> = isFormData ? {} : { "Content-Type": "application/json" };
@@ -51,6 +79,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     },
     ...init,
   });
+  reportSlow(timing?.responseDone() ?? null);
 
   if (res.status === 401) {
     const newToken = await refreshOnce();
