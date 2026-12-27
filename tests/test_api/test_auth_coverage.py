@@ -13,13 +13,13 @@
 import inspect
 import re
 
-from app.api.v2.deps import get_user_id
+from app.api.v2.deps import get_auth_session, get_user_id
 from app.main import app
 from tests.routes_helper import api_routes
 
 # Любой из этих вызовов в обработчике (или в его внутренней _функции)
 # означает проверку входа.
-AUTH_MARKERS = ("get_user_id(", "get_current_user(", "_require_admin(")
+AUTH_MARKERS = ("get_user_id(", "get_current_user(", "get_auth_session(", "_require_admin(")
 
 # Анонимные — осознанно.
 PUBLIC = {
@@ -30,6 +30,9 @@ PUBLIC = {
     ("GET", "/api/v2/widget/{kind}"): "виджет iPhone, вход по токену виджета",
     ("GET", "/api/v2/system/version"): "версия сборки, её сверяет deploy_prod.sh",
     ("POST", "/api/v2/system/csp-report"): "отчёты CSP шлёт браузер без входа; лимит частоты",
+    ("POST", "/api/v2/auth/login"): "сам вход: лимит попыток, проверка своего сайта",
+    ("POST", "/api/v2/auth/logout"): "выход удаляет только сессию из присланной cookie",
+    ("POST", "/api/v2/auth/reset"): "сброс по разовому ключу из ссылки; лимит попыток",
 }
 
 
@@ -42,7 +45,8 @@ def _v2_routes():
 
 
 def _depends_on_get_user_id(dependant) -> bool:
-    return any(d.call is get_user_id or _depends_on_get_user_id(d) for d in dependant.dependencies)
+    return any(d.call in (get_user_id, get_auth_session) or _depends_on_get_user_id(d)
+               for d in dependant.dependencies)
 
 
 def _checks_auth(fn, depth: int = 1) -> bool:

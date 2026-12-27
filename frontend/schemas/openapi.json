@@ -5,6 +5,245 @@
   "version": "2"
  },
  "paths": {
+  "/api/v2/auth/login": {
+   "post": {
+    "tags": [
+     "v2",
+     "auth"
+    ],
+    "summary": "Login",
+    "operationId": "login_api_v2_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuthLoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthLoginOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/auth/logout": {
+   "post": {
+    "tags": [
+     "v2",
+     "auth"
+    ],
+    "summary": "Logout",
+    "operationId": "logout_api_v2_auth_logout_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthOkOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/auth/sessions": {
+   "get": {
+    "tags": [
+     "v2",
+     "auth"
+    ],
+    "summary": "Sessions",
+    "operationId": "sessions_api_v2_auth_sessions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AuthSessionOut"
+         },
+         "type": "array",
+         "title": "Response Sessions Api V2 Auth Sessions Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/auth/sessions/{session_id}": {
+   "delete": {
+    "tags": [
+     "v2",
+     "auth"
+    ],
+    "summary": "Revoke Session",
+    "operationId": "revoke_session_api_v2_auth_sessions__session_id__delete",
+    "parameters": [
+     {
+      "name": "session_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Session Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthOkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/auth/sessions/revoke-others": {
+   "post": {
+    "tags": [
+     "v2",
+     "auth"
+    ],
+    "summary": "Revoke Others",
+    "operationId": "revoke_others_api_v2_auth_sessions_revoke_others_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthRevokedOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/auth/password": {
+   "post": {
+    "tags": [
+     "v2",
+     "auth"
+    ],
+    "summary": "Change Password",
+    "operationId": "change_password_api_v2_auth_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuthPasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthOkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/auth/reset": {
+   "post": {
+    "tags": [
+     "v2",
+     "auth"
+    ],
+    "summary": "Reset Password",
+    "operationId": "reset_password_api_v2_auth_reset_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AuthResetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuthOkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v2/me": {
    "get": {
     "tags": [
@@ -11906,6 +12145,153 @@
      "uploaded_at"
     ],
     "title": "AttachmentItem"
+   },
+   "AuthLoginIn": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 255,
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "AuthLoginIn"
+   },
+   "AuthLoginOut": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "AuthLoginOut"
+   },
+   "AuthOkOut": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok",
+      "default": true
+     }
+    },
+    "type": "object",
+    "title": "AuthOkOut",
+    "required": [
+     "ok"
+    ]
+   },
+   "AuthPasswordIn": {
+    "properties": {
+     "current_password": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Current Password"
+     },
+     "new_password": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "New Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "AuthPasswordIn"
+   },
+   "AuthResetIn": {
+    "properties": {
+     "token": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Token"
+     },
+     "new_password": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "New Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "token",
+     "new_password"
+    ],
+    "title": "AuthResetIn"
+   },
+   "AuthRevokedOut": {
+    "properties": {
+     "revoked": {
+      "type": "integer",
+      "title": "Revoked"
+     }
+    },
+    "type": "object",
+    "required": [
+     "revoked"
+    ],
+    "title": "AuthRevokedOut"
+   },
+   "AuthSessionOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "device": {
+      "type": "string",
+      "title": "Device"
+     },
+     "ip": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ip"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "last_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Seen At"
+     },
+     "current": {
+      "type": "boolean",
+      "title": "Current"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "device",
+     "ip",
+     "created_at",
+     "last_seen_at",
+     "current"
+    ],
+    "title": "AuthSessionOut"
    },
    "BackupStatusOut": {
     "properties": {

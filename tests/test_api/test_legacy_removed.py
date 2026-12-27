@@ -32,11 +32,18 @@ def test_v1_routes_are_gone():
     assert not leftovers, f"Остались маршруты v1: {leftovers}"
 
 
-def test_password_and_session_endpoints_are_gone():
-    # Вход и смена пароля — только через Supabase; серверной сессии у v2 нет.
-    paths = _paths()
-    assert "/api/v2/profile/change-password" not in paths
-    assert "/api/v2/auth/logout" not in paths
+def test_old_password_endpoint_is_gone():
+    assert "/api/v2/profile/change-password" not in _paths()
+
+
+def test_auth_surface_is_exactly_known():
+    # Свой вход с 27.12 (app/api/v2/auth.py): новые адреса входа — только осознанно.
+    auth = sorted(p for p in _paths() if p.startswith("/api/v2/auth/"))
+    assert auth == [
+        "/api/v2/auth/login", "/api/v2/auth/logout", "/api/v2/auth/password",
+        "/api/v2/auth/reset", "/api/v2/auth/sessions",
+        "/api/v2/auth/sessions/revoke-others", "/api/v2/auth/sessions/{session_id}",
+    ]
 
 
 def test_no_server_session_middleware():
