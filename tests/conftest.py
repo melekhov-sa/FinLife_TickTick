@@ -199,9 +199,11 @@ def _reset_in_memory_counters():
     между тестами их сбрасываем, иначе вызовы из разных тестов копились бы
     и упирались в лимит (429) или прятали ошибку как «дубль»."""
     from app.api.v2 import rate_limit, system
+    from app.application.auth import throttle
     from app.infrastructure import error_journal
 
     rate_limit._reset_for_tests()
+    throttle._reset_for_tests()
     error_journal._reset_for_tests()
     system._client_hits.clear()
     yield
