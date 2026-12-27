@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     # Supabase и на время включить флаг (или добавить строку в users).
     ALLOW_SIGNUP: bool = False
 
+    # Свой вход (app/application/auth). Адрес приложения — для ссылки
+    # сброса пароля и проверки, что изменяющий запрос пришёл со своего сайта.
+    APP_URL: str = "https://centricore.ru"
+    # Secure-cookie (__Host-cc_session). false — только локальный стенд и CI
+    # по http: там cookie зовётся cc_session.
+    AUTH_COOKIE_SECURE: bool = True
+
     # ИИ (разбор операций текстом): ключ OPENAI_API_KEY или из админки
     # OPENAI_BASE_URL defaults to AITunnel (OpenAI-compatible proxy, reachable from RU).
     # Override to "https://api.openai.com/v1/" to use OpenAI directly.

@@ -48,10 +48,40 @@ class User(Base):
     # Task reschedule reasons feature toggle
     enable_task_reschedule_reasons: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
-    # В базе есть ещё колонки без использования: password_hash (вход через
-    # Supabase), last_seen_at, budget_grain, budget_range_count,
-    # ai_digest_enabled. Из модели убраны 25.12 — все nullable или с default,
-    # вставка без них работает. Удалить из базы — следующим релизом.
+    # Отпечаток пароля (argon2id) — свой вход с 27.12. Пусто — входа нет
+    # (остальные учётки) или владелец ещё не входил после перехода.
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    # В базе есть ещё колонки без использования: last_seen_at, budget_grain,
+    # budget_range_count, ai_digest_enabled. Из модели убраны 25.12 — все
+    # nullable или с default, вставка без них работает. Удалить из базы —
+    # следующим релизом.
+
+
+class AuthSession(Base):
+    """Сессия входа: в cookie — случайный ключ, здесь — его sha256."""
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    created_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    last_seen_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    expires_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class PasswordResetToken(Base):
+    """Разовый ключ ссылки «новый пароль» (sha256), живёт 30 минут."""
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    created_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    expires_at: Mapped[DateTime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    used_at: Mapped[DateTime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
 
 
 class EventLog(Base):
