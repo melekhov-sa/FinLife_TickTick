@@ -242,7 +242,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <>
+    <ClientOnly>
       <div
         className="fixed inset-0 flex"
         style={{ background: "var(--app-bg)" }}
@@ -344,8 +344,25 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
-    </>
+    </ClientOnly>
   );
+}
+
+/** Страницы приложения рисуются только в браузере. Многие места читают в
+ *  рендере то, чего на сервере нет (localStorage, тема, часы устройства), и
+ *  серверная разметка не совпала бы с клиентской (React #418 на каждой
+ *  странице). Раньше то же делал AuthGuard, пока ждал сессию Supabase; теперь
+ *  ждать нечего — страница появляется сразу после гидрации. */
+function ClientOnly({ children }: { children: React.ReactNode }) {
+  const hydrated = useHydrated();
+  if (!hydrated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--app-bg)" }}>
+        <div className="w-6 h-6 border-2 border-[color-mix(in_srgb,var(--app-accent)_30%,transparent)] border-t-[var(--app-accent)] rounded-full animate-spin" />
+      </div>
+    );
+  }
+  return <>{children}</>;
 }
 
 /** Face ID-замок нативной оболочки. Вне Capacitor или при выключенном
