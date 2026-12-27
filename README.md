@@ -5,7 +5,7 @@
 деньги, бюджет, цели и накопления, подписки, долги, задачи, привычки,
 события, списки и др. Работает в браузере и как PWA на телефоне.
 
-- **Backend**: FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL; вход через Supabase.
+- **Backend**: FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL; свой вход (пароль + сессия в cookie).
 - **Frontend**: Next.js, React, Tailwind, TypeScript, react-query.
 
 ## Где что лежит
@@ -24,6 +24,6 @@
 UPDATE users SET is_admin = true WHERE email = 'your@email.com';
 ```
 
-Регистрации нет (`ALLOW_SIGNUP=false`): чтобы завести пользователя, создать
-его в Supabase и добавить строку в `users` (или на время включить флаг) —
-см. комментарий в `app/config.py`.
+Регистрации нет: пользователя с паролем заводит команда
+`python -m app.auth_cli set-password --email почта --create` (пароль — из
+переменной `NEW_PASSWORD` или первой строкой ввода).

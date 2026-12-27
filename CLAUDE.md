@@ -8,9 +8,10 @@
 Full-stack приложение «финансы + продуктивность» (внутреннее имя — Centricore / FinLife).
 
 - **Backend**: FastAPI, SQLAlchemy 2.0 (`Mapped`/`mapped_column`), Alembic, PostgreSQL.
-  Авторизация — **Supabase** (JWT). Python в `.venv`.
+  Вход — свой: пароль (argon2) + сессия в HttpOnly-cookie (`app/application/auth`,
+  ручки `/api/v2/auth/*`; до 27.12 был Supabase). Python в `.venv`.
 - **Frontend**: Next.js 16, React 19, Tailwind v4, TypeScript 5,
-  `@tanstack/react-query` v5, Supabase JS, Tiptap, dnd-kit,
+  `@tanstack/react-query` v5, Tiptap, dnd-kit,
   zod (валидация форм), recharts, lucide-react.
 
 ## Структура репозитория
@@ -20,7 +21,7 @@ app/                        # backend (только JSON API; старого v1/
   api/v2/                   # JSON API для фронта, префикс /api/v2
     __init__.py             # регистрация роутеров (include_router)
     deps.py                 # get_user_id — зависимость авторизации
-  api/caldav/               # CalDAV для календарей (вход по токену, не Supabase)
+  api/caldav/               # CalDAV для календарей (вход по своему токену, не сессией)
   application/              # бизнес-логика (use cases, сервисы)
   domain/, readmodels/      # события и проекторы (event sourcing части сущностей)
   infrastructure/db/
@@ -56,7 +57,7 @@ tests/                      # pytest
 | Юнит-тесты фронта | `cd frontend; npm test` (Vitest, `lib/__tests__`, пояс Москвы). На Windows запускать из `C:\...` с заглавной буквой диска — из `c:\...` Vitest падает с «reading 'config'» |
 | Тесты backend | `py -m pytest -q -p no:cacheprovider` (SQLite в памяти, ~5 мин; CI гоняет на каждый push) |
 | Тесты на Postgres | только CI (джоб «Тесты бэкенда на Postgres»): схема из миграций, `TEST_DATABASE_URL`; идут тесты с фикстурой `db_session`. Новые тесты с базой писать на `db_session`, а не на своём SQLite-движке |
-| Сквозная проверка в браузере | CI (джоб «Сквозная проверка (браузер)»): Postgres + бэкенд + прод-сборка фронта, вход через подставной Supabase (`scripts/ci_fake_supabase.py`); сценарии — `frontend/e2e/smoke`, `npm run test:smoke` с `SMOKE_BASE_URL` (только 127.0.0.1/localhost: сценарии создают данные). Поменял текст кнопки или подписи поля — поправь и сценарий |
+| Сквозная проверка в браузере | CI (джоб «Сквозная проверка (браузер)»): Postgres + бэкенд + прод-сборка фронта, вход паролем smoke-пользователя (CI задаёт его `python -m app.auth_cli set-password`); сценарии — `frontend/e2e/smoke`, `npm run test:smoke` с `SMOKE_BASE_URL` (только 127.0.0.1/localhost: сценарии создают данные). Поменял текст кнопки или подписи поля — поправь и сценарий |
 | **Контракт API** (после правки моделей/ручек) | `python scripts/gen_api.py` в окружении из `requirements.txt` (FastAPI/Pydantic тех же версий, иначе схема другая) → `openapi.json`, Zod-схемы форм, `types/openapi.generated.ts`. Только TS-часть — `cd frontend; npm run gen:api:types` |
 | Деплой (на сервере) | `cd /opt/centricore; ./deploy_prod.sh` |
 | Откат (на сервере) | `./rollback_prod.sh` (на прошлую версию), `--list` — что есть |
@@ -85,7 +86,7 @@ tests/                      # pytest
 - **Авторизация v2**: скоуп по пользователю всегда через
   `account_id: int = Depends(get_user_id)` (импорт `from app.api.v2.deps import get_user_id`).
   ⚠️ НЕ выдумывать имена вроде `get_current_account_id` — их нет.
-- **Таблицы `accounts` НЕТ** (auth в Supabase). Поле `account_id` — это обычный
+- **Таблицы `accounts` НЕТ** (пользователи — `users`). Поле `account_id` — это обычный
   `Integer` с индексом, **без ForeignKey**:
   `account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)`.
   В миграции — колонка + `op.create_index`, без `ForeignKeyConstraint` на `accounts`.
@@ -136,11 +137,20 @@ tests/                      # pytest
     `pg_like_datetimes` (SQLite отдаёт время с поясом, как Postgres).
     Ruff (правила DTZ) не пропустит `utcnow()`, `now()` без пояса, `date.today()`,
     `datetime(...)` и `strptime()` без пояса.
-- **Вход — только Supabase.** Пароли, сессии и регистрация — в Supabase
-  (`supabase.auth.*` на фронте). Регистрация новых пользователей выключена
-  (`ALLOW_SIGNUP=false`). Пользователей несколько: владелец (админ) и
-  около 10 доверенных людей, у каждого свои данные. Поэтому каждый запрос
-  скоупить по `account_id`, а глобальные настройки (ключи, конфиг) — только админу.
+- **Вход — свой** (`app/application/auth`, ручки `app/api/v2/auth.py`).
+  Пароль — argon2id в `users.password_hash`; сессия — случайный ключ в
+  HttpOnly-cookie (`app/api/v2/session_cookie.py`), в `auth_sessions` — его
+  sha256; 90 дней без использования. `deps.get_user_id` — один запрос к
+  своей базе, внешних сервисов в проверке нет. Регистрации нет: пароль
+  задаёт `python -m app.auth_cli set-password --email …`, «забыл пароль» —
+  `./reset_password_link.sh` на сервере (разовая ссылка в Telegram).
+  Изменяющие запросы с cookie проверяются на свой сайт
+  (`deps.check_same_origin`: `Sec-Fetch-Site`/`Origin` — SameSite не
+  защищает от поддоменов). Ошибки входа и смены пароля — 400/403/429,
+  **не 401**: 401 у фронта значит «сессии нет» и уводит на `/login`.
+  Входит только владелец (админ); у остальных ~10 учёток пароля нет, но
+  данные свои — каждый запрос скоупить по `account_id`, глобальные
+  настройки (ключи, конфиг) — только админу.
 - **Миграции**:
   - revision ID — буквенно-цифровая строка; **всегда** grep'ом проверять уникальность перед созданием.
   - `down_revision` = текущая голова (одна голова в цепочке).
@@ -157,7 +167,8 @@ tests/                      # pytest
   - `api.post<T>(path, bodyObj)` / `put` / `patch` — тело это объект, сериализуется в JSON автоматически.
     `delete`, `postForm` (для `FormData`).
   - **Нет опции `params`** — query-строку собирать вручную (`?q=${encodeURIComponent(...)}`).
-  - 204 / пустой ответ → `undefined`. Auth-заголовок (Supabase Bearer) добавляется сам.
+  - 204 / пустой ответ → `undefined`. Вход — cookie сессии, браузер шлёт её сам;
+    401 → переход на `/login?from=…` (кроме публичных страниц, `lib/authRedirect.ts`).
 - **Данные**: `@tanstack/react-query` v5 (`useQuery`/`useMutation`, `queryKey`-массивы,
   `invalidateQueries` для обновления).
 - **Ошибка сервера в форме** — `errorMessage(err, "запасной текст")` из

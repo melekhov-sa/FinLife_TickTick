@@ -1,13 +1,15 @@
 """Команды входа для сервера.
 
   python -m app.auth_cli set-password --email E [--create]
-      пароль — из переменной NEW_PASSWORD или первой строкой stdin
+      пароль — из переменной NEW_PASSWORD, скрытым вводом в терминале или
+      первой строкой stdin
   python -m app.auth_cli reset-link [--email E]
       разовая ссылка «новый пароль» (30 минут) — в Telegram и на экран
 
 На сервере ссылку присылает ./reset_password_link.sh.
 """
 import argparse
+import getpass
 import os
 import sys
 
@@ -26,7 +28,11 @@ def _default_session_factory():
 
 
 def _set_password(db, email: str, create: bool, stdin, out) -> int:
-    password = os.environ.get("NEW_PASSWORD") or stdin.readline().rstrip("\r\n")
+    password = os.environ.get("NEW_PASSWORD")
+    if not password:
+        # В терминале — скрытый ввод с подсказкой, иначе первая строка stdin.
+        password = (getpass.getpass("Новый пароль: ") if stdin.isatty()
+                    else stdin.readline().rstrip("\r\n"))
     if len(password) < MIN_LENGTH:
         print(f"Пароль — не короче {MIN_LENGTH} символов", file=out)
         return 2
