@@ -67,7 +67,7 @@ import { Skeleton } from "@/components/primitives/Skeleton";
 import { Button } from "@/components/primitives/Button";
 import { Popover } from "@/components/primitives/Popover";
 import { FormRow } from "@/components/ui/FormRow";
-import { dateToISO, todayISO } from "@/lib/utils";
+import { dateToISO, dayHeader, todayISO } from "@/lib/utils";
 
 
 // ── Reschedule Modal ──────────────────────────────────────────────────────────
@@ -203,16 +203,15 @@ function RescheduleModal({
   );
 }
 
-/** Format ISO date → "Пятница, 20 марта" */
-function formatDayHeader(iso: string): string {
-  const d = new Date(iso + "T00:00:00");
-  const weekday = d.toLocaleDateString("ru-RU", { weekday: "long" });
-  const day = d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
-  // Capitalize weekday
-  const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  // Remove year from day string (e.g. "20 марта 2026" → "20 марта")
-  const dayMonth = day.replace(/\s\d{4}$/, "");
-  return `${capitalized}, ${dayMonth}`;
+/** «Пн, 4 января» на телефоне, «Понедельник, 4 января» — где есть место. */
+function DayHeaderLabel({ iso }: { iso: string }) {
+  const { long, short } = dayHeader(iso);
+  return (
+    <>
+      <span className="sm:hidden">{short}</span>
+      <span className="hidden sm:inline">{long}</span>
+    </>
+  );
 }
 
 
@@ -279,7 +278,7 @@ function DayGroupCard({
   doneToday?: number;
 }) {
   const label = group.date && !group.is_overdue_group
-    ? formatDayHeader(group.date)
+    ? <DayHeaderLabel iso={group.date} />
     : group.date_label;
 
   // Group entries by type
@@ -340,15 +339,19 @@ function DayGroupCard({
               🏖️ Отпуск
             </span>
           )}
-          <span className="text-[12px]" style={{ color: "var(--t-faint)" }}>
-            — нет дел
-          </span>
-          <button
-            onClick={onAddTask}
-            className="ml-auto text-[12px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent)] transition-colors touch-manipulation"
-          >
-            + добавить
-          </button>
+          {/* Переносятся вместе: иначе с длинным праздником «+ добавить»
+              уезжала на вторую строку одна. */}
+          <div className="flex flex-1 items-center gap-2 whitespace-nowrap">
+            <span className="text-[12px]" style={{ color: "var(--t-faint)" }}>
+              — нет дел
+            </span>
+            <button
+              onClick={onAddTask}
+              className="ml-auto text-[12px] font-medium text-[var(--app-accent)] hover:text-[var(--app-accent)] transition-colors touch-manipulation"
+            >
+              + добавить
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -942,7 +945,7 @@ export default function PlanPage() {
         const staticHoliday = getHolidayRU(iso);
         allDays.push({
           date: iso,
-          date_label: formatDayHeader(iso),
+          date_label: dayHeader(iso).long,
           is_today: iso === today,
           is_overdue_group: false,
           day_type: existing?.day_type ?? "work",  // пустой день: без отметки выходного, как и раньше

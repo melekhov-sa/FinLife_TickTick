@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addDaysISO, dateToISO, localDayOf, pluralizeYears, todayISO, utcDateToISO } from "@/lib/utils";
+import { addDaysISO, dateToISO, dayHeader, localDayOf, pluralizeYears, todayISO, utcDateToISO } from "@/lib/utils";
 
 afterEach(() => vi.useRealTimers());
 
@@ -47,5 +47,18 @@ describe("pluralizeYears", () => {
     [11, "лет"], [14, "лет"], [21, "год"], [22, "года"], [111, "лет"], [-1, "год"],
   ])("%i → %s", (n, word) => {
     expect(pluralizeYears(n)).toBe(word);
+  });
+});
+
+describe("dayHeader", () => {
+  it("полное название и короткое — для телефона, где с праздником и счётчиком полное не влезает", () => {
+    expect(dayHeader("2027-01-04")).toEqual({ long: "Понедельник, 4 января", short: "Пн, 4 января" });
+    expect(dayHeader("2026-12-27")).toEqual({ long: "Воскресенье, 27 декабря", short: "Вс, 27 декабря" });
+  });
+
+  it("все дни недели и без сдвига на сутки у полуночи", () => {
+    const week = ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09", "2027-01-10"];
+    expect(week.map((d) => dayHeader(d).short.split(",")[0])).toEqual(["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]);
+    expect(dayHeader("2027-01-01").short).toBe("Пт, 1 января");
   });
 });

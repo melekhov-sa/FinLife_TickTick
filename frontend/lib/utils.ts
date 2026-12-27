@@ -53,6 +53,24 @@ export function formatWalletBalance(balance: string, currency: string): string {
   return new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n) + " " + currency;
 }
 
+const WEEKDAY_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+/**
+ * Заголовок дня в Плане: «Понедельник, 4 января» и короткий «Пн, 4 января».
+ * На телефоне полное название вместе с праздником, «сегодня» и счётчиком не
+ * влезает в строку — счётчик и «+» переносились вниз.
+ */
+export function dayHeader(iso: string): { long: string; short: string } {
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  const weekday = date.toLocaleDateString("ru-RU", { weekday: "long" });
+  const dayMonth = date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+  return {
+    long: `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dayMonth}`,
+    short: `${WEEKDAY_SHORT[date.getDay()]}, ${dayMonth}`,
+  };
+}
+
 /** YYYY-MM-DD, сдвинутая на n дней (по календарю, без часов и поясов). */
 export function addDaysISO(iso: string, n: number): string {
   const [y, m, d] = iso.split("-").map(Number);
