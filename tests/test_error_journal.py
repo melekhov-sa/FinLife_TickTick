@@ -114,20 +114,20 @@ def test_slow_request_is_written(factory):
 
 def test_slow_request_keeps_its_breakdown(factory):
     error_journal.record_slow_request("GET", "/api/v2/dashboard", 900, 200,
-                                      detail="БД 59 запр. 120 мс · вход 450 мс",
+                                      detail="БД 59 запр. 120 мс · прочее 780 мс",
                                       session_factory=factory)
     with factory() as db:
         [row] = db.query(SlowRequestModel).all()
-    assert row.detail == "БД 59 запр. 120 мс · вход 450 мс"
+    assert row.detail == "БД 59 запр. 120 мс · прочее 780 мс"
 
 
 def test_breakdown_text():
     from app.infrastructure import request_stats
-    assert request_stats.describe({"db_n": 59, "db_ms": 120.4, "auth_ms": 450.2}, 900) == \
-        "БД 59 запр. 120 мс · вход 450 мс · прочее 330 мс"
-    # Вход из кэша (0 мс) не упоминается
-    assert request_stats.describe({"db_n": 3, "db_ms": 10, "auth_ms": 0}, 600) == \
-        "БД 3 запр. 10 мс · прочее 590 мс"
+    assert request_stats.describe({"db_n": 59, "db_ms": 120.4}, 900) == \
+        "БД 59 запр. 120 мс · прочее 780 мс"
+    # База дольше общего замера (округление) — «прочее» не уходит в минус
+    assert request_stats.describe({"db_n": 3, "db_ms": 601}, 600) == \
+        "БД 3 запр. 601 мс · прочее 0 мс"
 
 
 def test_slow_requests_have_an_hourly_cap(factory):

@@ -24,7 +24,6 @@ from app.application.auth.reset import consume_reset_token
 from app.application.auth.sessions import (
     create_session, delete_other_sessions, delete_session, delete_session_by_token, list_sessions,
 )
-from app.application.auth.supabase_check import password_matches_supabase
 from app.infrastructure.db.models import AuthSession, User
 from app.infrastructure.db.session import get_db
 from app.utils import clock
@@ -100,14 +99,7 @@ def login(body: AuthLoginIn, request: Request, response: Response,
         raise _too_many(wait)
 
     user = db.query(User).filter(func.lower(User.email) == email).first()
-    ok = verify_password(user.password_hash if user else None, body.password)
-    if (not ok and user is not None and not user.password_hash and user.is_admin
-            and password_matches_supabase(email, body.password)):
-        # Первый вход владельца после перехода: пароль тот же, что был в
-        # Supabase; дальше сверяемся только со своим отпечатком.
-        user.password_hash = hash_password(body.password)
-        ok = True
-    if not ok:
+    if not verify_password(user.password_hash if user else None, body.password):
         if throttle.register_failure(email) and user is not None:
             _notify(background, db, user.id,
                     f"Вход в Centricore заблокирован на 15 минут: {throttle.FAIL_LIMIT} "

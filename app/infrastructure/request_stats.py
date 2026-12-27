@@ -1,11 +1,10 @@
-"""Куда ушло время запроса: база, проверка входа, остальное.
+"""Куда ушло время запроса: база и остальное.
 
 Медленный запрос в журнале раньше был только числом («/dashboard — 7,6 с»),
-и по нему не понять, что тормозит: сами запросы к базе, проверка входа
-(разовая сверка с Supabase при первом входе) или Python и ожидание своей
-очереди в процессе. Теперь
-middleware заводит на запрос счётчики, а слушатели SQLAlchemy и проверка
-входа их пополняют; у медленного запроса в журнал пишется разбивка.
+и по нему не понять, что тормозит: сами запросы к базе или Python и
+ожидание своей очереди в процессе. Теперь middleware заводит на запрос
+счётчики, а слушатели SQLAlchemy их пополняют; у медленного запроса в
+журнал пишется разбивка.
 
 Счётчики живут в contextvar: FastAPI копирует контекст и в задачу
 middleware, и в поток пула, где выполняются синхронные ручки, — словарь
@@ -23,7 +22,7 @@ _current: ContextVar[dict | None] = ContextVar("request_stats", default=None)
 
 
 def start() -> Token:
-    return _current.set({"db_n": 0, "db_ms": 0.0, "auth_ms": 0.0})
+    return _current.set({"db_n": 0, "db_ms": 0.0})
 
 
 def reset(token: Token) -> None:
@@ -34,21 +33,10 @@ def current() -> dict | None:
     return _current.get()
 
 
-def add_auth(ms: float) -> None:
-    stats = _current.get()
-    if stats is not None:
-        stats["auth_ms"] += ms
-
-
 def describe(stats: dict, total_ms: int) -> str:
-    """«БД 59 запр. 120 мс · вход 450 мс · прочее 330 мс»."""
+    """«БД 59 запр. 120 мс · прочее 780 мс»."""
     db_ms = round(stats.get("db_ms", 0))
-    auth_ms = round(stats.get("auth_ms", 0))
-    parts = [f"БД {stats.get('db_n', 0)} запр. {db_ms} мс"]
-    if auth_ms:
-        parts.append(f"вход {auth_ms} мс")
-    parts.append(f"прочее {max(0, total_ms - db_ms - auth_ms)} мс")
-    return " · ".join(parts)
+    return f"БД {stats.get('db_n', 0)} запр. {db_ms} мс · прочее {max(0, total_ms - db_ms)} мс"
 
 
 @event.listens_for(Engine, "before_cursor_execute")

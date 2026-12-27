@@ -14,12 +14,6 @@ COPY . .
 ARG BACKEND_URL=http://centricore_app:8000
 ENV BACKEND_URL=$BACKEND_URL
 
-# Supabase public vars — baked into the JS bundle at build time
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
-ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
-
 # Версия сборки (коммит и время) — передаёт deploy_prod.sh, видна в Настройках.
 # Объявлены прямо перед сборкой: их смена не сбрасывает кэш слоёв выше.
 ARG NEXT_PUBLIC_APP_VERSION=dev

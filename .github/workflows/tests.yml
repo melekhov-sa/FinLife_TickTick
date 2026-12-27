@@ -144,14 +144,7 @@ jobs:
       - name: Юнит-тесты (Vitest)
         run: npm test
 
-      # Ключи ненастоящие и нужны только чтобы собрался модуль клиента
-      # Supabase: без них сборка падает на этапе генерации страниц.
-      # В браузер эти значения не попадают — прод собирается на сервере
-      # со своими build-args.
       - name: Сборка
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
         run: npm run build
 
   # Сквозная проверка в браузере: вход → дашборд → новая операция в форме →
@@ -272,8 +265,6 @@ jobs:
           POSTGRES_PASSWORD=ci-password
           DATABASE_URL=postgresql://finlife:ci-password@db:5432/finlife
           SECRET_KEY=ci-secret-key-not-for-prod-0123456789abcdef
-          SUPABASE_URL=https://example.supabase.co
-          SUPABASE_ANON_KEY=ci-dummy-anon-key
           DISABLE_NOTIFICATIONS=true
           EOF
           docker network create centricore_shared

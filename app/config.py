@@ -35,15 +35,6 @@ class Settings(BaseSettings):
     UPLOADS_DIR: str = "uploads"
     USER_UPLOAD_QUOTA_MB: int = 500  # total upload quota per user (task attachments + list images)
 
-    # Supabase — только разовая сверка пароля при первом входе владельца
-    # после перехода на свой вход (app/application/auth/supabase_check.py).
-    # Убрать вторым релизом вместе с ALLOW_SIGNUP (он больше ничего не значит:
-    # регистрации нет, пользователя заводит python -m app.auth_cli set-password).
-    SUPABASE_URL: str = ""
-    SUPABASE_ANON_KEY: str = ""
-    SUPABASE_SERVICE_ROLE_KEY: str = ""
-    ALLOW_SIGNUP: bool = False
-
     # Свой вход (app/application/auth). Адрес приложения — для ссылки
     # сброса пароля и проверки, что изменяющий запрос пришёл со своего сайта.
     APP_URL: str = "https://centricore.ru"

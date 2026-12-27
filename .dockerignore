@@ -19,7 +19,6 @@ frontend/
 mobile/
 docs/
 tests/
-supabase/
 
 # Служебное
 .git/

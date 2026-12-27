@@ -1,6 +1,6 @@
 """
 Тестовые данные для локальной базы: пользователь с id=1 (account_id=1).
-Запуск:  py seed_test_data.py   (база — DATABASE_URL из .env; вход — через Supabase)
+Запуск:  py seed_test_data.py   (база — DATABASE_URL из .env; пароль — python -m app.auth_cli set-password)
 """
 import sys
 from decimal import Decimal

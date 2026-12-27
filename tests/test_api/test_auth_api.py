@@ -1,4 +1,4 @@
-"""Ручки входа /api/v2/auth/*: вход, первый вход через Supabase, блокировка,
+"""Ручки входа /api/v2/auth/*: вход, блокировка,
 выход, устройства, смена и сброс пароля, чужие сайты, изоляция."""
 from unittest.mock import MagicMock, patch
 
@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.v2 import auth as auth_api
-from app.application.auth.passwords import hash_password, verify_password
+from app.application.auth.passwords import hash_password
 from app.application.auth.reset import create_reset_token
 from app.infrastructure.db.models import AuthSession, User
 from app.infrastructure.db.session import get_db
@@ -83,25 +83,13 @@ def test_wrong_password_and_unknown_email_look_the_same(db, no_notices):
 
 
 def test_user_without_password_cannot_log_in(db, no_notices):
-    with patch.object(auth_api, "password_matches_supabase") as supa:
-        assert _login(_client(), email="nopass@example.com", password="whatever1").status_code == 400
-    supa.assert_not_called()
+    assert _login(_client(), email="nopass@example.com", password="whatever1").status_code == 400
 
 
-def test_first_admin_login_checks_supabase_once(db, no_notices):
-    with patch.object(auth_api, "password_matches_supabase", return_value=True) as supa:
-        assert _login(_client(), email="ghost@example.com", password="old supabase pw").status_code == 200
-    supa.assert_called_once_with("ghost@example.com", "old supabase pw")
-    db.expire_all()
-    assert verify_password(db.get(User, GHOST).password_hash, "old supabase pw")
-    with patch.object(auth_api, "password_matches_supabase", return_value=False) as supa:
-        assert _login(_client(), email="ghost@example.com", password="old supabase pw").status_code == 200
-    supa.assert_not_called()
-
-
-def test_supabase_mismatch_keeps_door_closed(db, no_notices):
-    with patch.object(auth_api, "password_matches_supabase", return_value=False):
-        assert _login(_client(), email="ghost@example.com", password="guess guess").status_code == 400
+def test_admin_without_password_cannot_log_in(db, no_notices):
+    # Сверки со старым входом больше нет: админ без пароля входит только
+    # после set-password или ссылки сброса.
+    assert _login(_client(), email="ghost@example.com", password="old supabase pw").status_code == 400
     db.expire_all()
     assert db.get(User, GHOST).password_hash is None
 
