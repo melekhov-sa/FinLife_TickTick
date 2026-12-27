@@ -6,7 +6,7 @@
  * она истекла: ведём на /login (один раз, даже если упало несколько
  * запросов экрана).
  */
-import { loginRedirectPath } from "@/lib/authRedirect";
+import { isPublicPath, loginRedirectPath } from "@/lib/authRedirect";
 import { createRequestTimer } from "@/lib/requestTiming";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
@@ -40,6 +40,9 @@ let redirecting = false;
 
 function goLogin(): void {
   if (redirecting || typeof window === "undefined") return;
+  // На страницах без входа (вход, сброс пароля, общий список) 401 — не
+  // повод уходить: на /login это была бы бесконечная перезагрузка.
+  if (isPublicPath(window.location.pathname)) return;
   redirecting = true;
   window.location.href = loginRedirectPath(window.location.pathname + window.location.search);
 }
@@ -59,7 +62,8 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   reportSlow(timing?.done() ?? null);
 
   if (res.status === 401) {
-    goLogin();
+    // Отчёт об ошибке уходит в фоне — сам по себе он никуда не уводит.
+    if (path !== CLIENT_ERRORS_PATH) goLogin();
     throw new Error("Unauthenticated");
   }
 

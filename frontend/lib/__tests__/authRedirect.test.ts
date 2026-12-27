@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginRedirectPath, safeFrom } from "@/lib/authRedirect";
+import { isPublicPath, loginRedirectPath, safeFrom } from "@/lib/authRedirect";
 
 describe("loginRedirectPath", () => {
   it("запоминает, откуда пришли", () => {
@@ -21,6 +21,20 @@ describe("safeFrom", () => {
   it("пусто, чужой сайт или страница входа — на главную", () => {
     for (const from of [null, "", "//evil.com", "https://evil.com", "evil", "/login", "/logout"]) {
       expect(safeFrom(from)).toBe("/dashboard");
+    }
+  });
+});
+
+describe("isPublicPath", () => {
+  it("вход, выход, сброс и публичные списки — без входа", () => {
+    for (const p of ["/login", "/logout", "/reset-password", "/share/abc"]) {
+      expect(isPublicPath(p)).toBe(true);
+    }
+  });
+
+  it("остальное — только со входом", () => {
+    for (const p of ["/", "/dashboard", "/settings/devices", "/login-history", "/shared"]) {
+      expect(isPublicPath(p)).toBe(false);
     }
   });
 });

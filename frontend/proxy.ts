@@ -1,16 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPublicPath } from "@/lib/authRedirect";
 
-// Регистрации нет: приложение личное, пользователей заводит админ.
-const PUBLIC_ROUTES = new Set(["/login", "/reset-password", "/logout"]);
-const PUBLIC_PREFIXES = ["/share/"];
 // Cookie сессии входа (app/api/v2/session_cookie.py): __Host- — на https,
 // без префикса — на локальном стенде и в CI по http.
 const SESSION_COOKIES = ["__Host-cc_session", "cc_session"];
-
-function isPublicPath(pathname: string): boolean {
-  if (PUBLIC_ROUTES.has(pathname)) return true;
-  return PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-}
 
 // Здесь только решаем, пускать ли на страницу или вести на /login, — по
 // наличию cookie, без запросов куда-либо. Данные защищает бэкенд: он
