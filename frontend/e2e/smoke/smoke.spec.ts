@@ -1,29 +1,21 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Cookie, type Page } from "@playwright/test";
 
-// Главные сценарии: дашборд → новая операция в форме → задача на сегодня
-// видна в Плане. Вход — настоящая проверка токена бэкендом, но против
-// подставного Supabase (scripts/ci_fake_supabase.py), который подтверждает
-// любой токен. Поэтому только на стенде CI, не против прода.
+// Главные сценарии: вход → дашборд → новая операция в форме → задача на
+// сегодня видна в Плане. Вход настоящий: пароль smoke-пользователя задаёт CI
+// (python -m app.auth_cli set-password). Только на стенде CI, не против прода.
 
 const EMAIL = "smoke@ci.local";
+const PASSWORD = process.env.SMOKE_PASSWORD ?? "smoke-ci-password";
 const WALLET = "Смоук-кошелёк";
 const CATEGORY = "Смоук-статья";
 
-const b64url = (s: string) => Buffer.from(s).toString("base64url");
-const exp = Math.floor(Date.now() / 1000) + 6 * 3600;
-const user = {
-  id: "00000000-0000-4000-8000-0000000000aa", aud: "authenticated", role: "authenticated",
-  email: EMAIL, app_metadata: { provider: "email" }, user_metadata: {},
-};
-const token = [
-  b64url(JSON.stringify({ alg: "HS256", typ: "JWT" })),
-  b64url(JSON.stringify({ sub: user.id, exp, iat: exp - 3600, aud: "authenticated", role: "authenticated", email: EMAIL })),
-  b64url("ci"),
-].join(".");
-const session = { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "ci", user };
+async function login(req: APIRequestContext) {
+  const res = await req.post("/api/v2/auth/login", { data: { email: EMAIL, password: PASSWORD } });
+  expect(res.ok(), `вход → ${res.status()} ${await res.text()}`).toBeTruthy();
+}
 
-async function api<T>(request: APIRequestContext, method: "get" | "post", path: string, data?: unknown): Promise<T> {
-  const res = await request[method](`/api/v2${path}`, { headers: { Authorization: `Bearer ${token}` }, data });
+async function api<T>(req: APIRequestContext, method: "get" | "post", path: string, data?: unknown): Promise<T> {
+  const res = await req[method](`/api/v2${path}`, { data });
   expect(res.ok(), `${method.toUpperCase()} ${path} → ${res.status()} ${await res.text()}`).toBeTruthy();
   return res.json() as Promise<T>;
 }
@@ -44,19 +36,26 @@ const quickAdd = (page: Page) =>
   page.getByPlaceholder("Быстро добавить на сегодня…").filter({ visible: true });
 
 let pageErrors: string[] = [];
+// Cookie сессии: входим один раз на воркер — у входа лимит 20 попыток в час с IP.
+let sessionCookies: Cookie[] = [];
 let netLog: string[] = []; // ответы 4xx/5xx и упавшие запросы — печатаются при падении
 
-test.beforeEach(async ({ context, page, baseURL, request }) => {
+test.beforeAll(async ({ browser, baseURL }) => {
   // Предохранитель: сценарии создают данные — только на локальном стенде.
   const host = new URL(baseURL!).hostname;
   expect(["127.0.0.1", "localhost"], `смоук не для ${host}`).toContain(host);
+  const ctx = await browser.newContext({ baseURL });
+  await login(ctx.request);
   // Пользователь в CI каждый раз новый — без этого поверх всего висит
   // приветственный мастер (OnboardingModal) и перехватывает нажатия.
   // Тот же запрос шлёт кнопка завершения мастера.
-  await api(request, "post", "/me/onboarding-done");
-  await context.addCookies([
-    { name: "sb-localhost-auth-token", value: "base64-" + b64url(JSON.stringify(session)), url: baseURL! },
-  ]);
+  await api(ctx.request, "post", "/me/onboarding-done");
+  sessionCookies = (await ctx.storageState()).cookies;
+  await ctx.close();
+});
+
+test.beforeEach(async ({ context, page }) => {
+  await context.addCookies(sessionCookies);
   pageErrors = [];
   netLog = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
@@ -81,8 +80,20 @@ test("дашборд открывается", async ({ page }) => {
   await quickAdd(page).click({ trial: true });
 });
 
-test("операция: создать в форме — видна в Деньгах", async ({ page, request }) => {
-  await ensureRefs(request);
+test("вход через форму", async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL });
+  const p = await ctx.newPage();
+  await p.goto("/dashboard");
+  await expect(p).toHaveURL(/\/login/);
+  await p.getByLabel("Email").fill(EMAIL);
+  await p.getByLabel("Пароль").fill(PASSWORD);
+  await p.getByRole("button", { name: "Войти" }).click();
+  await expect(p).toHaveURL(/\/dashboard/);
+  await ctx.close();
+});
+
+test("операция: создать в форме — видна в Деньгах", async ({ page, context }) => {
+  await ensureRefs(context.request);
   const note = `Смоук-операция ${Date.now()}`;
 
   await page.goto("/money");
@@ -112,8 +123,8 @@ test("задача: быстро добавить на сегодня — вид
   await expect(page.getByText(title).filter({ visible: true }).first()).toBeVisible();
 });
 
-test("статистика: капитал на главной и все вкладки открываются", async ({ page, request }) => {
-  await ensureRefs(request);
+test("статистика: капитал на главной и все вкладки открываются", async ({ page, context }) => {
+  await ensureRefs(context.request);
 
   await page.goto("/dashboard");
   await expect(page.getByText("Чистый капитал").filter({ visible: true }).first()).toBeVisible();

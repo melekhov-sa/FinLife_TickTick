@@ -157,8 +157,8 @@ jobs:
   # Сквозная проверка в браузере: вход → дашборд → новая операция в форме →
   # задача на сегодня видна в Плане (frontend/e2e/smoke). Всё локально:
   # Postgres со схемой из миграций, настоящий бэкенд, прод-сборка фронта.
-  # Вход проверяется по-настоящему, но против подставного Supabase
-  # (scripts/ci_fake_supabase.py) — в коде приложения обходов нет.
+  # Вход настоящий — паролем smoke-пользователя (python -m app.auth_cli
+  # set-password); в коде приложения обходов нет.
   smoke:
     name: Сквозная проверка (браузер)
     # Не ubuntu-latest: он уже 26.04, а Playwright 1.60 её не знает
@@ -180,11 +180,9 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://finlife:ci-only-password@localhost:5432/finlife_smoke
       SECRET_KEY: ci-only-secret-key-not-for-prod-xxxxxxxxxxxxxxxxxxxxxxxx
-      SUPABASE_URL: http://localhost:54321
-      SUPABASE_ANON_KEY: ci-dummy-anon-key
-      ALLOW_SIGNUP: "true"          # smoke-пользователь заводится при первом входе
-      NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
+      AUTH_COOKIE_SECURE: "false"   # стенд по http: cookie cc_session без Secure
+      APP_URL: http://127.0.0.1:3000
+      SMOKE_PASSWORD: smoke-ci-password
       BACKEND_URL: http://127.0.0.1:8000
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -209,9 +207,9 @@ jobs:
       - name: Схема из миграций
         run: alembic upgrade head
 
-      - name: Подставной Supabase и бэкенд
+      - name: Пользователь смоука и бэкенд
         run: |
-          nohup python scripts/ci_fake_supabase.py > fake-supabase.log 2>&1 &
+          NEW_PASSWORD="$SMOKE_PASSWORD" python -m app.auth_cli set-password --email smoke@ci.local --create
           nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > backend.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/ready > /dev/null && exit 0; sleep 1; done
           echo "бэкенд не поднялся"; exit 1
