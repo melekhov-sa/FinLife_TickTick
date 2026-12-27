@@ -6,6 +6,7 @@
 
 import React from "react";
 import type { BudgetPeriod } from "@/types/api";
+import { periodKind, type PeriodKind } from "@/lib/budgetMatrix";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -20,7 +21,7 @@ export function fmtSigned(n: number): string {
   return n > 0 ? `+${s}` : s;
 }
 
-export type PeriodKind = "past" | "current" | "future";
+export type { PeriodKind };
 
 // Когда на экране ровно один месяц (любой — прошлый/текущий/будущий), трактуем
 // его как текущий: колонки П/Ф/Ост, чтобы заранее внесённые операции сразу
@@ -39,16 +40,9 @@ export function setSingleMonthAsCurrent(v: boolean): void {
 
 export function getPeriodKind(p: BudgetPeriod): PeriodKind {
   if (_singleMonthAsCurrent) return "current";
-  const now = new Date();
-  const cy = now.getFullYear();
-  const cm = now.getMonth() + 1;
-  if (p.year < cy || (p.year === cy && p.month < cm)) return "past";
-  if (p.year === cy && p.month === cm) return "current";
-  // Будущий период с уже внесённым фактом показываем как текущий. Иначе
-  // у него одна колонка — план, — и деньги, отложенные заранее, не видны
-  // нигде, кроме просмотра этого месяца по отдельности.
-  if (p.has_fact) return "current";
-  return "future";
+  // Три колонки — у текущего месяца и у следующего, если в нём уже есть
+  // факт; дальше — только план (lib/budgetMatrix.ts, periodKind).
+  return periodKind(p);
 }
 
 // Columns per period kind:

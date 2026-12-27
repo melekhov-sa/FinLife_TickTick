@@ -34,7 +34,7 @@ import {
 } from "@/components/budget/matrixShared";
 import type { Schemas } from "@/types/contract";
 import { CellPlannedOps, CellPlannedOpsSheet, plannedTotal, useCellPlannedOps } from "@/components/budget/CellPlannedOps";
-import { categoryRemainders, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState, type FactKind } from "@/lib/budgetMatrix";
+import { categoryRemainders, cellRemainder, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState, type FactKind } from "@/lib/budgetMatrix";
 
 
 // ── Plan Edit Modal ──────────────────────────────────────────────────────────
@@ -2591,11 +2591,9 @@ export default function BudgetMatrixPage() {
   const rem = React.useMemo(() => {
     const n = periods.length;
     const zeros = () => new Array(n).fill(0);
-    const clamp = (cell: { plan: number; fact: number } | undefined, pk: ReturnType<typeof getPeriodKind>) => {
-      if (!cell || pk === "past") return 0;
-      const base = pk === "current" ? cell.plan - cell.fact : cell.plan;
-      return base > 0 ? base : 0;
-    };
+    // План − факт и у будущих месяцев: у дальнего месяца факт не показан,
+    // но доход, полученный заранее, не должен попасть в прогноз второй раз.
+    const clamp = cellRemainder;
     const closed = (type: string, id: number, p: BudgetPeriod) =>
       closureSet.has(`${type}:${id}:${p.year}:${p.month}`);
 
@@ -2628,9 +2626,7 @@ export default function BudgetMatrixPage() {
         const cell = o?.cells?.[i];
         const pk = getPeriodKind(periods[i]);
         if (!cell || pk === "past") continue;
-        section[sec][i] += pk === "current"
-          ? (cell.plan_rest ?? Math.max(0, cell.plan - cell.fact))
-          : Math.max(0, cell.plan);
+        section[sec][i] += cell.plan_rest ?? Math.max(0, cell.plan - cell.fact);
       }
     };
     other(data?.other_income, "income");

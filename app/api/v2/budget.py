@@ -74,7 +74,8 @@ class MatrixPeriod(BaseModel):
     month: int
     has_manual_plan: bool
     has_fact: bool = Field(description="В периоде есть хоть какой-то факт. У будущих месяцев это "
-                           "значит, что деньги внесены заранее — колонку показывать целиком.")
+                           "значит, что деньги внесены заранее; колонки П/Ф/Ост фронт раскрывает "
+                           "только у следующего месяца, дальше — один план.")
 
 
 class MatrixCategoryRow(BaseModel):

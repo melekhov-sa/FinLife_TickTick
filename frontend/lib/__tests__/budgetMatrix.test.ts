@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryRemainders, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState } from "../budgetMatrix";
+import { categoryRemainders, cellRemainder, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState, periodKind } from "../budgetMatrix";
 
 // Расширенный бюджет: когда факт красить красным, какой месяц прошёл или
 // ещё не наступил, какие строки прятать у свёрнутой группы статей.
@@ -28,6 +28,44 @@ describe("isFactAlarming — красный факт только там, где
   it("накопления, «взять из отложенного», долги — без оценки", () => {
     expect(isFactAlarming("neutral", 75520, 62500, true)).toBe(false);
     expect(isFactAlarming("neutral", 100, 62500, true)).toBe(false);
+  });
+});
+
+describe("periodKind — сколько колонок у месяца", () => {
+  const now = new Date(2026, 11, 27, 12, 0); // 27 декабря 2026
+  it("прошлый — Ф/Δ, текущий — П/Ф/Ост", () => {
+    expect(periodKind({ year: 2026, month: 11, has_fact: true }, now)).toBe("past");
+    expect(periodKind({ year: 2026, month: 12, has_fact: false }, now)).toBe("current");
+  });
+  it("следующий месяц с внесённым фактом — три колонки, без факта — только план", () => {
+    expect(periodKind({ year: 2027, month: 1, has_fact: true }, now)).toBe("current");
+    expect(periodKind({ year: 2027, month: 1, has_fact: false }, now)).toBe("future");
+  });
+  it("дальше следующего — только план, даже с фактом: доход, разнесённый на год вперёд, не раскрывает каждый месяц в три колонки", () => {
+    expect(periodKind({ year: 2027, month: 2, has_fact: true }, now)).toBe("future");
+    expect(periodKind({ year: 2027, month: 12, has_fact: true }, now)).toBe("future");
+  });
+  it("через границу года: в ноябре следующий — декабрь, январь уже дальше", () => {
+    const nov = new Date(2026, 10, 5);
+    expect(periodKind({ year: 2026, month: 12, has_fact: true }, nov)).toBe("current");
+    expect(periodKind({ year: 2027, month: 1, has_fact: true }, nov)).toBe("future");
+  });
+});
+
+describe("cellRemainder — сколько ещё ждать по клетке (прогноз)", () => {
+  it("прошлый месяц остатка не имеет", () => {
+    expect(cellRemainder({ plan: 17000, fact: 15850 }, "past")).toBe(0);
+  });
+  it("текущий — план минус факт", () => {
+    expect(cellRemainder({ plan: 17000, fact: 15850 }, "current")).toBe(1150);
+  });
+  it("дальний месяц с заранее внесённым фактом — тоже план минус факт, хоть факт и не показан: иначе полученный доход задвоился бы в прогнозе", () => {
+    expect(cellRemainder({ plan: 271565, fact: 500 }, "future")).toBe(271065);
+    expect(cellRemainder({ plan: 9000, fact: 0 }, "future")).toBe(9000);
+  });
+  it("перевыполнение и пустая клетка — 0", () => {
+    expect(cellRemainder({ plan: 3329, fact: 3527 }, "current")).toBe(0);
+    expect(cellRemainder(undefined, "current")).toBe(0);
   });
 });
 

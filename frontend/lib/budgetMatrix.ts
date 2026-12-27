@@ -26,6 +26,39 @@ export function monthState(p: { year: number; month: number }, now: Date = new D
   return "upcoming";
 }
 
+/** past — колонки Ф/Δ, current — П/Ф/Ост, future — только П. */
+export type PeriodKind = "past" | "current" | "future";
+
+/**
+ * Вид месяца в таблице. Факт, внесённый заранее, раскрывает три колонки
+ * только у следующего месяца: доход, разнесённый на год вперёд, давал по
+ * три колонки каждому месяцу, и таблица превращалась в стену цифр. Дальние
+ * месяцы — одна колонка плана; их факт по-прежнему виден в просмотре месяца
+ * по отдельности и учтён в прогнозе (см. cellRemainder).
+ */
+export function periodKind(
+  p: { year: number; month: number; has_fact?: boolean },
+  now: Date = new Date(),
+): PeriodKind {
+  const state = monthState(p, now);
+  if (state === "over") return "past";
+  if (state === "now") return "current";
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const isNext = p.year === next.getFullYear() && p.month === next.getMonth() + 1;
+  return isNext && p.has_fact ? "current" : "future";
+}
+
+/**
+ * Сколько ещё ждать по клетке — для «Ост» и прогноза: план минус факт, не
+ * меньше нуля (перевыполнение не уходит в общий итог). У будущего месяца
+ * факт тоже вычитается, даже когда его колонку не показываем: иначе доход,
+ * полученный заранее, считался бы в прогнозе второй раз.
+ */
+export function cellRemainder(cell: { plan: number; fact: number } | undefined, kind: PeriodKind): number {
+  if (!cell || kind === "past") return 0;
+  return Math.max(0, cell.plan - cell.fact);
+}
+
 /**
  * Строки без подстатей свёрнутых групп. Сама группа остаётся: в её строке
  * итог по всем подстатьям, так что цифры не теряются.
