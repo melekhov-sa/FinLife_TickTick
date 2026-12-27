@@ -4,15 +4,6 @@ import type { NextConfig } from "next";
 // In production this is set via BACKEND_URL env var (container name DNS).
 const BACKEND = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
-// Supabase — вход и обновление сессии из браузера (адрес задан при сборке).
-const SUPABASE_ORIGIN = (() => {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin;
-  } catch {
-    return "";
-  }
-})();
-
 /**
  * Content-Security-Policy — главная защита от XSS: браузер выполняет и
  * загружает только то, что разрешено списком, остальное блокирует.
@@ -35,7 +26,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${SUPABASE_ORIGIN} ${SUPABASE_ORIGIN.replace(/^https:/, "wss:")}`.trim(),
+  "connect-src 'self'",
   "media-src 'self' data: blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

@@ -1,17 +1,18 @@
 /**
  * API client for FinLife backend (v2 JSON API).
  *
- * Auth: Supabase JWT sent as Authorization: Bearer <token> header.
- * Refresh mutex prevents thundering herd when parallel requests hit expired token.
- * IMPORTANT: Never calls signOut() — only AuthGuard handles logout.
+ * Вход — cookie сессии (HttpOnly, свой вход с 27.12): браузер шлёт её сам,
+ * токенов в коде нет и ждать перед запросом нечего. 401 — сессии нет или
+ * она истекла: ведём на /login (один раз, даже если упало несколько
+ * запросов экрана).
  */
-import { supabase } from "@/lib/supabase";
+import { loginRedirectPath } from "@/lib/authRedirect";
 import { createRequestTimer } from "@/lib/requestTiming";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 
-// Медленные запросы — в журнал ошибок, с разбивкой «вход / ответ сервера»
-// (см. lib/requestTiming.ts). Отчёт сам идёт через apiFetch — его не меряем.
+// Медленные запросы — в журнал ошибок (см. lib/requestTiming.ts). Отчёт сам
+// идёт через apiFetch — его не меряем.
 const CLIENT_ERRORS_PATH = "/api/v2/system/client-errors";
 const timeRequest = createRequestTimer({
   onVisible: (cb) => {
@@ -22,7 +23,7 @@ const timeRequest = createRequestTimer({
   },
 });
 
-// Зависший вход тормозит сразу все запросы экрана — хватит одной записи.
+// Медленный сервер тормозит сразу все запросы экрана — хватит одной записи.
 let lastSlowReportAt = 0;
 
 function reportSlow(text: string | null): void {
@@ -35,76 +36,30 @@ function reportSlow(text: string | null): void {
   );
 }
 
-// ── Refresh mutex ─────────────────────────────────────────────────────────
-let refreshPromise: Promise<string | null> | null = null;
+let redirecting = false;
 
-async function refreshOnce(): Promise<string | null> {
-  if (refreshPromise) return refreshPromise;
-
-  refreshPromise = (async () => {
-    try {
-      const { data, error } = await supabase.auth.refreshSession();
-      if (error || !data.session?.access_token) return null;
-      return data.session.access_token;
-    } catch {
-      return null;
-    } finally {
-      setTimeout(() => { refreshPromise = null; }, 2000);
-    }
-  })();
-
-  return refreshPromise;
-}
-
-async function getToken(): Promise<string | null> {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session?.access_token) return session.access_token;
-  return refreshOnce();
+function goLogin(): void {
+  if (redirecting || typeof window === "undefined") return;
+  redirecting = true;
+  window.location.href = loginRedirectPath(window.location.pathname + window.location.search);
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const timing = path === CLIENT_ERRORS_PATH ? null : timeRequest(init?.method ?? "GET", path);
-  const token = await getToken();
-  timing?.authDone(token);
-
   const isFormData = init?.body instanceof FormData;
-  const contentHeaders: Record<string, string> = isFormData ? {} : { "Content-Type": "application/json" };
 
   const res = await fetch(`${BASE}${path}`, {
-    credentials: "include",
+    ...init,
+    credentials: "same-origin",
     headers: {
-      ...contentHeaders,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...init?.headers,
     },
-    ...init,
   });
-  reportSlow(timing?.responseDone() ?? null);
+  reportSlow(timing?.done() ?? null);
 
   if (res.status === 401) {
-    const newToken = await refreshOnce();
-    if (newToken) {
-      const retryRes = await fetch(`${BASE}${path}`, {
-        credentials: "include",
-        headers: {
-          ...contentHeaders,
-          Authorization: `Bearer ${newToken}`,
-          ...init?.headers,
-        },
-        ...init,
-      });
-      if (retryRes.ok) {
-        if (retryRes.status === 204 || retryRes.headers.get("content-length") === "0") {
-          return undefined as T;
-        }
-        return retryRes.json() as Promise<T>;
-      }
-      // Retry also failed — throw, do NOT signOut
-      const text = await retryRes.text().catch(() => "");
-      throw new Error(`API error ${retryRes.status}: ${text}`);
-    }
-    // No token at all — throw auth error but do NOT signOut
-    // AuthGuard will detect session loss via onAuthStateChange
+    goLogin();
     throw new Error("Unauthenticated");
   }
 

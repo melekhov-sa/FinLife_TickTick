@@ -10,7 +10,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { clsx } from "clsx";
 import { api } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
 import { reportClientError } from "@/lib/errorReporter";
 import { errorMessage } from "@/lib/formErrors";
 import { todayISO } from "@/lib/utils";
@@ -25,16 +24,11 @@ const SHOWN = 6;
 const TIMEOUT_MS = 12_000;
 
 /**
- * Где застрял запрос: если и сессия Supabase не отвечает за 3 с — дело во
- * входе (токен не обновляется), иначе — сервер не ответил. На телефоне
- * список крутился бесконечно (24.12), причину так и не увидели.
+ * Почему список не загрузился. До 27.12 причиной бывал вход Supabase
+ * (токен не обновлялся); со своим входом запрос ждёт только сервер.
  */
 async function whyStuck(): Promise<string> {
-  const auth = supabase.auth.getSession().then(() => "ok", () => "ok");
-  const slow = new Promise<string>((r) => setTimeout(() => r("stuck"), 3000));
-  const state = await Promise.race([auth, slow]);
-  const reason = state === "stuck" ? "вход (Supabase) не отвечает" : "сервер не ответил";
-  return `Не загрузилось за ${TIMEOUT_MS / 1000} с: ${reason}`;
+  return `Не загрузилось за ${TIMEOUT_MS / 1000} с: сервер не ответил`;
 }
 
 /** Ключ начинается с "transactions" — после сохранения операции список обновится сам. */
@@ -49,7 +43,7 @@ export function useWalletRecentOps(walletId: number | "") {
           whyStuck,
         );
       } catch (err) {
-        // Зависание — в журнал ошибок: по нему видно, вход это или сервер.
+        // Зависание — в журнал ошибок.
         if (err instanceof Error && err.message.startsWith("Не загрузилось")) {
           reportClientError("error", new Error(`Последние операции кошелька: ${err.message}`));
         }

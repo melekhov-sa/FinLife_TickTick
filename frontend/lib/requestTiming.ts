@@ -1,32 +1,24 @@
 /**
- * Замер медленных запросов к API — чтобы увидеть, где застревает сохранение.
+ * Замер медленных запросов к API — чтобы видеть, где застревает сохранение.
  *
- * 26.12 операция на iPhone сохранялась очень долго, а диагностика списка
- * последних операций показала «вход (Supabase) не отвечает». Каждый запрос
- * сначала ждёт supabase.auth.getSession(); при истёкшем токене тот идёт на
- * supabase.co за новым под своим замком, и все запросы ждут этот ответ.
- * Версия — обновление токена сразу после возврата в приложение (телефон
- * проснулся, VPN ещё переподключается). Её надо проверить, а не угадать:
- * медленный запрос уходит в журнал ошибок с тем, сколько ждали вход и ответ
- * сервера, давно ли открыли приложение и обновился ли токен.
+ * 26.12 операция на iPhone сохранялась очень долго: каждый запрос ждал
+ * обновления токена у supabase.co. С 27.12 вход свой (cookie сессии), запрос
+ * уходит сразу — остаётся мерить ответ сервера. Медленный запрос уходит в
+ * журнал ошибок вместе с обстоятельствами: давно ли открыли приложение,
+ * когда был прошлый запрос, есть ли сеть.
  */
 
-export const AUTH_SLOW_MS = 3_000;
 export const RESPONSE_SLOW_MS = 5_000;
 
 export interface SlowRequestFacts {
   method: string;
   path: string;
-  /** Ожидание токена входа до отправки запроса. */
-  authMs: number;
-  /** Ожидание ответа сервера после отправки. */
+  /** Ожидание ответа сервера. */
   responseMs: number;
   /** Сколько прошло с возврата приложения на экран до начала запроса. */
   sinceVisibleMs: number;
   /** Сколько прошло с начала прошлого запроса (null — запрос первый). */
   sincePrevRequestMs: number | null;
-  /** Токен отличается от прошлого (null — сравнивать не с чем). */
-  tokenChanged: boolean | null;
   online: boolean;
 }
 
@@ -40,11 +32,10 @@ function ago(ms: number): string {
 
 /** Текст записи для журнала ошибок; null — запрос быстрый, писать нечего. */
 export function describeSlowRequest(f: SlowRequestFacts): string | null {
-  if (f.authMs < AUTH_SLOW_MS && f.responseMs < RESPONSE_SLOW_MS) return null;
-  const token = f.tokenChanged === null ? "первый запрос" : f.tokenChanged ? "токен обновился" : "токен прежний";
+  if (f.responseMs < RESPONSE_SLOW_MS) return null;
   const prev = f.sincePrevRequestMs === null ? "" : `, прошлый запрос ${ago(f.sincePrevRequestMs)} назад`;
-  return `Медленный запрос ${f.method} ${f.path.split("?")[0]}: вход ${sec(f.authMs)} с, ответ ${sec(f.responseMs)} с. `
-    + `Приложение открыто ${ago(f.sinceVisibleMs)} назад${prev}, ${token}, сеть ${f.online ? "есть" : "нет"}`;
+  return `Медленный запрос ${f.method} ${f.path.split("?")[0]}: ответ ${sec(f.responseMs)} с. `
+    + `Приложение открыто ${ago(f.sinceVisibleMs)} назад${prev}, сеть ${f.online ? "есть" : "нет"}`;
 }
 
 export interface RequestTimerDeps {
@@ -55,10 +46,8 @@ export interface RequestTimerDeps {
 }
 
 export interface RequestTiming {
-  /** Токен получен — дальше идёт сам запрос. */
-  authDone(token: string | null): void;
   /** Ответ пришёл: текст для журнала или null, если запрос быстрый. */
-  responseDone(): string | null;
+  done(): string | null;
 }
 
 export function createRequestTimer(deps: RequestTimerDeps = {}): (method: string, path: string) => RequestTiming {
@@ -66,7 +55,6 @@ export function createRequestTimer(deps: RequestTimerDeps = {}): (method: string
   const online = deps.online ?? (() => typeof navigator === "undefined" || navigator.onLine);
   let lastVisibleAt = now();
   let prevRequestAt: number | null = null;
-  let lastToken: string | null | undefined;   // undefined — токена ещё не видели
   deps.onVisible?.(() => { lastVisibleAt = now(); });
 
   return (method, path) => {
@@ -74,30 +62,10 @@ export function createRequestTimer(deps: RequestTimerDeps = {}): (method: string
     const sinceVisibleMs = startedAt - lastVisibleAt;
     const sincePrevRequestMs = prevRequestAt === null ? null : startedAt - prevRequestAt;
     prevRequestAt = startedAt;
-    // Токен на момент начала: параллельные запросы, начатые до обновления,
-    // все должны увидеть, что он сменился, а не только первый закончивший.
-    const tokenBefore = lastToken;
-    let authDoneAt = startedAt;
-    let tokenChanged: boolean | null = null;
-
     return {
-      authDone(token) {
-        authDoneAt = now();
-        tokenChanged = tokenBefore === undefined ? null : token !== tokenBefore;
-        lastToken = token;
-      },
-      responseDone() {
-        return describeSlowRequest({
-          method,
-          path,
-          authMs: authDoneAt - startedAt,
-          responseMs: now() - authDoneAt,
-          sinceVisibleMs,
-          sincePrevRequestMs,
-          tokenChanged,
-          online: online(),
-        });
-      },
+      done: () => describeSlowRequest({
+        method, path, responseMs: now() - startedAt, sinceVisibleMs, sincePrevRequestMs, online: online(),
+      }),
     };
   };
 }

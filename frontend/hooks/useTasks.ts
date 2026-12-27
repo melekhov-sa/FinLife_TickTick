@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
 import type { TaskAttachment } from "@/types/api";
 
 export function useCreateTask() {
@@ -30,17 +29,12 @@ export function useUploadAttachment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ taskId, file }: { taskId: number; file: File }) => {
-      const { data: { session } } = await supabase.auth.getSession();
-      const headers: Record<string, string> = {};
-      if (session?.access_token) {
-        headers["Authorization"] = `Bearer ${session.access_token}`;
-      }
+      // Вход — cookie сессии, браузер добавит её сам.
       const form = new FormData();
       form.append("file", file);
       const res = await fetch(`/api/v2/tasks/${taskId}/attachments`, {
         method: "POST",
-        headers,
-        credentials: "include",
+        credentials: "same-origin",
         body: form,
       });
       if (!res.ok) {

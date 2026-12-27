@@ -6,7 +6,6 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { DaypartGlow } from "@/components/layout/DaypartGlow";
 import { AppTopbar } from "@/components/layout/AppTopbar";
 import { MobileNav } from "@/components/layout/MobileNav";
-import { AuthGuard } from "@/components/layout/AuthGuard";
 import dynamic from "next/dynamic";
 import { CreateTaskModal, CreateOperationModal, preloadCreateModals } from "@/components/modals/lazy";
 import { useLevelUpWatcher } from "@/hooks/useLevelUpWatcher";
@@ -243,7 +242,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthGuard>
+    <>
       <div
         className="fixed inset-0 flex"
         style={{ background: "var(--app-bg)" }}
@@ -345,7 +344,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
-    </AuthGuard>
+    </>
   );
 }
 

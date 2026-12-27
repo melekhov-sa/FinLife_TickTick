@@ -3,7 +3,9 @@ import { useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
-import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/formErrors";
+import type { Schemas } from "@/types/contract";
 
 interface Props {
   onClose: () => void;
@@ -23,42 +25,20 @@ export function ChangePasswordModal({ onClose }: Props) {
     e.preventDefault();
     setError(null);
     if (!oldPw) { setError("Введите текущий пароль"); return; }
-    if (newPw.length < 6) { setError("Новый пароль — минимум 6 символов"); return; }
+    if (newPw.length < 8) { setError("Новый пароль — минимум 8 символов"); return; }
     if (newPw !== confirmPw) { setError("Пароли не совпадают"); return; }
     if (newPw === oldPw) { setError("Новый пароль совпадает с текущим"); return; }
 
-    // Вход — через Supabase, поэтому и пароль меняется там. Раньше окно
-    // слало запрос на бэкенд без токена (всегда 401), а бэкенд менял
-    // локальный пароль, которым вход вообще не пользуется.
+    // Вход свой (с 27.12): старый пароль сверяет сервер, он же выкидывает
+    // остальные устройства. Ошибки (неверный пароль, много попыток) — его текстом.
     setSaving(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const email = user?.email;
-      if (!email) { setError("Сессия истекла — войдите заново"); return; }
-
-      // Сверить старый пароль Supabase позволяет только повторным входом.
-      // Заодно это «свежий вход», которого требует смена пароля.
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: oldPw });
-      if (signInError) {
-        setError(signInError.status === 429
-          ? "Слишком много попыток — подождите пару минут"
-          : "Неверный текущий пароль");
-        return;
-      }
-
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPw });
-      if (updateError) {
-        setError(
-          updateError.code === "same_password" ? "Новый пароль совпадает с текущим"
-          : updateError.code === "weak_password" ? "Пароль слишком простой — добавьте символов"
-          : `Не удалось сменить пароль: ${updateError.message}`,
-        );
-        return;
-      }
+      const body: Schemas["AuthPasswordIn"] = { current_password: oldPw, new_password: newPw };
+      await api.post<Schemas["AuthOkOut"]>("/api/v2/auth/password", body);
       setSuccess(true);
       setTimeout(onClose, 1500);
-    } catch {
-      setError("Не удалось подключиться к серверу");
+    } catch (err) {
+      setError(errorMessage(err, "Не удалось сменить пароль"));
     } finally {
       setSaving(false);
     }
@@ -110,7 +90,7 @@ export function ChangePasswordModal({ onClose }: Props) {
         type="password"
         value={newPw}
         onChange={(e) => setNewPw(e.target.value)}
-        placeholder="Минимум 6 символов"
+        placeholder="Минимум 8 символов"
       />
 
       <Input
@@ -120,6 +100,10 @@ export function ChangePasswordModal({ onClose }: Props) {
         onChange={(e) => setConfirmPw(e.target.value)}
         placeholder="Повторите новый пароль"
       />
+
+      <p className="text-[12px]" style={{ color: "var(--t-faint)" }}>
+        На остальных устройствах после смены придётся войти заново.
+      </p>
 
       {error && (
         <p className={errCls + " text-[13px] bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2.5"}>

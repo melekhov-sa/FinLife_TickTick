@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/api";
 
-function clearSupabaseCookies() {
-  // Hard reset: delete any cookie that looks like a supabase session.
-  // Covers edge cases where signOut() does not remove them (SSR cookie edge cases).
+// Остатки входа через Supabase (до 27.12): cookie sb-* и записи в
+// localStorage. Чистим при выходе, чтобы не лежали вечно.
+function clearSupabaseLeftovers() {
   const cookies = document.cookie.split(";");
   for (const cookie of cookies) {
     const name = cookie.split("=")[0]?.trim();
@@ -31,16 +31,15 @@ function clearSupabaseCookies() {
 export default function LogoutPage() {
   useEffect(() => {
     (async () => {
-      // scope: "local" drops the session on this device without a network
-      // round-trip to Supabase — fast and can't hang.
-      // Race with a short timeout as a final safety net.
+      // Сервер удаляет сессию и стирает cookie. Не ответил за 3 с — всё
+      // равно уходим на вход: cookie без сессии на сервере ничего не даёт.
       try {
         await Promise.race([
-          supabase.auth.signOut({ scope: "local" }),
-          new Promise((resolve) => setTimeout(resolve, 1500)),
+          api.post("/api/v2/auth/logout"),
+          new Promise((resolve) => setTimeout(resolve, 3000)),
         ]);
-      } catch { /* proceed with hard reset regardless */ }
-      clearSupabaseCookies();
+      } catch { /* сервер недоступен — уходим на вход всё равно */ }
+      clearSupabaseLeftovers();
       window.location.replace("/login");
     })();
   }, []);

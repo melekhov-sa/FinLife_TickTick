@@ -1,15 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { hardNavigate } from "@/lib/utils";
+import { api } from "@/lib/api";
+import { safeFrom } from "@/lib/authRedirect";
+import { errorMessage } from "@/lib/formErrors";
+import type { Schemas } from "@/types/contract";
+
+// Вход — свой (с 27.12): пароль проверяет наш сервер и ставит cookie сессии.
+// Забыли пароль — ссылку на новый присылает команда на сервере
+// (./reset_password_link.sh), кнопки здесь нет: так ссылку не запросит
+// посторонний.
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resetSent, setResetSent] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -17,46 +23,13 @@ export default function LoginPage() {
     setError("");
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-      if (error) {
-        // 400 = сервер отклонил учётные данные (реально неверный логин/пароль).
-        // Всё остальное (сеть, WKWebView, CORS, timeout) — показываем настоящую
-        // причину, а не вводящее в заблуждение «неверный пароль».
-        const status = (error as { status?: number }).status;
-        setError(
-          status === 400
-            ? "Неверный email или пароль"
-            : `Не удалось войти: ${error.message}${status ? ` [${status}]` : ""}`
-        );
-        setLoading(false);
-      } else {
-        hardNavigate("/");
-      }
+      const body: Schemas["AuthLoginIn"] = { email, password };
+      await api.post<Schemas["AuthLoginOut"]>("/api/v2/auth/login", body);
+      window.location.replace(safeFrom(new URLSearchParams(window.location.search).get("from")));
     } catch (err) {
-      // signInWithPassword может бросить (сетевой сбой в вебвью) — иначе кнопка
-      // навсегда зависнет на «Вход…».
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(`Ошибка сети: ${msg}`);
+      // 400 — неверная почта или пароль, 429 — много попыток: текст сервера.
+      setError(errorMessage(err, "Не удалось войти — проверьте сеть"));
       setLoading(false);
-    }
-  }
-
-  async function handleForgotPassword() {
-    if (!email) {
-      setError("Введите email для сброса пароля");
-      return;
-    }
-    setLoading(true);
-    setError("");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setLoading(false);
-    if (error) {
-      setError("Ошибка отправки письма. Проверьте email.");
-    } else {
-      setResetSent(true);
     }
   }
 
@@ -83,66 +56,47 @@ export default function LoginPage() {
           <span className="font-display text-white/90 font-semibold text-lg">FinLife</span>
         </div>
 
-        {resetSent ? (
-          <div className="text-center space-y-3">
-            <p className="text-white/80 text-sm">Письмо со ссылкой для сброса пароля отправлено на {email}</p>
-            <button
-              onClick={() => setResetSent(false)}
-              className="text-fuchsia-300 text-xs hover:underline"
-            >
-              Вернуться ко входу
-            </button>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="login-email" className="block text-xs text-white/68 mb-1.5">Email</label>
+            <input
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              className="w-full bg-white/[0.05] border border-white/[0.10] rounded-lg px-4 py-2.5 text-sm text-white/85 outline-none focus:border-fuchsia-400/60 focus:bg-white/[0.07] transition-colors placeholder:text-white/40"
+              placeholder="you@example.com"
+            />
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs text-white/68 mb-1.5">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                className="w-full bg-white/[0.05] border border-white/[0.10] rounded-lg px-4 py-2.5 text-sm text-white/85 outline-none focus:border-fuchsia-400/60 focus:bg-white/[0.07] transition-colors placeholder:text-white/40"
-                placeholder="you@example.com"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-white/68 mb-1.5">Пароль</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="w-full bg-white/[0.05] border border-white/[0.10] rounded-lg px-4 py-2.5 text-sm text-white/85 outline-none focus:border-fuchsia-400/60 focus:bg-white/[0.07] transition-colors placeholder:text-white/40"
-                placeholder="••••••••"
-              />
-            </div>
+          <div>
+            <label htmlFor="login-password" className="block text-xs text-white/68 mb-1.5">Пароль</label>
+            <input
+              id="login-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+              className="w-full bg-white/[0.05] border border-white/[0.10] rounded-lg px-4 py-2.5 text-sm text-white/85 outline-none focus:border-fuchsia-400/60 focus:bg-white/[0.07] transition-colors placeholder:text-white/40"
+              placeholder="••••••••"
+            />
+          </div>
 
-            {error && (
-              <p className="text-red-400/80 text-xs">{error}</p>
-            )}
+          {error && (
+            <p className="text-red-400/80 text-xs">{error}</p>
+          )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full disabled:opacity-50 text-[#fff] font-semibold text-sm rounded-lg py-2.5 transition-all hover:brightness-110 active:scale-[0.98] motion-reduce:transform-none mt-2"
-              style={{ background: "linear-gradient(135deg, #7C3AED 0%, #DB2777 100%)" }}
-            >
-              {loading ? "Вход…" : "Войти"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleForgotPassword}
-              disabled={loading}
-              className="w-full text-white/40 hover:text-white/60 text-xs transition-colors pt-1"
-            >
-              Забыли пароль?
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full disabled:opacity-50 text-[#fff] font-semibold text-sm rounded-lg py-2.5 transition-all hover:brightness-110 active:scale-[0.98] motion-reduce:transform-none mt-2"
+            style={{ background: "linear-gradient(135deg, #7C3AED 0%, #DB2777 100%)" }}
+          >
+            {loading ? "Вход…" : "Войти"}
+          </button>
+        </form>
       </div>
     </div>
   );
