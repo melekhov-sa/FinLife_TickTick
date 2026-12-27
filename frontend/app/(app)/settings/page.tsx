@@ -8,7 +8,7 @@ import Link from "next/link";
 import {
   User, Bell, Database, Shield, Users, Palette,
   ChevronRight, Smartphone, LayoutGrid, Send, Download, CheckCircle2, Zap, Sparkles,
-  ScanFace, HardDriveDownload, AlertTriangle } from "lucide-react";
+  ScanFace, HardDriveDownload, AlertTriangle, KeyRound } from "lucide-react";
 import { useMe } from "@/hooks/useMe";
 import type { BackupStatus, SystemErrors, NotifyHealth, ErrorSource } from "@/types/api";
 import { Switch } from "@/components/primitives/Switch";
@@ -23,6 +23,7 @@ import type { Schemas } from "@/types/contract";
 
 const SETTINGS_ITEMS = [
   { href: "/profile",            icon: User,       label: "Профиль",           desc: "Аккаунт, XP, активность",                          color: "var(--app-accent)" },
+  { href: "/settings/devices",   icon: KeyRound,   label: "Вход и устройства", desc: "Где выполнен вход, смена пароля",                  color: "#f97316" },
   { href: "/notifications",      icon: Bell,       label: "Уведомления",       desc: "Список уведомлений",                               color: "#f59e0b" },
   { href: "/work-categories",    icon: Database,   label: "Категории дел",     desc: "Типы задач и привычек",                            color: "var(--app-accent)" },
   { href: "/task-presets",       icon: Shield,     label: "Шаблоны задач",     desc: "Быстрое создание из шаблонов",                     color: "#06b6d4" },
