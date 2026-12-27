@@ -35,13 +35,13 @@ class Settings(BaseSettings):
     UPLOADS_DIR: str = "uploads"
     USER_UPLOAD_QUOTA_MB: int = 500  # total upload quota per user (task attachments + list images)
 
-    # Supabase Auth
+    # Supabase — только разовая сверка пароля при первом входе владельца
+    # после перехода на свой вход (app/application/auth/supabase_check.py).
+    # Убрать вторым релизом вместе с ALLOW_SIGNUP (он больше ничего не значит:
+    # регистрации нет, пользователя заводит python -m app.auth_cli set-password).
     SUPABASE_URL: str = ""
     SUPABASE_ANON_KEY: str = ""
     SUPABASE_SERVICE_ROLE_KEY: str = ""
-    # Регистрации нет: незнакомый email с валидным токеном Supabase получает
-    # 403, а не новый аккаунт. Чтобы завести пользователя — создать его в
-    # Supabase и на время включить флаг (или добавить строку в users).
     ALLOW_SIGNUP: bool = False
 
     # Свой вход (app/application/auth). Адрес приложения — для ссылки

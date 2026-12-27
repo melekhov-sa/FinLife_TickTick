@@ -1,4 +1,4 @@
-"""Basic Auth for CalDAV endpoints — separate from Supabase JWT."""
+"""Basic Auth for CalDAV endpoints — separate from the app login session (cookie)."""
 import base64
 import secrets
 

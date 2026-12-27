@@ -1,9 +1,9 @@
 """Обход API под настоящей авторизацией — для тестов-стражей экранов.
 
 - ApiClient: TestClient поверх db_session. «Под каким пользователем» —
-  as_user(id). Подменяется только проверка подписи токена
-  (deps._get_email_from_token): get_user_id, get_current_user и проверка
-  админа работают как на проде — и через Depends, и при вызове внутри ручки.
+  as_user(id). Подменять ничего не нужно: у обоих пользователей настоящие
+  сессии входа (cookie), и get_user_id, get_current_user и проверка админа
+  работают как на проде — и через Depends, и при вызове внутри ручки.
   Сеть наружу закрыта: ручки, которые ходят в Кинопоиск, Telegram или ИИ,
   получают ошибку соединения, как при недоступном сервисе.
 - seed_account: заполнить аккаунт через сами ручки создания — так же, как
@@ -20,7 +20,8 @@ import httpx
 import requests
 from fastapi.testclient import TestClient
 
-from app.api.v2 import deps
+from app.api.v2.session_cookie import cookie_name
+from app.application.auth.sessions import create_session
 from app.infrastructure.db.models import (
     EventOccurrenceModel, HabitOccurrence, OperationOccurrence, TaskOccurrence, User,
 )
@@ -50,8 +51,8 @@ class ApiClient:
         self.db = db
         self.user_id = ADMIN
         self._stack = ExitStack()
-        self.client = TestClient(app, raise_server_exceptions=False,
-                                 headers={"Authorization": "Bearer sweep"})
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self._tokens: dict[int, str] = {}
 
     def __enter__(self):
         def override_db():
@@ -71,10 +72,12 @@ class ApiClient:
             if not self.db.query(User).filter(User.email == _email(uid)).first():
                 self.db.add(User(id=uid, email=_email(uid), is_admin=admin))
         self.db.commit()
+        self._tokens = {uid: create_session(self.db, uid, "api-sweep", "127.0.0.1")
+                        for uid in (ADMIN, OTHER)}
+        self.db.commit()
+        self.as_user(self.user_id)
 
         s = self._stack
-        s.enter_context(patch.object(deps, "_get_email_from_token",
-                                     side_effect=lambda _token: _email(self.user_id)))
         s.enter_context(patch.object(httpx.HTTPTransport, "handle_request", _no_network))
         s.enter_context(patch.object(httpx.AsyncHTTPTransport, "handle_async_request", _no_network))
         s.enter_context(patch.object(requests.adapters.HTTPAdapter, "send", _no_network_requests))
@@ -87,6 +90,8 @@ class ApiClient:
 
     def as_user(self, user_id: int) -> "ApiClient":
         self.user_id = user_id
+        if self._tokens:
+            self.client.headers["Cookie"] = f"{cookie_name()}={self._tokens[user_id]}"
         return self
 
     def get(self, url, params=None):

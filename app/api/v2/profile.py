@@ -12,9 +12,8 @@ from app.infrastructure.db.models import User
 
 router = APIRouter()
 
-# Смены пароля здесь больше нет: вход через Supabase, и пароль меняется
-# там же (фронт: supabase.auth.updateUser). Старый эндпоинт менял
-# локальный password_hash, которым вход не пользуется.
+# Смены пароля здесь нет: она — в app/api/v2/auth.py (/api/v2/auth/password)
+# вместе с остальным входом.
 
 
 class UiPrefsOut(BaseModel):

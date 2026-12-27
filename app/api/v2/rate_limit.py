@@ -12,8 +12,8 @@
 
     @router.post("/ai-ops/parse", dependencies=[Depends(limit("ai", 30, 3600))])
 
-Ключ по умолчанию — пользователь (по токену), для публичных адресов —
-IP клиента (by_ip). Сверх лимита — 429 с заголовком Retry-After.
+Ключ по умолчанию — пользователь (по сессии входа), для публичных
+адресов — IP клиента (by_ip). Сверх лимита — 429 с заголовком Retry-After.
 """
 from __future__ import annotations
 
@@ -24,6 +24,8 @@ import time
 from typing import Callable
 
 from fastapi import HTTPException, Request
+
+from app.api.v2.session_cookie import read_token
 
 _lock = threading.Lock()
 _hits: dict[tuple[str, str], list[float]] = {}
@@ -45,12 +47,12 @@ def client_ip(request: Request) -> str:
 
 
 def by_user(request: Request) -> str:
-    """Ключ — токен входа (хеш). Проверять его здесь не нужно: чужой или
-    битый токен всё равно получит 401 в самом обработчике, а утёкший
-    настоящий — упрётся в лимит."""
-    auth = request.headers.get("authorization", "")
-    if auth:
-        return "t:" + hashlib.sha256(auth.encode()).hexdigest()[:24]
+    """Ключ — сессия входа (хеш ключа из cookie). Проверять её здесь не
+    нужно: чужая или истёкшая всё равно получит 401 в самом обработчике,
+    а утёкшая настоящая — упрётся в лимит."""
+    token = read_token(request)
+    if token:
+        return "s:" + hashlib.sha256(token.encode()).hexdigest()[:24]
     return "ip:" + client_ip(request)
 
 

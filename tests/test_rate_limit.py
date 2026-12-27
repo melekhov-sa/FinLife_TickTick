@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.api.v2 import rate_limit
 from app.api.v2.rate_limit import by_ip, limit
+from app.api.v2.session_cookie import cookie_name
 from app.main import app
 
 
@@ -34,17 +35,17 @@ def _mini_app(dep):
 
 def test_over_the_limit_gets_429_with_retry_after():
     c = _mini_app(limit("t", 3, 60))
-    codes = [c.get("/x", headers={"Authorization": "Bearer a"}).status_code for _ in range(4)]
+    codes = [c.get("/x", headers={"Cookie": f"{cookie_name()}=a"}).status_code for _ in range(4)]
     assert codes == [200, 200, 200, 429]
-    r = c.get("/x", headers={"Authorization": "Bearer a"})
+    r = c.get("/x", headers={"Cookie": f"{cookie_name()}=a"})
     assert 1 <= int(r.headers["Retry-After"]) <= 60
 
 
 def test_limits_are_per_user():
     c = _mini_app(limit("t", 1, 60))
-    assert c.get("/x", headers={"Authorization": "Bearer a"}).status_code == 200
-    assert c.get("/x", headers={"Authorization": "Bearer b"}).status_code == 200
-    assert c.get("/x", headers={"Authorization": "Bearer a"}).status_code == 429
+    assert c.get("/x", headers={"Cookie": f"{cookie_name()}=a"}).status_code == 200
+    assert c.get("/x", headers={"Cookie": f"{cookie_name()}=b"}).status_code == 200
+    assert c.get("/x", headers={"Cookie": f"{cookie_name()}=a"}).status_code == 429
 
 
 def test_window_slides():

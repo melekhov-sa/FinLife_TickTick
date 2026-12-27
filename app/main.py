@@ -154,8 +154,8 @@ def create_app() -> FastAPI:
         return _Response(status_code=301, headers={"Location": "/caldav/"})
 
     # JSON API для фронта. Старые SSR-страницы, админка и v1 API удалены
-    # (их снаружи не было видно с закрытия /legacy); service worker,
-    # статика и вход — забота фронта и Supabase.
+    # (их снаружи не было видно с закрытия /legacy); service worker и
+    # статика — забота фронта, вход — /api/v2/auth (app/api/v2/auth.py).
     app.include_router(v2_router)
 
     # Health checks

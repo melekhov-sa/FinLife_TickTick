@@ -130,28 +130,6 @@ def test_breakdown_text():
         "БД 3 запр. 10 мс · прочее 590 мс"
 
 
-def test_auth_time_is_counted_when_token_is_checked(monkeypatch):
-    import time as _time
-
-    from app.api.v2 import deps
-    from app.infrastructure import request_stats
-
-    def slow_check(token):
-        _time.sleep(0.02)
-        return "me@example.com"
-
-    monkeypatch.setattr(deps, "_get_email_from_token_uncached", slow_check)
-    with deps._CACHE_LOCK:
-        deps._TOKEN_CACHE.clear()
-    token = request_stats.start()
-    try:
-        assert deps._get_email_from_token("tok-for-auth-timing") == "me@example.com"
-        stats = request_stats.current()
-    finally:
-        request_stats.reset(token)
-    assert stats["auth_ms"] >= 15
-
-
 def test_slow_requests_have_an_hourly_cap(factory):
     with patch.object(error_journal, "SLOW_PER_HOUR_MAX", 3):
         results = [error_journal.record_slow_request("GET", "/a", 600, 200, session_factory=factory)
