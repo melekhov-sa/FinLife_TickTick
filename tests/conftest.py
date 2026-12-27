@@ -207,3 +207,4 @@ def _reset_in_memory_counters():
     error_journal._reset_for_tests()
     system._client_hits.clear()
     yield
+    error_journal.drain()  # фоновые записи журнала не перетекают в следующий тест

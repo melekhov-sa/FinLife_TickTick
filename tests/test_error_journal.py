@@ -5,14 +5,14 @@ docker logs, а что тормозит — было неизвестно. Те�
 базу и видно в Настройках.
 """
 import logging
+import threading
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import JSON, create_engine
+from sqlalchemy import JSON, create_engine, event
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.infrastructure import error_journal
 from app.infrastructure.db.models import ErrorEventModel, SlowRequestModel, User
@@ -21,12 +21,22 @@ from app.main import app
 
 
 @pytest.fixture()
-def factory():
-    # StaticPool: запись идёт и из потока пула (middleware), а у SQLite в
-    # памяти на каждое соединение своя пустая база.
+def factory(tmp_path):
+    # Файл, а не SQLite в памяти: журнал пишет фоновый поток своим
+    # соединением, как на проде. С базой в памяти пришлось бы делить одно
+    # соединение (StaticPool) с запросом, и откат его сессии стирал
+    # незакоммиченную запись журнала — тест падал через раз.
     engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool,
+        f"sqlite:///{(tmp_path / 'journal.db').as_posix()}", connect_args={"check_same_thread": False},
     )
+
+    @event.listens_for(engine, "connect")
+    def _no_fsync(dbapi_conn, _record):
+        # Временный файл: без сброса на диск, иначе create_all (сотни
+        # таблиц и индексов, каждая — своя транзакция) идёт секундами.
+        dbapi_conn.execute("PRAGMA synchronous=OFF")
+        dbapi_conn.execute("PRAGMA journal_mode=MEMORY")
+
     for table in Base.metadata.tables.values():
         for col in table.columns:
             if isinstance(col.type, JSONB):
@@ -245,6 +255,7 @@ def test_errors_summary_lists_slowest_with_breakdown(client, factory):
 def test_slow_request_breakdown_counts_db_queries(client, factory):
     with patch.object(error_journal, "SLOW_REQUEST_MS", -1):
         client.get("/api/v2/system/errors")
+    error_journal.drain()
     with factory() as db:
         rows = db.query(SlowRequestModel).filter(SlowRequestModel.path == "/api/v2/system/errors").all()
     assert rows and rows[0].detail and rows[0].detail.startswith("БД ")
@@ -257,15 +268,44 @@ def test_slow_request_is_recorded_by_route_template(client, factory):
     # /share/xyz считались бы разными «медленными местами».
     with patch.object(error_journal, "SLOW_REQUEST_MS", -1):
         client.get("/api/v2/share/some-slug")
+    error_journal.drain()
     with factory() as db:
         paths = [r.path for r in db.query(SlowRequestModel).all()]
     assert paths == ["/api/v2/share/{slug}"]
+
+
+def test_response_does_not_wait_for_the_journal(client, factory):
+    # Журнал пишется своим соединением с базой, а запрос держит своё, пока
+    # ответ не отправлен. Если ответ ждёт журнал — у запроса два соединения
+    # сразу, и пачка запросов при открытии приложения выбирала весь пул:
+    # 15 держали по соединению и ждали шестнадцатое (27.12, «QueuePool limit
+    # of size 5 overflow 10 reached»). Ответ уходит, не дожидаясь записи.
+    gate = threading.Event()
+    real = error_journal.record_slow_request
+
+    def blocked_record(*args, **kwargs):
+        gate.wait(10)
+        return real(*args, **kwargs)
+
+    answered = threading.Event()
+    with patch.object(error_journal, "SLOW_REQUEST_MS", -1), \
+         patch.object(error_journal, "record_slow_request", side_effect=blocked_record):
+        worker = threading.Thread(target=lambda: (client.get("/api/v2/system/version"), answered.set()))
+        worker.start()
+        in_time = answered.wait(5)
+        gate.set()
+        worker.join(10)
+        error_journal.drain()
+    assert in_time, "ответ ждал записи в журнал"
+    with factory() as db:
+        assert db.query(SlowRequestModel).filter(SlowRequestModel.path == "/api/v2/system/version").count() == 1
 
 
 def test_unhandled_backend_error_is_journaled(client, factory):
     with patch("app.api.v2.system.get_settings", side_effect=ZeroDivisionError("boom")):
         r = client.get("/api/v2/system/version")
     assert r.status_code == 500
+    error_journal.drain()
     [row] = _errors(factory)
     assert (row.source, row.method, row.path) == ("backend", "GET", "/api/v2/system/version")
     assert "ZeroDivisionError: boom" in row.message

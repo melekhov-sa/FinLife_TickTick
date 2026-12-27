@@ -60,8 +60,8 @@ def create_app() -> FastAPI:
     # (app/infrastructure/error_journal.py), он виден в Настройках. Лога в
     # stdout недостаточно: туда никто не смотрит, и поломки живут месяцами.
     import time as _time
+    from functools import partial
 
-    from starlette.concurrency import run_in_threadpool
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import Response
 
@@ -82,11 +82,12 @@ def create_app() -> FastAPI:
             except Exception as exc:
                 tb_str = traceback.format_exc()
                 logger.error(f"\n{'='*60}\nERROR on {request.method} {request.url.path}\n{tb_str}{'='*60}")
-                # Запись в базу — в потоке пула, чтобы не держать event loop.
-                await run_in_threadpool(
+                # Запись в журнал — в фоне (error_journal.submit): ждать её
+                # с соединением запроса на руках — путь к исчерпанию пула.
+                error_journal.submit(partial(
                     error_journal.record_error, "backend", request.method,
                     request.url.path, f"{type(exc).__name__}: {exc}",
-                )
+                ))
                 # Текст исключения клиенту не отдаём — в нём бывают куски SQL,
                 # пути и данные. Он уже в логе и в журнале ошибок (Настройки).
                 return Response(content="Internal Server Error", status_code=500)
@@ -97,11 +98,10 @@ def create_app() -> FastAPI:
                 detail = request_stats.describe(request_stats.current() or {}, elapsed_ms)
                 logger.warning("SLOW %s %s %d ms (status %s) — %s", request.method, path,
                                elapsed_ms, response.status_code, detail)
-                await run_in_threadpool(
-                    lambda: error_journal.record_slow_request(
-                        request.method, path, elapsed_ms, response.status_code, detail=detail,
-                    )
-                )
+                error_journal.submit(partial(
+                    error_journal.record_slow_request,
+                    request.method, path, elapsed_ms, response.status_code, detail=detail,
+                ))
             return response
 
     app.add_middleware(ObservabilityMiddleware)

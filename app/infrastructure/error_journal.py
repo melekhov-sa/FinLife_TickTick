@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import threading
 import time
 from typing import Callable
@@ -54,10 +55,55 @@ def route_template(scope: dict) -> str:
 
 
 def _reset_for_tests() -> None:
+    drain()
     with _lock:
         _recent.clear()
         _alerted.clear()
         _slow_window.clear()
+
+
+# ── запись из запроса — в фоне ────────────────────────────────────────────
+# Журнал пишется своим соединением с базой, а запрос держит своё, пока ответ
+# не отправлен (зависимость get_db закрывается после ответа). Если middleware
+# ждёт запись, у запроса два соединения сразу — и пачка запросов при открытии
+# приложения (~20 разом) выбирала весь пул: 15 запросов держали по соединению
+# и ждали шестнадцатое 30 с, остальные падали с «QueuePool limit … timed out»
+# (27.12). Поэтому middleware только ставит запись в очередь, а пишет один
+# фоновый поток — по очереди, одним соединением и уже не за счёт запросов.
+
+_QUEUE_MAX = 1000
+_queue: queue.Queue[Callable[[], object]] = queue.Queue(maxsize=_QUEUE_MAX)
+_worker: threading.Thread | None = None
+_worker_lock = threading.Lock()
+
+
+def submit(job: Callable[[], object]) -> None:
+    """Выполнить запись в журнал в фоновом потоке, не дожидаясь её."""
+    global _worker
+    with _worker_lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_work, name="error-journal", daemon=True)
+            _worker.start()
+    try:
+        _queue.put_nowait(job)
+    except queue.Full:  # база недоступна, а ошибки сыплются — лишнее теряем
+        logger.warning("журнал: очередь записи переполнена, запись пропущена")
+
+
+def _work() -> None:
+    while True:
+        job = _queue.get()
+        try:
+            job()
+        except Exception:  # noqa: BLE001 — сбой записи не роняет поток
+            logger.warning("журнал: запись не удалась", exc_info=True)
+        finally:
+            _queue.task_done()
+
+
+def drain() -> None:
+    """Дождаться, пока очередь записи опустеет (тесты)."""
+    _queue.join()
 
 
 def _seen_recently(store: dict, key, window: float) -> bool:
