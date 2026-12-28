@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useCallback } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronRight as ChevronRightSm, ChevronsDownUp, ChevronsUpDown, ArrowDown, GripVertical, EyeOff, Eye, Pencil, PiggyBank, Clock3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronRight as ChevronRightSm, ChevronsDownUp, ChevronsUpDown, ArrowDown, GripVertical, EyeOff, Eye, Pencil, PiggyBank, Clock3, Columns2 } from "lucide-react";
 import { clsx } from "clsx";
 import Link from "next/link";
 import { PageHeader } from "@/components/primitives/PageHeader";
@@ -15,7 +15,7 @@ type SectionTotals = Pick<BudgetSectionTotals, "cells" | "total"> & { avg_total?
 
 const EMPTY_CATEGORY_CELL: BudgetCategoryCell = {
   plan: 0, fact: 0, deviation: 0, plan_manual: 0, plan_planned: 0,
-  note: "", plan_unknown: false, is_computed: false,
+  note: "", plan_unknown: false, is_computed: false, plan_part1: null,
 };
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { Skeleton } from "@/components/primitives/Skeleton";
@@ -29,9 +29,16 @@ import {
   fmt, fmtSigned, getPeriodKind, periodColCount, sectionTint, sectionEdge, sectionEmoji,
   periodShortLabel,
   InlineCellInput, PlanDot, setSingleMonthAsCurrent, avgHint, AVG_MONTHS,
+  setHalvesTarget, isOpenKind, baseKind,
   type PlanEditTarget, type EditingProps,
-  type FactDetailTarget,
+  type FactDetailTarget, type HalvesSplitTarget,
 } from "@/components/budget/matrixShared";
+import {
+  HalvesFreeRows, HalvesMonthTd, HalvesPartCells, MobileHalvesLine, MobileHalvesSummary,
+  MobileUnsplitLine, PART_EDGE,
+} from "@/components/budget/matrixHalves";
+import { HalvesSplitSheet } from "@/components/budget/HalvesSplitSheet";
+import { halvesSummary, halvesTargetIndex, rowPartSums, splitCell, type PartSums } from "@/lib/budgetHalves";
 import type { Schemas } from "@/types/contract";
 import { CellPlannedOps, CellPlannedOpsSheet, plannedTotal, useCellPlannedOps } from "@/components/budget/CellPlannedOps";
 import { categoryRemainders, cellRemainder, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState, type FactKind } from "@/lib/budgetMatrix";
@@ -49,6 +56,7 @@ const DENSITY_SCALE: Record<Density, number> = { compact: 1, normal: 13 / 12, la
 const DENSITY_LABEL: Record<Density, string> = { compact: "Компактно", normal: "Обычно", large: "Крупно" };
 const DENSITY_KEY = "bgt_density";
 const COLLAPSED_KEY = "bgt_collapsed_groups";
+const HALVES_KEY = "bgt_halves";
 /** Колонка П/Ф на телефоне. */
 const MOBILE_COL = "calc(60px * var(--bgt-scale, 1))";
 /** Размеры текста этой страницы (классы text-[Npx]) — внутри .bgt-scale растут с множителем. */
@@ -701,6 +709,24 @@ function PeriodHeaders({ periods }: { periods: BudgetMatrix["periods"] }) {
       {periods.map((p) => {
         const kind = getPeriodKind(p);
         const label = periodShortLabel(p);
+        if (kind === "halves") {
+          const halfStyle: React.CSSProperties = {
+            color: "var(--app-accent)",
+            background: "color-mix(in srgb, var(--app-accent) 16%, var(--bgt-head-bg))",
+            border: "1px solid var(--bgt-cell-border-strong)",
+            boxShadow: "inset 0 3px 0 var(--app-accent)",
+          };
+          return (
+            <React.Fragment key={p.index}>
+              <th colSpan={3} className="text-[11px] font-bold uppercase tracking-wider px-2 py-2 text-center whitespace-nowrap" style={halfStyle}>
+                {label} · 1-я часть
+              </th>
+              <th colSpan={3} className="text-[11px] font-bold uppercase tracking-wider px-2 py-2 text-center whitespace-nowrap" style={{ ...halfStyle, ...PART_EDGE }}>
+                2-я часть
+              </th>
+            </React.Fragment>
+          );
+        }
         return (
           <th
             key={p.index}
@@ -743,6 +769,13 @@ function SubHeaders({ periods }: { periods: BudgetPeriod[] }) {
           <React.Fragment key={p.index}>
             {["П", "Ф", "Ост"].map((t) => (
               <th key={t} className={subHdrCls} style={{ ...subHdrStyle, color: "var(--app-accent)", background: "color-mix(in srgb, var(--app-accent) 12%, var(--bgt-subhead-bg))" }}>{t}</th>
+            ))}
+          </React.Fragment>
+        );
+        if (kind === "halves") return (
+          <React.Fragment key={p.index}>
+            {["П", "Ф", "Ост", "П", "Ф", "Ост"].map((t, j) => (
+              <th key={j} className={subHdrCls} style={{ ...subHdrStyle, color: "var(--app-accent)", background: "color-mix(in srgb, var(--app-accent) 12%, var(--bgt-subhead-bg))", ...(j === 3 ? PART_EDGE : null) }}>{t}</th>
             ))}
           </React.Fragment>
         );
@@ -845,6 +878,7 @@ function TotalsRow({
   periods,
   remaining,
   neutralFact,
+  halvesSums,
 }: {
   label: string;
   totals: SectionTotals;
@@ -855,6 +889,8 @@ function TotalsRow({
   remaining?: number[];
   /** Накопления, «взять из отложенного», долги: факт без оценки цветом. */
   neutralFact?: boolean;
+  /** Доходы и расходы в месяце по половинам: суммы разбитых статей. */
+  halvesSums?: PartSums;
 }) {
   const factKind: FactKind = neutralFact ? "neutral" : kind;
   const shown = (periods ?? []).slice(0, periodCount);
@@ -882,6 +918,20 @@ function TotalsRow({
             <DeviationCell cell={cell} kind={kind} />
           </React.Fragment>
         );
+        if (pk === "halves") {
+          // Ничего не разбито — показывать по частям нечего, месяц одной клеткой.
+          if (halvesSums && halvesSums.splitCount > 0 && kind !== "neutral") return (
+            <HalvesPartCells
+              key={i}
+              s={halvesSums}
+              kind={kind}
+              left
+              bold
+              title={halvesSums.unsplitPlan ? `Только разбитые статьи. Не разбито ещё ${fmt(halvesSums.unsplitPlan)}` : undefined}
+            />
+          );
+          return <HalvesMonthTd key={i} bold plan={cell.plan} fact={cell.fact} rest={remaining?.[i] ?? 0} />;
+        }
         if (pk === "current") {
           const r = remaining?.[i] ?? 0;
           return (
@@ -1073,6 +1123,57 @@ function CategoryDataRow({
               <FactCell cell={cell} kind={kind} monthOver onClick={factClick} extraStyle={periodBorder} />
               <DeviationCell cell={cell} kind={kind} />
             </React.Fragment>
+          );
+        }
+        if (pk === "halves") {
+          const closed = !!row.category_id && !!editing.closures?.has(`category:${row.category_id}:${p.year}:${p.month}`);
+          const rowKind = row.kind === "INCOME" ? "INCOME" : "EXPENSE";
+          const partKind = rowKind === "INCOME" ? "income" : "expense";
+          const canSplit = p.has_manual_plan && !!row.category_id && !row.is_group && !!editing.halves;
+          const openSplit = canSplit ? () => editing.halves!.openSplit({
+            categoryId: row.category_id!,
+            kind: rowKind,
+            title: row.title,
+            periodLabel: p.label,
+            year: p.year,
+            month: p.month,
+            plan: cell.plan,
+            planPlanned: cell.plan_planned,
+            note: cell.note ?? "",
+            part1: cell.plan_part1 ?? null,
+          }) : undefined;
+          if (row.is_group) {
+            // Группа сама не делится — в её строке суммы подстатей.
+            const sums = rowPartSums(row, editing.halves?.rows[rowKind] ?? [row], i);
+            if (sums.splitCount === 0) {
+              return <HalvesMonthTd key={i} plan={cell.plan} fact={cell.fact} rest={remainderOverride?.[i] ?? 0} />;
+            }
+            return (
+              <HalvesPartCells
+                key={i}
+                s={sums}
+                kind={partKind}
+                left
+                onFactClick={factClick}
+                title={sums.unsplitPlan ? `Разбитые подстатьи. Не разбито ещё ${fmt(sums.unsplitPlan)}` : undefined}
+              />
+            );
+          }
+          const split = splitCell(cell);
+          if (!split) {
+            return (
+              <HalvesMonthTd
+                key={i}
+                plan={cell.plan}
+                fact={cell.fact}
+                rest={cell.plan - cell.fact}
+                unsplit={canSplit && (cell.plan !== 0 || cell.fact !== 0)}
+                onClick={openSplit}
+              />
+            );
+          }
+          return (
+            <HalvesPartCells key={i} s={split} kind={partKind} closed={closed} onPlanClick={openSplit} onFactClick={factClick} />
           );
         }
         if (pk === "current") {
@@ -1305,6 +1406,22 @@ function GoalDataRow({
           </td>
         );
 
+        if (pk === "halves") {
+          // Цели и «взять из отложенного» помесячные: по частям не делятся.
+          const openGoal = canEdit && editing && target && p
+            ? () => (onOpenCell ? onOpenCell(p.year, p.month, p.label) : editing.openPlanEdit(target))
+            : undefined;
+          return (
+            <HalvesMonthTd
+              key={i}
+              plan={cell.plan}
+              fact={cell.fact}
+              rest={cell.plan - cell.fact}
+              onClick={openGoal}
+              title={openGoal ? "Помесячно — нажмите, чтобы изменить план" : "Помесячно"}
+            />
+          );
+        }
         if (pk === "current") {
           const remainder = cell.plan - cell.fact;
           const closed = !!row.goal_id && !!editing?.closures?.has(`${goalPlanType === "withdrawal" ? "withdrawal" : "goal"}:${row.goal_id}:${p?.year}:${p?.month}`);
@@ -1362,6 +1479,14 @@ function ResultRow({
             <td className={tdCls} style={{ color: factColor }}>{fmtSigned(cell.fact)}</td>
             <td className={tdCls} style={{ color: dev >= 0 ? "rgb(52 211 153)" : "rgb(248 113 113)" }}>{fmtSigned(dev)}</td>
           </React.Fragment>
+        );
+        if (pk === "halves") return (
+          <HalvesMonthTd key={i} bold>
+            <span style={{ color: "var(--t-faint)" }}>П </span>
+            <span style={{ color: planColor }}>{fmtSigned(cell.plan)}</span>
+            <span style={{ color: "var(--t-faint)" }}> · Ф </span>
+            <span style={{ color: factColor }}>{fmtSigned(cell.fact)}</span>
+          </HalvesMonthTd>
         );
         if (pk === "current") return (
           <React.Fragment key={i}>
@@ -1433,6 +1558,7 @@ function ForecastRow({
         <td />
       </React.Fragment>
     );
+    if (pk === "halves") return <td key={i} colSpan={6} className={tdVal}>{cell}</td>;
     if (pk === "current") return (
       <React.Fragment key={i}>
         <td className={tdVal}>{cell}</td>
@@ -1472,6 +1598,7 @@ function ForecastRow({
         {periods.slice(0, periodCount).map((p, i) => {
           const pk = getPeriodKind(p);
           if (pk === "past") return <React.Fragment key={i}><td style={{ borderTop: "2px solid var(--bgt-cell-border-strong)" }} /><td style={{ borderTop: "2px solid var(--bgt-cell-border-strong)" }} /></React.Fragment>;
+          if (pk === "halves") return <td key={i} colSpan={6} style={{ borderTop: "2px solid var(--bgt-cell-border-strong)" }} />;
           if (pk === "current") return <React.Fragment key={i}><td style={{ borderTop: "2px solid var(--bgt-cell-border-strong)" }} /><td style={{ borderTop: "2px solid var(--bgt-cell-border-strong)" }} /><td style={{ borderTop: "2px solid var(--bgt-cell-border-strong)" }} /></React.Fragment>;
           return <td key={i} style={{ borderTop: "2px solid var(--bgt-cell-border-strong)" }} />;
         })}
@@ -1488,6 +1615,11 @@ function ForecastRow({
           const pk = getPeriodKind(p);
           const show = i === startIdx;
           if (pk === "past") return <React.Fragment key={i}><td /><td /></React.Fragment>;
+          if (pk === "halves") return (
+            <td key={i} colSpan={6} className={tdVal} style={{ color: show ? "var(--t-primary)" : undefined }}>
+              {show ? fmt(walletBalance) : null}
+            </td>
+          );
           if (pk === "current") return (
             <React.Fragment key={i}>
               <td className={tdVal} style={{ color: show ? "var(--t-primary)" : undefined }}>{show ? fmt(walletBalance) : null}</td>
@@ -1518,6 +1650,11 @@ function ForecastRow({
           const color = val != null && val >= 0 ? "rgb(52 211 153)" : "rgb(248 113 113)";
           const borderTop = "1px solid var(--bgt-cell-border-strong)";
           if (pk === "past") return <React.Fragment key={i}><td style={{ borderTop }} /><td style={{ borderTop }} /></React.Fragment>;
+          if (pk === "halves") return (
+            <td key={i} colSpan={6} className={tdBold} style={{ color: val != null ? color : undefined, borderTop }}>
+              {val != null ? fmt(val) : null}
+            </td>
+          );
           if (pk === "current") return (
             <React.Fragment key={i}>
               <td className={tdBold} style={{ color: val != null ? color : undefined, borderTop }}>{val != null ? fmt(val) : null}</td>
@@ -1580,6 +1717,9 @@ function DebtDataRow({
             <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: "var(--bgt-dash)" }}>—</td>
           </React.Fragment>
         );
+        if (pk === "halves") {
+          return <HalvesMonthTd key={i} plan={cell.plan} fact={cell.fact} rest={cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0} />;
+        }
         if (pk === "current") {
           const rem = cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0;
           return (
@@ -1689,6 +1829,19 @@ function OtherRow({
             <td className="tabular-nums text-right px-2 py-1.5 text-[12px]" style={{ color: "var(--bgt-dash)" }}>—</td>
           </React.Fragment>
         );
+        if (pk === "halves") {
+          const rem = cell.plan_rest ?? (cell.plan > 0 ? Math.max(0, cell.plan - cell.fact) : 0);
+          return (
+            <HalvesMonthTd
+              key={i}
+              plan={cell.plan}
+              fact={cell.fact}
+              rest={rem}
+              onClick={onPlanClick && cell.plan ? () => onPlanClick({ kind, label, year: p.year, month: p.month, periodLabel: p.label }) : undefined}
+              title="Помесячно — нажмите, чтобы увидеть, из чего собраны «Прочие»"
+            />
+          );
+        }
         if (pk === "current") {
           // Остаток считает бэкенд — по каждой статье внутри «Прочих»
           // отдельно. План − факт здесь врал: неоплаченная плановая
@@ -1784,6 +1937,32 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
   const avgRub = Math.round(row.avg_fact ?? 0);
   const avgLine = avgRub > 0 ? `ср. ${fmt(avgRub)} ₽/мес` : null;
 
+  // По половинам: под статьёй — план и остаток каждой части.
+  const halvesKind = row.kind === "INCOME" ? "INCOME" : "EXPENSE";
+  const openSplit = pk === "halves" && canEdit && !!editing.halves && focusPeriod ? () => editing.halves!.openSplit({
+    categoryId: row.category_id!,
+    kind: halvesKind,
+    title: row.title,
+    periodLabel: focusPeriod.label,
+    year: focusPeriod.year,
+    month: focusPeriod.month,
+    plan: cell.plan,
+    planPlanned: cell.plan_planned,
+    note: cell.note ?? "",
+    part1: cell.plan_part1 ?? null,
+  }) : undefined;
+  let halvesLine: React.ReactNode = null;
+  if (pk === "halves") {
+    if (row.is_group) {
+      const sums = rowPartSums(row, editing.halves?.rows[halvesKind] ?? [row], focusIdx);
+      if (sums.splitCount > 0) halvesLine = <MobileHalvesLine s={sums} left />;
+    } else {
+      const split = splitCell(cell);
+      if (split) halvesLine = <MobileHalvesLine s={split} onClick={openSplit} />;
+      else if (hasPlan || hasFact) halvesLine = <MobileUnsplitLine onClick={openSplit} />;
+    }
+  }
+
   return (
     <div
       className={clsx("flex items-center gap-3 border-b", row.depth > 0 ? "pl-8" : "pl-4", "pr-4 py-2.5")}
@@ -1833,6 +2012,7 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
             {avgLine}
           </div>
         )}
+        {halvesLine}
         {pct !== null && (
           <div className="mt-1.5 h-[3px] rounded-full overflow-hidden" style={{ background: "var(--app-border)" }}>
             <div className="h-full rounded-full" style={{ width: `${Math.min(pct * 100, 100)}%`, background: barColor }} />
@@ -2167,6 +2347,16 @@ export default function BudgetMatrixPage() {
   const [planEditTarget, setPlanEditTarget] = useState<PlanEditTarget | null>(null);
   const [factDetailTarget, setFactDetailTarget] = useState<FactDetailTarget | null>(null);
   const [showHidden, setShowHidden] = useState(false);
+  // «По половинам» — помнит устройство (страница рисуется только в браузере).
+  const [halvesOn, setHalvesOn] = useState<boolean>(() => {
+    try { return localStorage.getItem(HALVES_KEY) === "1"; } catch { return false; }
+  });
+  function toggleHalves() {
+    const next = !halvesOn;
+    setHalvesOn(next);
+    try { localStorage.setItem(HALVES_KEY, next ? "1" : "0"); } catch { /* приватный режим */ }
+  }
+  const [splitTarget, setSplitTarget] = useState<HalvesSplitTarget | null>(null);
   const [density, setDensityState] = useState<Density>(readDensity);
   // Свёрнутые группы статей (Квартира, Подписки…) — на устройстве, как и разделы
   const [collapsedGroups, setCollapsedGroups] = useState<Set<number>>(() => {
@@ -2453,7 +2643,7 @@ export default function BudgetMatrixPage() {
     if (!data) return;
     const ps = periods;
     const hdr = ["Категория", ...ps.flatMap(p => {
-      const k = getPeriodKind(p);
+      const k = baseKind(getPeriodKind(p));
       const lbl = periodShortLabel(p);
       if (k === "past") return [`${lbl} Ф`, `${lbl} Δ`];
       if (k === "current") return [`${lbl} П`, `${lbl} Ф`, `${lbl} Ост`];
@@ -2462,7 +2652,7 @@ export default function BudgetMatrixPage() {
 
     const rowToCsv = (title: string, cells: BudgetCell[], total: BudgetCell) =>
       [title, ...cells.slice(0, rangeCount).flatMap((c, i) => {
-        const k = getPeriodKind(ps[i]);
+        const k = baseKind(getPeriodKind(ps[i]));
         if (k === "past") return [fmt(c.fact), fmtSigned(c.deviation)];
         if (k === "current") return [fmt(c.plan), fmt(c.fact), fmt(c.plan - c.fact)];
         return [fmt(c.plan)];
@@ -2570,6 +2760,9 @@ export default function BudgetMatrixPage() {
   // Один месяц на экране → показываем его колонками текущего месяца (П/Ф/Ост).
   // Ставим до любых вызовов getPeriodKind ниже (мемо/JSX/дочерние компоненты).
   setSingleMonthAsCurrent(periods.length === 1);
+  // По половинам: один месяц на экране — он, несколько — только текущий.
+  const halvesIdx = halvesTargetIndex(periods, halvesOn);
+  setHalvesTarget(halvesIdx >= 0 ? periods[halvesIdx] : null);
 
   // Закрытые статьи/цели на период — «больше сюда не потрачу/не отложу»
   const { data: closuresData } = useQuery<Schemas["BudgetClosureOut"][]>({
@@ -2581,6 +2774,16 @@ export default function BudgetMatrixPage() {
     () => new Set((closuresData ?? []).map((c) => `${c.entity_type}:${c.entity_id}:${c.year}:${c.month}`)),
     [closuresData],
   );
+
+  // «Свободно» по частям и итоги разделов месяца, разбитого на половины.
+  const halvesSum = React.useMemo(() => {
+    const p = periods[halvesIdx];
+    if (!data || !p) return null;
+    return halvesSummary(
+      data.income_rows, data.expense_rows, halvesIdx,
+      (id) => closureSet.has(`category:${id}:${p.year}:${p.month}`),
+    );
+  }, [data, periods, halvesIdx, closureSet]);
 
   // Остаток («Ост») = сумма ПОЛОЖИТЕЛЬНЫХ остатков по листовым статьям.
   // Перевыполнил план (заработал/потратил/отложил больше) → статья даёт 0,
@@ -2610,7 +2813,7 @@ export default function BudgetMatrixPage() {
     const cats = (rows: BudgetRow[] | undefined, sec: "income" | "expense") => {
       const r = categoryRemainders(
         rows ?? [], n,
-        (cell, i) => clamp(cell, getPeriodKind(periods[i])),
+        (cell, i) => clamp(cell, baseKind(getPeriodKind(periods[i]))),
         (id, i) => closed("category", id, periods[i]),
       );
       Object.assign(catRem, r.byCategory);
@@ -2637,7 +2840,7 @@ export default function BudgetMatrixPage() {
         const arr = zeros();
         for (let i = 0; i < n; i++) {
           const p = periods[i];
-          arr[i] = closed(type, row.goal_id, p) ? 0 : clamp(row.cells[i], getPeriodKind(p));
+          arr[i] = closed(type, row.goal_id, p) ? 0 : clamp(row.cells[i], baseKind(getPeriodKind(p)));
           section[sec][i] += arr[i];
         }
         map[row.goal_id] = arr;
@@ -2649,7 +2852,7 @@ export default function BudgetMatrixPage() {
     const debts = (rows: BudgetDebtRow[] | undefined, sec: "debtIn" | "debtOut") => {
       for (const row of rows ?? []) {
         for (let i = 0; i < n; i++) {
-          section[sec][i] += clamp(row.cells[i], getPeriodKind(periods[i]));
+          section[sec][i] += clamp(row.cells[i], baseKind(getPeriodKind(periods[i])));
         }
       }
     };
@@ -2661,7 +2864,7 @@ export default function BudgetMatrixPage() {
 
   // Focus period for mobile view: prefer current, then last past, then first period
   const focusIdx = React.useMemo(() => {
-    const ci = periods.findIndex(p => getPeriodKind(p) === "current");
+    const ci = periods.findIndex(p => isOpenKind(getPeriodKind(p)));
     if (ci >= 0) return ci;
     for (let i = periods.length - 1; i >= 0; i--) {
       if (getPeriodKind(periods[i]) === "past") return i;
@@ -2746,6 +2949,10 @@ export default function BudgetMatrixPage() {
     onInlineSave: handleInlineSave,
     onInlineCancel: handleInlineCancel,
     onTabNav: handleTabNav,
+    halves: data ? {
+      rows: { INCOME: data.income_rows, EXPENSE: data.expense_rows },
+      openSplit: setSplitTarget,
+    } : undefined,
   };
 
   return (
@@ -2756,6 +2963,7 @@ export default function BudgetMatrixPage() {
       <GoalPlanCellSheet target={cellTarget} onClose={() => setCellTarget(null)} />
       <OtherPlanSheet target={otherPlanTarget} onClose={() => setOtherPlanTarget(null)} />
       <CellPlannedOpsSheet target={opsTarget} onClose={() => setOpsTarget(null)} />
+      <HalvesSplitSheet target={splitTarget} onClose={() => setSplitTarget(null)} />
       <GoalSavingPlanSheet
         open={plansOpen || planGoal !== null}
         goalId={planGoal?.id}
@@ -2837,6 +3045,25 @@ export default function BudgetMatrixPage() {
             </div>
             {/* На телефоне заголовку не хватало места — от «Расширенный бюджет»
                 оставалось «Р.». CSV с телефона не нужен, у «скрытых» — иконка. */}
+            <button
+              type="button"
+              onClick={toggleHalves}
+              aria-pressed={halvesOn}
+              aria-label="По половинам"
+              title={halvesOn && halvesIdx < 0
+                ? "Делится текущий месяц — его нет на экране"
+                : "Разделить месяц на 1-ю и 2-ю части"}
+              className={clsx(
+                "text-[11px] font-medium px-3 py-1.5 rounded-lg border transition-colors flex items-center gap-1.5",
+                halvesOn
+                  ? "bg-[var(--app-accent-weak)] border-[var(--app-accent)] text-[var(--app-accent-ink)]"
+                  : "border-slate-200 text-slate-500 hover:bg-slate-50"
+              )}
+            >
+              <Columns2 size={12} className="hidden md:block" />
+              <span className="md:hidden font-semibold">½</span>
+              <span className="hidden md:inline">По половинам</span>
+            </button>
             <button
               onClick={downloadCSV}
               className="hidden md:flex text-[11px] font-medium px-3 py-1.5 rounded-lg border transition-colors items-center gap-1.5 border-slate-200 text-slate-500 hover:bg-slate-50"
@@ -2994,6 +3221,7 @@ export default function BudgetMatrixPage() {
                 />
               </>}
               <MobileTotRow label="Итого расходы" totals={data.expense_totals} kind="expense" monthOver={focusOver} />
+              {halvesSum && focusIdx === halvesIdx && <MobileHalvesSummary summary={halvesSum} />}
 
               {/* ОТЛОЖИТЬ */}
               {data.goal_rows.length > 0 && <>
@@ -3117,7 +3345,7 @@ export default function BudgetMatrixPage() {
                     return Array.from({ length: periodColCount(k) }).map((_, j) => (
                       <col
                         key={`${p.index}-${j}`}
-                        style={k === "current" ? { background: "color-mix(in srgb, var(--app-accent) 7%, transparent)" } : undefined}
+                        style={isOpenKind(k) ? { background: "color-mix(in srgb, var(--app-accent) 7%, transparent)" } : undefined}
                       />
                     ));
                   })}
@@ -3215,6 +3443,7 @@ export default function BudgetMatrixPage() {
                   <TotalsRow
                     label="Итого доходы"
                     totals={data.income_totals}
+                    halvesSums={halvesSum?.income}
                     kind="income"
                     periodCount={rangeCount}
                     periods={periods}
@@ -3318,6 +3547,7 @@ export default function BudgetMatrixPage() {
                   <TotalsRow
                     label="Итого расходы"
                     totals={data.expense_totals}
+                    halvesSums={halvesSum?.expense}
                     kind="expense"
                     periodCount={rangeCount}
                     periods={periods}
@@ -3388,6 +3618,11 @@ export default function BudgetMatrixPage() {
                         remaining={rem.section.goal}
                       />
                     </>
+                  )}
+
+                  {/* ── СВОБОДНО ПО ЧАСТЯМ (месяц по половинам) ── */}
+                  {halvesSum && halvesIdx >= 0 && (
+                    <HalvesFreeRows periods={periods} periodCount={rangeCount} idx={halvesIdx} summary={halvesSum} />
                   )}
 
                   {/* ── РЕЗУЛЬТАТ ── */}

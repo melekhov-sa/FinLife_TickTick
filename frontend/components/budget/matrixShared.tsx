@@ -5,7 +5,7 @@
 // и любая правка в нём становилась рискованной.
 
 import React from "react";
-import type { BudgetPeriod } from "@/types/api";
+import type { BudgetPeriod, BudgetRow } from "@/types/api";
 import { periodKind, type PeriodKind } from "@/lib/budgetMatrix";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -23,6 +23,10 @@ export function fmtSigned(n: number): string {
 
 export type { PeriodKind };
 
+/** Вид периода в таблице: к обычным трём — «по половинам» (одна колонка
+ *  месяца, разбитая на 1-ю и 2-ю части; lib/budgetHalves.ts). */
+export type MatrixKind = PeriodKind | "halves";
+
 // Когда на экране ровно один месяц (любой — прошлый/текущий/будущий), трактуем
 // его как текущий: колонки П/Ф/Ост, чтобы заранее внесённые операции сразу
 // были видны в бюджете. Флаг выставляется в основном компоненте до рендера
@@ -38,7 +42,16 @@ export function setSingleMonthAsCurrent(v: boolean): void {
   _singleMonthAsCurrent = v;
 }
 
-export function getPeriodKind(p: BudgetPeriod): PeriodKind {
+// Месяц, разбитый на половины («По половинам»), — тем же приёмом: страница
+// ставит его перед отрисовкой, null — ничего не разбито.
+let _halvesKey: string | null = null;
+
+export function setHalvesTarget(p: { year: number; month: number } | null | undefined): void {
+  _halvesKey = p ? `${p.year}-${p.month}` : null;
+}
+
+export function getPeriodKind(p: BudgetPeriod): MatrixKind {
+  if (_halvesKey !== null && `${p.year}-${p.month}` === _halvesKey) return "halves";
   if (_singleMonthAsCurrent) return "current";
   // Три колонки — у текущего месяца и у следующего, если в нём уже есть
   // факт; дальше — только план (lib/budgetMatrix.ts, periodKind).
@@ -47,8 +60,19 @@ export function getPeriodKind(p: BudgetPeriod): PeriodKind {
 
 // Columns per period kind:
 // past: Ф, Δ (2)  |  current: П, Ф, Ост (3)  |  future: П (1)
-export function periodColCount(kind: PeriodKind): number {
-  return kind === "current" ? 3 : kind === "past" ? 2 : 1;
+// halves: 1-я часть П, Ф, Ост + 2-я часть П, Ф, Ост (6)
+export function periodColCount(kind: MatrixKind): number {
+  return kind === "halves" ? 6 : kind === "current" ? 3 : kind === "past" ? 2 : 1;
+}
+
+/** Текущий или разбитый на половины — месяц, по которому ещё ждут денег. */
+export function isOpenKind(kind: MatrixKind): boolean {
+  return kind === "current" || kind === "halves";
+}
+
+/** Вид для помесячных расчётов (остаток, прогноз, CSV): половины — это текущий месяц. */
+export function baseKind(kind: MatrixKind): PeriodKind {
+  return kind === "halves" ? "current" : kind;
 }
 
 // Топ-10 расходных статей периода выделяются типографикой (жирнее/темнее) —
@@ -71,6 +95,22 @@ export interface PlanEditTarget {
   currentNote: string;
   goalId?: number;        // set for goal/withdrawal rows
   goalPlanType?: string;  // "goal" or "withdrawal"
+}
+
+/** Окно разбивки плана статьи на 1-ю и 2-ю части (HalvesSplitSheet). */
+export interface HalvesSplitTarget {
+  categoryId: number;
+  kind: "INCOME" | "EXPENSE";
+  title: string;
+  periodLabel: string;
+  year: number;
+  month: number;
+  /** Весь план клетки: руками + плановые операции. */
+  plan: number;
+  planPlanned: number;
+  note: string;
+  /** Сумма 1-й части; null — не разбита. */
+  part1: number | null;
 }
 
 export interface FactDetailTarget {
@@ -105,6 +145,11 @@ export interface EditingProps {
   onInlineSave: (target: PlanEditTarget) => void;
   onInlineCancel: () => void;
   onTabNav: (dir: "next" | "prev", fromKey: string, savedTarget: PlanEditTarget) => void;
+  /** Бюджет по половинам: строки разделов (суммы групп) и окно разбивки. */
+  halves?: {
+    rows: { INCOME: BudgetRow[]; EXPENSE: BudgetRow[] };
+    openSplit: (target: HalvesSplitTarget) => void;
+  };
 }
 
 export interface DragHandlers {
