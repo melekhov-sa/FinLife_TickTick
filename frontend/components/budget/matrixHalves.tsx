@@ -289,7 +289,7 @@ export function MobileUnsplitLine({ onClick }: { onClick?: () => void }) {
   );
 }
 
-/** «Свободно» по частям — блоком после «Итого расходы». */
+/** «Свободно» по частям — блоком в итогах, над «Свободно» за месяц. */
 export function MobileHalvesSummary({ summary }: { summary: HalvesSummary }) {
   const unsplitIn = summary.income.unsplitPlan;
   const unsplitOut = summary.expense.unsplitPlan;
