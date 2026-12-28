@@ -1,6 +1,5 @@
 "use client";
 
-import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { ThemeProvider } from "next-themes";
@@ -11,6 +10,7 @@ import { ChunkReloadGuard } from "@/components/ChunkReloadGuard";
 import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
 import { PERSIST_MAX_AGE_MS, QUERY_CACHE_BUSTER, shouldPersistQuery } from "@/lib/queryPersist";
+import { AppQueryClient } from "@/lib/derivedQueries";
 
 // SSR-безопасная заглушка хранилища (на сервере окна нет)
 const noopStorage = {
@@ -20,9 +20,11 @@ const noopStorage = {
 };
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  // AppQueryClient сам сбрасывает производные запросы (капитал вслед за
+  // кошельками и операциями) — lib/derivedQueries.ts.
   const [queryClient] = useState(
     () =>
-      new QueryClient({
+      new AppQueryClient({
         defaultOptions: {
           queries: {
             staleTime: 30 * 1000,
