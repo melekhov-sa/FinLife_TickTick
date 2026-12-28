@@ -2523,6 +2523,15 @@ html.dark[data-color-theme="vivid"] {
     line-height: 1.3;
   }
 
+  /* Меню пунктов у <select>. Фон поля — полупрозрачный --app-card-bg, а меню
+     Chrome рисует этим же фоном поверх белого: в тёмной теме выходил светлый
+     текст на белом. Пунктам — непрозрачный фон всплывающих слоёв.
+     Страж — lib/__tests__/floatingSurfaces.test.ts. */
+  select option, select optgroup {
+    background-color: var(--app-sheet-bg);
+    color: var(--t-primary);
+  }
+
   /* ── Custom scrollbar ──────────────────────────────────────────────────── */
   ::-webkit-scrollbar {
     width: 5px;

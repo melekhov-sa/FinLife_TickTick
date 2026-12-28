@@ -81,3 +81,17 @@ describe("фон полей ввода", () => {
     expect(offenders, "фон поля — var(--app-card-bg)").toEqual([]);
   });
 });
+
+// Страж: меню пунктов у <select>. Фон самого поля — полупрозрачный
+// --app-card-bg, а меню браузер (Chrome на Windows) рисует этим же фоном
+// поверх белого: в тёмной теме выходил светлый текст на белом — так было
+// с выбором месяца в бюджете (28.12). У пунктов — свой непрозрачный фон.
+describe("меню выпадающего списка", () => {
+  it("у пунктов <select> непрозрачный фон и цвет текста темы", () => {
+    const css = readFileSync(join(ROOT, "app", "globals.css"), "utf8");
+    const rule = css.match(/(?:^|\n)\s*select option[^{]*\{([^}]*)\}/);
+    expect(rule, "правило «select option» в app/globals.css").not.toBeNull();
+    expect(rule![1]).toMatch(/background-color:\s*var\(--app-sheet-bg\)/);
+    expect(rule![1]).toMatch(/(?:^|[\s;])color:\s*var\(--t-primary\)/);
+  });
+});
