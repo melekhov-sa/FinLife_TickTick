@@ -5650,6 +5650,8 @@ export interface components {
             color: string | null;
             /** Emoji */
             emoji: string | null;
+            /** Half Default */
+            half_default: ("FIRST" | "SECOND" | "EQUAL") | null;
         };
         /** FinStateBlock */
         FinStateBlock: {
@@ -6357,9 +6359,15 @@ export interface components {
             is_computed: boolean;
             /**
              * Plan Part1
-             * @description Бюджет по половинам: сумма 1-й части от плана клетки, null — статья не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт складывает из подстатей.
+             * @description Бюджет по половинам: сумма 1-й части от плана клетки, null — статья не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт складывает из подстатей. Без ручной разбивки — по настройке статьи.
              */
             plan_part1: number | null;
+            /**
+             * Plan Part1 Auto
+             * @description plan_part1 посчитан по настройке статьи (часть месяца по умолчанию), а не раскидан руками.
+             * @default false
+             */
+            plan_part1_auto: boolean;
         };
         /** MatrixCategoryRow */
         MatrixCategoryRow: {
@@ -6378,6 +6386,16 @@ export interface components {
             kind: "INCOME" | "EXPENSE";
             /** Parent Id */
             parent_id: number | null;
+            /**
+             * Half Default
+             * @description Бюджет по половинам: своя настройка статьи — куда идёт план, если месяц не раскидан руками.
+             */
+            half_default: ("FIRST" | "SECOND" | "EQUAL") | null;
+            /**
+             * Half Default Effective
+             * @description Действующая настройка: своя или унаследованная от группы.
+             */
+            half_default_effective: ("FIRST" | "SECOND" | "EQUAL") | null;
             /** Depth */
             depth: number;
             /**
@@ -8473,6 +8491,8 @@ export interface components {
             color?: string | null;
             /** Emoji */
             emoji?: string | null;
+            /** Half Default */
+            half_default?: ("FIRST" | "SECOND" | "EQUAL") | null;
         };
         /** UpdateGoalBody */
         UpdateGoalBody: {

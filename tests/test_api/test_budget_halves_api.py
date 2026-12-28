@@ -97,3 +97,54 @@ def test_plan_part1_is_required(client, gifts):
         "year": 2026, "month": 12, "category_id": 3, "kind": "EXPENSE",
     })
     assert resp.status_code == 422
+
+
+# ── Часть месяца по умолчанию у статьи ─────────────────────────────────────
+
+@pytest.fixture()
+def fin_client(db_session):
+    def override_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_db
+    with patch("app.api.v2.budget.get_user_id", return_value=ACCT), \
+            patch("app.api.v2.finance.get_user_id", return_value=ACCT), \
+            patch.object(clock, "now_utc", return_value=NOW):
+        yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def _set_default(client, value, category_id=3):
+    return client.patch(f"/api/v2/fin-categories/{category_id}", json={"half_default": value})
+
+
+def test_default_set_shows_in_list_and_matrix(fin_client, gifts):
+    resp = _set_default(fin_client, "EQUAL")
+    assert resp.status_code == 200, resp.text
+    cats = fin_client.get("/api/v2/fin-categories").json()
+    assert next(c for c in cats if c["category_id"] == 3)["half_default"] == "EQUAL"
+    cell = _cell(fin_client)
+    assert cell["plan_part1"] == 10000.0
+    assert cell["plan_part1_auto"] is True
+
+
+def test_default_null_clears(fin_client, gifts):
+    _set_default(fin_client, "FIRST")
+    assert _set_default(fin_client, None).status_code == 200
+    cell = _cell(fin_client)
+    assert cell["plan_part1"] is None
+    assert cell["plan_part1_auto"] is False
+
+
+def test_default_untouched_by_other_fields(fin_client, gifts):
+    _set_default(fin_client, "SECOND")
+    assert fin_client.patch("/api/v2/fin-categories/3", json={"color": "#112233"}).status_code == 200
+    assert _cell(fin_client)["plan_part1"] == 0.0
+
+
+def test_default_bad_value_is_422(fin_client, gifts):
+    assert _set_default(fin_client, "THIRD").status_code == 422
+
+
+def test_default_foreign_category_is_404(fin_client, gifts):
+    assert _set_default(fin_client, "FIRST", category_id=30).status_code == 404

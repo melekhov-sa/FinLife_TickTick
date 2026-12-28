@@ -17174,6 +17174,22 @@
        }
       ],
       "title": "Emoji"
+     },
+     "half_default": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "FIRST",
+         "SECOND",
+         "EQUAL"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Half Default"
      }
     },
     "type": "object",
@@ -17187,7 +17203,8 @@
      "is_system",
      "is_mandatory",
      "color",
-     "emoji"
+     "emoji",
+     "half_default"
     ],
     "title": "FinCategoryItemFull"
    },
@@ -19537,7 +19554,13 @@
        }
       ],
       "title": "Plan Part1",
-      "description": "Бюджет по половинам: сумма 1-й части от плана клетки, null — статья не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт складывает из подстатей."
+      "description": "Бюджет по половинам: сумма 1-й части от плана клетки, null — статья не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт складывает из подстатей. Без ручной разбивки — по настройке статьи."
+     },
+     "plan_part1_auto": {
+      "type": "boolean",
+      "title": "Plan Part1 Auto",
+      "description": "plan_part1 посчитан по настройке статьи (часть месяца по умолчанию), а не раскидан руками.",
+      "default": false
      }
     },
     "type": "object",
@@ -19550,7 +19573,8 @@
      "note",
      "plan_unknown",
      "is_computed",
-     "plan_part1"
+     "plan_part1",
+     "plan_part1_auto"
     ],
     "title": "MatrixCategoryCell",
     "description": "Ячейка строки статьи: у неё всегда полный набор полей."
@@ -19591,6 +19615,40 @@
        }
       ],
       "title": "Parent Id"
+     },
+     "half_default": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "FIRST",
+         "SECOND",
+         "EQUAL"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Half Default",
+      "description": "Бюджет по половинам: своя настройка статьи — куда идёт план, если месяц не раскидан руками."
+     },
+     "half_default_effective": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "FIRST",
+         "SECOND",
+         "EQUAL"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Half Default Effective",
+      "description": "Действующая настройка: своя или унаследованная от группы."
      },
      "depth": {
       "type": "integer",
@@ -19635,6 +19693,8 @@
      "is_credit",
      "kind",
      "parent_id",
+     "half_default",
+     "half_default_effective",
      "depth",
      "is_group",
      "is_child",
@@ -26351,6 +26411,22 @@
        }
       ],
       "title": "Emoji"
+     },
+     "half_default": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "FIRST",
+         "SECOND",
+         "EQUAL"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Half Default"
      }
     },
     "type": "object",

@@ -18,6 +18,7 @@ from app.api.v2.deps import get_user_id
 from app.api.v2.ownership import own_fin_category, own_list
 from app.infrastructure.db.models import WalletBalance, CategoryInfo, TransactionFeed, MandatoryCategory
 from app.application.budget_day import BUDGET_DAY
+from app.application.budget_matrix import HALF_DEFAULTS
 from app.application.category_suggest import rank_categories
 from app.application.wallet_usage import wallet_usage_counts
 from app.utils.clock import as_utc, from_user_input, local_midnight, now_utc, today_local
@@ -179,6 +180,8 @@ class FinCategoryItemFull(BaseModel):
     is_mandatory: bool = False
     color: str | None = None
     emoji: str | None = None
+    # Бюджет по половинам: куда по умолчанию идёт план статьи.
+    half_default: Literal["FIRST", "SECOND", "EQUAL"] | None = None
 
 
 @router.get("/fin-categories/suggest", response_model=list[int])
@@ -296,6 +299,7 @@ def list_fin_categories(
             is_archived=c.is_archived,
             is_system=c.is_system,
             is_mandatory=c.category_id in mandatory_ids,
+            half_default=c.half_default if c.half_default in HALF_DEFAULTS else None,
         )
         for c in cats
     ]
@@ -385,6 +389,8 @@ class UpdateFinCategoryRequest(BaseModel):
     title: str | None = None
     color: str | None = None  # "#RRGGBB"; пустая строка = сбросить в авто
     emoji: str | None = None  # эмодзи; пустая строка = сбросить в авто
+    # Бюджет по половинам: часть месяца по умолчанию; null — снять.
+    half_default: Literal["FIRST", "SECOND", "EQUAL"] | None = None
 
 
 @router.patch("/fin-categories/{category_id}")
@@ -419,6 +425,11 @@ def update_fin_category(
         if len(raw_e) > 8:
             raise HTTPException(status_code=400, detail="Слишком длинный эмодзи")
         cat.emoji = raw_e or None
+        db.commit()
+
+    # Часть месяца по умолчанию — тоже поле read-модели, без события.
+    if "half_default" in body.model_fields_set:
+        cat.half_default = body.half_default
         db.commit()
 
     if title is not None:

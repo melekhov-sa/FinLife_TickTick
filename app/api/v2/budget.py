@@ -60,7 +60,10 @@ class MatrixCategoryCell(BaseModel):
     plan_part1: float | None = Field(
         None, description="Бюджет по половинам: сумма 1-й части от плана клетки, null — статья "
         "не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт "
-        "складывает из подстатей.")
+        "складывает из подстатей. Без ручной разбивки — по настройке статьи.")
+    plan_part1_auto: bool = Field(
+        False, description="plan_part1 посчитан по настройке статьи (часть месяца по "
+        "умолчанию), а не раскидан руками.")
 
 
 class MatrixResultCell(BaseModel):
@@ -89,6 +92,11 @@ class MatrixCategoryRow(BaseModel):
     is_credit: bool
     kind: Literal["INCOME", "EXPENSE"]
     parent_id: int | None
+    half_default: Literal["FIRST", "SECOND", "EQUAL"] | None = Field(
+        None, description="Бюджет по половинам: своя настройка статьи — куда идёт план, "
+        "если месяц не раскидан руками.")
+    half_default_effective: Literal["FIRST", "SECOND", "EQUAL"] | None = Field(
+        None, description="Действующая настройка: своя или унаследованная от группы.")
     depth: int
     # Статья с подстатьями — заголовок группы: её план и факт — сумма детей,
     # план в ней не правится. Подстатьи в итоги раздела не идут (is_child).

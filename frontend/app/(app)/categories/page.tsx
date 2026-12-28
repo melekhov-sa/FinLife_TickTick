@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { Tabs } from "@/components/primitives/Tabs";
 import { api } from "@/lib/api";
 import { Select } from "@/components/ui/Select";
-import { Pencil, Check, X, Archive, ArchiveRestore, Plus, Lock } from "lucide-react";
+import { Pencil, Check, X, Archive, ArchiveRestore, Plus, Lock, Columns2 } from "lucide-react";
 import { clsx } from "clsx";
 import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
@@ -22,6 +22,7 @@ import { ActionSheet } from "@/components/primitives/ActionSheet";
 import { EMOJI_CHOICES, getCategoryEmoji } from "@/lib/categoryEmoji";
 import type { Schemas } from "@/types/contract";
 import { MONEY_TABS, moneyTabFor } from "@/lib/moneyTabs";
+import { HALF_RULE_LABEL, type HalfRule } from "@/lib/budgetHalves";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -121,6 +122,91 @@ function useSetEmoji() {
 }
 
 /** Эмодзи категории с поповером-выбором. */
+function useSetHalfDefault() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, value }: { categoryId: number; value: HalfRule | null }) => {
+      const body: Schemas["UpdateFinCategoryRequest"] = { half_default: value };
+      return api.patch(`/api/v2/fin-categories/${categoryId}`, body);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["fin-categories"] });
+      qc.invalidateQueries({ queryKey: ["budget-matrix"] });
+    },
+  });
+}
+
+const HALF_OPTIONS: HalfRule[] = ["FIRST", "SECOND", "EQUAL"];
+
+/** Короткая подпись настройки «часть месяца» для кнопки в строке. */
+function halfShort(own: HalfRule | null, inherited: HalfRule | null): string {
+  if (own) return own === "EQUAL" ? "поровну" : own === "FIRST" ? "1-я" : "2-я";
+  if (inherited) return "как группа";
+  return "часть?";
+}
+
+/**
+ * Часть месяца по умолчанию (бюджет «По половинам»): месяц, который не
+ * раскидан руками, делится по ней сам. Подстатья без своей — как группа.
+ */
+function HalfDefaultPick({ cat, inherited }: { cat: FinCategory; inherited: HalfRule | null }) {
+  const [open, setOpen] = useState(false);
+  const { mutate: setHalf } = useSetHalfDefault();
+  const own = cat.half_default ?? null;
+  const pick = (value: HalfRule | null) => {
+    setHalf({ categoryId: cat.category_id, value });
+    setOpen(false);
+  };
+  const row = (value: HalfRule | null, label: string) => (
+    <button
+      key={value ?? "none"}
+      type="button"
+      onClick={() => pick(value)}
+      className="w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-[13px] text-left nav-hover"
+      style={{ color: own === value ? "var(--app-accent)" : "var(--t-primary)" }}
+    >
+      <span>{label}</span>
+      {own === value && <Check size={13} strokeWidth={2.5} />}
+    </button>
+  );
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      side="bottom"
+      align="end"
+      className="min-w-[240px] p-2"
+      trigger={
+        <button
+          type="button"
+          className={clsx(
+            "flex items-center gap-1 py-1 px-2 rounded-lg border text-[11px] transition-all",
+            own
+              ? "border-[var(--app-accent)]/40"
+              : "border-slate-200 dark:border-white/[0.07] hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+          )}
+          style={own
+            ? { background: "var(--app-accent-weak)", color: "var(--app-accent)" }
+            : { color: "var(--t-faint)" }}
+          title="Часть месяца по умолчанию — для бюджета «По половинам»"
+        >
+          <Columns2 size={11} />
+          <span>{halfShort(own, inherited)}</span>
+        </button>
+      }
+    >
+      <p className="px-2.5 pt-1 pb-1.5 text-[12px] font-semibold" style={{ color: "var(--t-primary)" }}>
+        Часть месяца по умолчанию
+      </p>
+      {HALF_OPTIONS.map((o) => row(o, HALF_RULE_LABEL[o]))}
+      {row(null, inherited ? `Как у группы · ${HALF_RULE_LABEL[inherited].toLowerCase()}` : "Не задано")}
+      <p className="px-2.5 pt-1.5 text-[11px] leading-snug" style={{ color: "var(--t-faint)" }}>
+        Бюджет «По половинам»: месяц, который не раскидан руками, делится сам.
+      </p>
+    </Popover>
+  );
+}
+
 function EmojiPick({ cat, editable }: { cat: FinCategory; editable: boolean }) {
   const [open, setOpen] = useState(false);
   const { mutate: setEmoji } = useSetEmoji();
@@ -223,16 +309,22 @@ function CategoryRow({
   cat,
   isChild,
   monthFact = 0,
+  inheritedHalf = null,
 }: {
   cat: FinCategory;
   isChild: boolean;
   /** Факт за текущий месяц по категории, ₽. */
   monthFact?: number;
+  /** Часть месяца группы — подстатья без своей берёт её. */
+  inheritedHalf?: HalfRule | null;
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(cat.title);
   const [archivePopoverOpen, setArchivePopoverOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [halfSheetOpen, setHalfSheetOpen] = useState(false);
+  const { mutate: setHalf } = useSetHalfDefault();
+  const ownHalf = cat.half_default ?? null;
   const inputRef = useRef<HTMLInputElement>(null);
 
   const { mutate: rename, isPending: renaming } = useRenameCategory();
@@ -350,32 +442,59 @@ function CategoryRow({
         </span>
       )}
 
-      {/* Мобила: шит действий по тапу */}
+      {/* Мобила: шит действий по тапу. Нажатия из портала всплывают по
+          дереву React — не пускаем их до строки, иначе тап по фону снова
+          откроет меню. */}
       {!cat.is_system && (
-        <ActionSheet
-          open={sheetOpen}
-          onClose={() => setSheetOpen(false)}
-          title={cat.title}
-          actions={[
-            ...(cat.category_type === "EXPENSE" && !cat.is_archived
-              ? [{
-                  label: cat.is_mandatory ? "Убрать «обязательная»" : "Пометить обязательной",
-                  onClick: () => setMandatory({ categoryId: cat.category_id, value: !cat.is_mandatory }),
-                }]
-              : []),
-            ...(!cat.is_archived
-              ? [{ label: "Переименовать", onClick: () => startEdit() }]
-              : []),
-            cat.is_archived
-              ? { label: "Восстановить из архива", onClick: () => restore(cat.category_id) }
-              : { label: "В архив", onClick: () => archive(cat.category_id), destructive: true },
-          ]}
-        />
+        <span className="contents" onClick={(e) => e.stopPropagation()}>
+          <ActionSheet
+            open={sheetOpen}
+            onClose={() => setSheetOpen(false)}
+            title={cat.title}
+            actions={[
+              ...(cat.category_type === "EXPENSE" && !cat.is_archived
+                ? [{
+                    label: cat.is_mandatory ? "Убрать «обязательная»" : "Пометить обязательной",
+                    onClick: () => setMandatory({ categoryId: cat.category_id, value: !cat.is_mandatory }),
+                  }]
+                : []),
+              ...(!cat.is_archived
+                ? [
+                    {
+                      label: `Часть месяца: ${ownHalf ? HALF_RULE_LABEL[ownHalf].toLowerCase() : inheritedHalf ? "как группа" : "не задана"}`,
+                      onClick: () => setHalfSheetOpen(true),
+                    },
+                    { label: "Переименовать", onClick: () => startEdit() },
+                  ]
+                : []),
+              cat.is_archived
+                ? { label: "Восстановить из архива", onClick: () => restore(cat.category_id) }
+                : { label: "В архив", onClick: () => archive(cat.category_id), destructive: true },
+            ]}
+          />
+          <ActionSheet
+            open={halfSheetOpen}
+            onClose={() => setHalfSheetOpen(false)}
+            title="Часть месяца по умолчанию — месяц, не раскиданный руками, делится сам"
+            actions={[
+              ...HALF_OPTIONS.map((o) => ({
+                label: (ownHalf === o ? "✓ " : "") + HALF_RULE_LABEL[o],
+                onClick: () => setHalf({ categoryId: cat.category_id, value: o }),
+              })),
+              {
+                label: (ownHalf === null ? "✓ " : "")
+                  + (inheritedHalf ? `Как у группы · ${HALF_RULE_LABEL[inheritedHalf].toLowerCase()}` : "Не задано"),
+                onClick: () => setHalf({ categoryId: cat.category_id, value: null }),
+              },
+            ]}
+          />
+        </span>
       )}
 
       {/* Actions (десктоп) */}
       {!cat.is_system && !editing && (
         <div className="hidden md:flex items-center gap-1 ml-2 shrink-0">
+          {!cat.is_archived && <HalfDefaultPick cat={cat} inherited={inheritedHalf} />}
           {cat.category_type === "EXPENSE" && !cat.is_archived && (
             <Tooltip content={cat.is_mandatory ? "Обязательный расход — нажми, чтобы снять" : "Пометить как обязательный расход"}>
               <button
@@ -669,8 +788,11 @@ export default function CategoriesPage() {
           </p>
         )}
 
+        {/* Без overflow-hidden: меню в строках (часть месяца, «В архив») — не
+            в портале, карточка обрезала бы их у нижних строк. Скругление
+            подсветки — у крайних строк. */}
         {!isLoading && !isError && (
-          <div className="bg-[var(--dash-card-bg)] border border-[var(--dash-card-border)] shadow-[var(--dash-card-shadow)] rounded-2xl overflow-hidden">
+          <div className="bg-[var(--dash-card-bg)] border border-[var(--dash-card-border)] shadow-[var(--dash-card-shadow)] rounded-2xl [&>div:first-child>div:first-child]:rounded-t-2xl [&>:last-child]:rounded-b-2xl [&>div:last-child>div:last-child]:rounded-b-2xl">
             {activeParents.length === 0 && orphans.length === 0 ? (
               <div className="py-12 text-center text-sm" style={{ color: "var(--t-muted)" }}>
                 Нет категорий
@@ -683,7 +805,13 @@ export default function CategoriesPage() {
                     <div key={parent.category_id}>
                       <CategoryRow cat={parent} isChild={false} monthFact={monthFactMap[parent.category_id]} />
                       {children.map((child) => (
-                        <CategoryRow key={child.category_id} cat={child} isChild={true} monthFact={monthFactMap[child.category_id]} />
+                        <CategoryRow
+                          key={child.category_id}
+                          cat={child}
+                          isChild={true}
+                          monthFact={monthFactMap[child.category_id]}
+                          inheritedHalf={parent.half_default ?? null}
+                        />
                       ))}
                     </div>
                   );

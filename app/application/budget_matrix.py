@@ -5,7 +5,7 @@ Builds a horizontal matrix of N consecutive period columns + totals.
 Uses SQL CASE WHEN bucketing for single-query aggregation per data source.
 """
 from datetime import date as date_type, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Dict, Any, List, Tuple
 
 from sqlalchemy import func, case, and_, literal, extract
@@ -31,6 +31,25 @@ SHORT_MONTH_NAMES = {
 RANGE_LIMITS = {"day": 60, "week": 26, "month": 24, "year": 10}
 
 _ZERO = Decimal("0")
+
+# Бюджет по половинам: куда идёт план статьи, если месяц не раскидан руками.
+HALF_DEFAULTS = ("FIRST", "SECOND", "EQUAL")
+
+
+def default_part1(plan: Decimal, rule: str | None) -> Decimal | None:
+    """Сумма 1-й части месяца по настройке статьи; None — настройки нет.
+
+    Поровну — пополам до рубля, нечётный рубль уходит в 1-ю часть (как
+    кнопка «Поровну» на сайте).
+    """
+    if rule not in HALF_DEFAULTS:
+        return None
+    total = max(plan, _ZERO)
+    if rule == "FIRST":
+        return total
+    if rule == "SECOND":
+        return _ZERO
+    return (total / 2).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
 
 def _goal_realloc_cutoff(db) -> int:
@@ -168,6 +187,15 @@ class BudgetMatrixService:
         # Половины месяца бывают только у месяца: в колонке года слились бы
         # разбивки двенадцати месяцев, и «1-я часть года» ничего не значит.
         split_months = grain == "month"
+        # Часть месяца по умолчанию: своя у статьи, иначе — у её группы.
+        half_by_id = {c.category_id: c.half_default for c in all_categories}
+
+        def _half_effective(cat: CategoryInfo) -> str | None:
+            own = cat.half_default
+            if own in HALF_DEFAULTS:
+                return own
+            inherited = half_by_id.get(cat.parent_id) if cat.parent_id is not None else None
+            return inherited if inherited in HALF_DEFAULTS else None
 
         n = len(periods)
 
@@ -185,6 +213,7 @@ class BudgetMatrixService:
             total_plan_manual = _ZERO
             total_plan_planned = _ZERO
             total_fact = _ZERO
+            half_rule = _half_effective(cat)
             for i in range(n):
                 key_f = (cat.category_id, kind, i)
                 key_p = (cat.category_id, kind, i)
@@ -203,12 +232,19 @@ class BudgetMatrixService:
                         is_computed = True
                 fact = fact_map.get(key_f, _ZERO)
                 note = note_map.get(key_p, "")
+                # Ручная разбивка месяца важнее настройки статьи.
+                part1 = part1_map.get(key_p) if split_months else None
+                part1_auto = False
+                if split_months and part1 is None:
+                    part1 = default_part1(plan, half_rule)
+                    part1_auto = part1 is not None
                 cells.append({
                     "plan": plan, "plan_manual": pm, "plan_planned": pp,
                     "fact": fact, "deviation": fact - plan, "note": note,
                     "plan_unknown": key_p in planned_unknown,
                     "is_computed": is_computed,
-                    "plan_part1": part1_map.get(key_p) if split_months else None,
+                    "plan_part1": part1,
+                    "plan_part1_auto": part1_auto,
                 })
                 total_plan += plan
                 total_plan_manual += pm
@@ -223,6 +259,8 @@ class BudgetMatrixService:
                 "is_credit": cat.category_id == system_credit_repayment_id,
                 "kind": kind,
                 "parent_id": cat.parent_id,
+                "half_default": cat.half_default if cat.half_default in HALF_DEFAULTS else None,
+                "half_default_effective": half_rule,
                 "depth": 0 if (cat.parent_id is None or (hidden_category_ids and cat.parent_id in hidden_category_ids)) else 1,
                 "cells": cells,
                 "total": {
@@ -1180,6 +1218,7 @@ class BudgetMatrixService:
                 parent_row["cells"][i]["deviation"] = agg_fact - agg_plan
                 # Группа сама не делится: её части сайт складывает из подстатей.
                 parent_row["cells"][i]["plan_part1"] = None
+                parent_row["cells"][i]["plan_part1_auto"] = False
                 # Точка «без суммы» поднимается на группу, если она есть у своей строки или у детей
                 parent_row["cells"][i]["plan_unknown"] = (
                     parent_row["cells"][i].get("plan_unknown", False)

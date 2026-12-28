@@ -220,3 +220,34 @@ export function otherPart(total: number, part: number): number {
 export function halfOf(total: number): number {
   return Math.round(total / 2);
 }
+
+/** Часть месяца по умолчанию у статьи (categories.half_default). */
+export type HalfRule = "FIRST" | "SECOND" | "EQUAL";
+
+export const HALF_RULE_LABEL: Record<HalfRule, string> = {
+  FIRST: "1-я часть",
+  SECOND: "2-я часть",
+  EQUAL: "Поровну",
+};
+
+/** Сумма 1-й части по правилу статьи — так же считает сервер. */
+export function ruleFirst(total: number, rule: HalfRule): number {
+  const t = Math.max(total, 0);
+  if (rule === "FIRST") return cents(t);
+  if (rule === "SECOND") return 0;
+  return halfOf(t);
+}
+
+/**
+ * Что отправить в plan-split. Части совпали с правилом статьи — null: месяц
+ * живёт по правилу и сам пересчитается, если поменяют план.
+ */
+export function partForSave(total: number, first: number, rule: HalfRule | null): number | null {
+  if (rule && Math.abs(ruleFirst(total, rule) - first) < 0.005) return null;
+  return first;
+}
+
+/** Правило группы, которое статья наследует: есть, только когда своего нет. */
+export function inheritedRule(own: HalfRule | null, effective: HalfRule | null): HalfRule | null {
+  return own ? null : effective;
+}

@@ -7,7 +7,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/formErrors";
 import { parseAmount } from "@/lib/stats";
-import { halfOf, otherPart } from "@/lib/budgetHalves";
+import { HALF_RULE_LABEL, halfOf, otherPart, partForSave, ruleFirst, type HalfRule } from "@/lib/budgetHalves";
 import type { Schemas } from "@/types/contract";
 import { fmt, type HalvesSplitTarget } from "./matrixShared";
 
@@ -18,6 +18,11 @@ import { fmt, type HalvesSplitTarget } from "./matrixShared";
  * План месяца можно поправить тут же — иначе ради новой суммы пришлось бы
  * выключать «По половинам». Дат у частей нет: что платить из какой
  * зарплаты, решает человек.
+ *
+ * У статьи может быть настройка «часть месяца» (1-я, 2-я, поровну) — своя
+ * или группы. Пока части не трогали руками, они идут по ней. Разбивку руками
+ * сохраняем, только если она отличается от настройки: совпала — месяц живёт
+ * по настройке и сам пересчитается, когда поменяют план.
  */
 
 const inputCls = "w-full rounded-lg px-3 py-2 text-[14px] tabular-nums";
@@ -45,6 +50,10 @@ export function HalvesSplitSheet({
   const [part1, setPart1] = useState("");
   const [part2, setPart2] = useState("");
   const [undivided, setUndivided] = useState(false);
+  /** Своя настройка статьи, как её выбрали в окне. */
+  const [rule, setRule] = useState<HalfRule | null>(null);
+  /** Части правили руками — настройка статьи их больше не двигает. */
+  const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -54,38 +63,72 @@ export function HalvesSplitSheet({
     setFormFor(key);
     if (target) {
       const t = target.plan;
-      const first = target.part1 == null ? halfOf(t) : Math.min(Math.max(target.part1, 0), t);
+      const eff = target.halfOwn ?? target.halfInherited;
+      const first = target.part1 != null
+        ? Math.min(Math.max(target.part1, 0), t)
+        : eff ? ruleFirst(t, eff) : halfOf(t);
       setTotal(str(t));
       setPart1(str(first));
       setPart2(str(otherPart(t, first)));
       setUndivided(false);
+      setRule(target.halfOwn);
+      setTouched(target.part1 != null && !target.auto);
       setError(null);
     }
   }
 
   const totalNum = parseAmount(total);
+  /** Действующая настройка: своя, иначе группы. */
+  const effective = rule ?? target?.halfInherited ?? null;
+
+  function showParts(t: number, first: number) {
+    const a = Math.min(Math.max(first, 0), t);
+    setPart1(str(a));
+    setPart2(str(otherPart(t, a)));
+  }
 
   function setFirst(first: number) {
     if (totalNum == null || totalNum < 0) return;
-    const a = Math.min(Math.max(first, 0), totalNum);
-    setPart1(str(a));
-    setPart2(str(otherPart(totalNum, a)));
+    showParts(totalNum, first);
     setUndivided(false);
+    setTouched(true);
+  }
+
+  /** «Как в статье»: части снова по настройке. */
+  function followRule() {
+    if (!effective || totalNum == null || totalNum < 0) return;
+    showParts(totalNum, ruleFirst(totalNum, effective));
+    setUndivided(false);
+    setTouched(false);
+  }
+
+  function pickRule(r: HalfRule | null) {
+    setRule(r);
+    const eff = r ?? target?.halfInherited ?? null;
+    if (!eff) {
+      // Настройку сняли, а месяц шёл по ней — он снова не разбит.
+      if (!touched && target?.auto) setUndivided(true);
+      return;
+    }
+    // «Не делить» у статьи с настройкой нет — месяц идёт по ней.
+    setUndivided(false);
+    if (!touched && totalNum != null && totalNum >= 0) showParts(totalNum, ruleFirst(totalNum, eff));
   }
 
   function onTotal(v: string) {
     setTotal(v);
     const t = parseAmount(v);
     if (t == null || t < 0) return;
-    // План месяца поменяли — 1-я часть остаётся, разница уходит во 2-ю.
-    const a = Math.min(Math.max(parseAmount(part1) ?? 0, 0), t);
-    setPart1(str(a));
-    setPart2(str(otherPart(t, a)));
+    // Части по настройке — пересчитываем по ней. Раскиданы руками — 1-я
+    // часть остаётся, разница уходит во 2-ю.
+    if (!touched && effective) showParts(t, ruleFirst(t, effective));
+    else showParts(t, parseAmount(part1) ?? 0);
   }
 
   function onPart1(v: string) {
     setPart1(v);
     setUndivided(false);
+    setTouched(true);
     const a = parseAmount(v);
     if (a != null && totalNum != null) setPart2(str(otherPart(totalNum, a)));
   }
@@ -93,6 +136,7 @@ export function HalvesSplitSheet({
   function onPart2(v: string) {
     setPart2(v);
     setUndivided(false);
+    setTouched(true);
     const b = parseAmount(v);
     if (b != null && totalNum != null) setPart1(str(otherPart(totalNum, b)));
   }
@@ -130,15 +174,26 @@ export function HalvesSplitSheet({
           }],
         });
       }
-      const body: Schemas["BudgetPlanSplitIn"] = {
-        year: target.year,
-        month: target.month,
-        category_id: target.categoryId,
-        kind: target.kind,
-        plan_part1: undivided ? null : a,
-      };
-      await api.post("/api/v2/budget/plan-split", body);
+      const ruleChanged = rule !== target.halfOwn;
+      if (ruleChanged) {
+        const patch: Schemas["UpdateFinCategoryRequest"] = { half_default: rule };
+        await api.patch(`/api/v2/fin-categories/${target.categoryId}`, patch);
+      }
+      const next = undivided || a == null ? null : partForSave(t, a, effective);
+      // Ручной разбивки не было и не будет — писать нечего.
+      const hadManual = target.part1 != null && !target.auto;
+      if (next !== null || hadManual) {
+        const body: Schemas["BudgetPlanSplitIn"] = {
+          year: target.year,
+          month: target.month,
+          category_id: target.categoryId,
+          kind: target.kind,
+          plan_part1: next,
+        };
+        await api.post("/api/v2/budget/plan-split", body);
+      }
       await qc.invalidateQueries({ queryKey: ["budget-matrix"] });
+      if (ruleChanged) await qc.invalidateQueries({ queryKey: ["fin-categories"] });
       onClose();
     } catch (err) {
       setError(errorMessage(err, "Не удалось сохранить"));
@@ -158,6 +213,26 @@ export function HalvesSplitSheet({
     { label: "Всё в 1-ю", on: () => totalNum != null && setFirst(totalNum) },
     { label: "Всё во 2-ю", on: () => setFirst(0) },
   ];
+
+  const inherited = target?.halfInherited ?? null;
+  const ruleOptions: { value: HalfRule | null; label: string }[] = [
+    { value: null, label: inherited ? `Как у группы · ${HALF_RULE_LABEL[inherited].toLowerCase()}` : "Не задано" },
+    { value: "FIRST", label: "1-я" },
+    { value: "SECOND", label: "2-я" },
+    { value: "EQUAL", label: "Поровну" },
+  ];
+
+  const chipStyle = (on: boolean) => on
+    ? { border: "1px solid var(--app-accent)", background: "var(--app-accent-weak)", color: "var(--app-accent)" }
+    : { border: "1px solid var(--app-border)", color: "var(--t-secondary)" };
+
+  const hint = undivided
+    ? "Статья останется одной суммой на весь месяц и не войдёт в «Свободно» по частям."
+    : effective && !touched
+      ? "Части — по настройке статьи: поменяешь план, и они пересчитаются сами."
+      : effective
+        ? "Раскидано руками — для этого месяца это важнее настройки статьи. «Как в статье» вернёт её."
+        : "Вводишь одну часть — вторая получает остаток месяца. Потраченное сначала идёт из 1-й части, сверх неё — из 2-й.";
 
   return (
     <BottomSheet
@@ -241,24 +316,55 @@ export function HalvesSplitSheet({
                 {q.label}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setUndivided(true)}
-              aria-pressed={undivided}
-              className="rounded-lg px-3 py-1.5 text-[12.5px] font-medium"
-              style={undivided
-                ? { border: "1px solid var(--app-accent)", background: "var(--app-accent-weak)", color: "var(--app-accent)" }
-                : { border: "1px solid var(--app-border)", color: "var(--t-secondary)" }}
-            >
-              Не делить
-            </button>
+            {effective ? (
+              <button
+                type="button"
+                onClick={followRule}
+                aria-pressed={!touched}
+                className="rounded-lg px-3 py-1.5 text-[12.5px] font-medium"
+                style={chipStyle(!touched)}
+              >
+                Как в статье
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setUndivided(true)}
+                aria-pressed={undivided}
+                className="rounded-lg px-3 py-1.5 text-[12.5px] font-medium"
+                style={chipStyle(undivided)}
+              >
+                Не делить
+              </button>
+            )}
           </div>
 
           <p className="text-[11.5px] leading-snug" style={{ color: "var(--t-faint)" }}>
-            {undivided
-              ? "Статья останется одной суммой на весь месяц и не войдёт в «Свободно» по частям."
-              : "Вводишь одну часть — вторая получает остаток месяца. Потраченное сначала идёт из 1-й части, сверх неё — из 2-й."}
+            {hint}
           </p>
+
+          <div className="pt-3" style={{ borderTop: "1px solid var(--app-border)" }}>
+            <span className="block text-[12px] mb-1.5" style={{ color: "var(--t-muted)" }}>
+              По умолчанию для статьи
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {ruleOptions.map((o) => (
+                <button
+                  key={o.value ?? "none"}
+                  type="button"
+                  onClick={() => pickRule(o.value)}
+                  aria-pressed={rule === o.value}
+                  className="rounded-lg px-3 py-1.5 text-[12.5px] font-medium"
+                  style={chipStyle(rule === o.value)}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11.5px] leading-snug mt-1.5" style={{ color: "var(--t-faint)" }}>
+              Месяцы, которые не раскиданы руками, делятся по ней сами — и этот, и следующие.
+            </p>
+          </div>
 
           {error && (
             <p className="text-[12.5px]" style={{ color: "var(--c-danger-ink)" }}>{error}</p>

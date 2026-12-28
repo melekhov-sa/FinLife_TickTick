@@ -16,6 +16,7 @@ type SectionTotals = Pick<BudgetSectionTotals, "cells" | "total"> & { avg_total?
 const EMPTY_CATEGORY_CELL: BudgetCategoryCell = {
   plan: 0, fact: 0, deviation: 0, plan_manual: 0, plan_planned: 0,
   note: "", plan_unknown: false, is_computed: false, plan_part1: null,
+  plan_part1_auto: false,
 };
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { Skeleton } from "@/components/primitives/Skeleton";
@@ -38,7 +39,7 @@ import {
   MobileUnsplitLine, PART_EDGE,
 } from "@/components/budget/matrixHalves";
 import { HalvesSplitSheet } from "@/components/budget/HalvesSplitSheet";
-import { halvesSummary, halvesTargetIndex, rowPartSums, splitCell, type PartSums } from "@/lib/budgetHalves";
+import { halvesSummary, halvesTargetIndex, inheritedRule, rowPartSums, splitCell, type HalfRule, type PartSums } from "@/lib/budgetHalves";
 import type { Schemas } from "@/types/contract";
 import { CellPlannedOps, CellPlannedOpsSheet, plannedTotal, useCellPlannedOps } from "@/components/budget/CellPlannedOps";
 import { categoryRemainders, cellRemainder, hideCollapsedChildren, isFactAlarming, isPlanBelowUsual, monthState, type FactKind } from "@/lib/budgetMatrix";
@@ -496,6 +497,19 @@ function FactDetailModal({ target, onClose }: { target: FactDetailTarget; onClos
 // ── Cell rendering ────────────────────────────────────────────────────────────
 
 /** План расхода в текущем или будущем месяце заметно ниже того, что обычно уходит. */
+/**
+ * Настройки «часть месяца» для окна разбивки: своя у статьи и группы. Группу
+ * берём из строк раздела — если своя задана, сервер отдаёт только её.
+ */
+function halfRules(row: BudgetRow, rows: BudgetRow[] | undefined): { halfOwn: HalfRule | null; halfInherited: HalfRule | null } {
+  const own = row.half_default ?? null;
+  const parent = row.parent_id != null ? rows?.find((r) => r.category_id === row.parent_id) : undefined;
+  return {
+    halfOwn: own,
+    halfInherited: inheritedRule(own, row.half_default_effective ?? null) ?? parent?.half_default ?? null,
+  };
+}
+
 function planBelowUsual(row: BudgetRow, cell: { plan: number }, period: BudgetPeriod | undefined): boolean {
   return row.kind === "EXPENSE" && !!period && monthState(period) !== "over"
     && isPlanBelowUsual(cell.plan, row.avg_fact, row.avg_months_used, AVG_MONTHS);
@@ -1141,6 +1155,8 @@ function CategoryDataRow({
             planPlanned: cell.plan_planned,
             note: cell.note ?? "",
             part1: cell.plan_part1 ?? null,
+            auto: cell.plan_part1_auto,
+            ...halfRules(row, editing.halves?.rows[rowKind]),
           }) : undefined;
           if (row.is_group) {
             // Группа сама не делится — в её строке суммы подстатей.
@@ -1950,6 +1966,8 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
     planPlanned: cell.plan_planned,
     note: cell.note ?? "",
     part1: cell.plan_part1 ?? null,
+    auto: cell.plan_part1_auto,
+    ...halfRules(row, editing.halves?.rows[halvesKind]),
   }) : undefined;
   let halvesLine: React.ReactNode = null;
   if (pk === "halves") {
@@ -1957,9 +1975,11 @@ function MobileCatRow({ row, focusPeriod, focusIdx, editing, kind, collapsed, on
       const sums = rowPartSums(row, editing.halves?.rows[halvesKind] ?? [row], focusIdx);
       if (sums.splitCount > 0) halvesLine = <MobileHalvesLine s={sums} left />;
     } else {
+      // Пустая статья (ни плана, ни факта) — без строки частей, даже если
+      // она делится по настройке: иначе под каждой висело бы «— · —».
       const split = splitCell(cell);
-      if (split) halvesLine = <MobileHalvesLine s={split} onClick={openSplit} />;
-      else if (hasPlan || hasFact) halvesLine = <MobileUnsplitLine onClick={openSplit} />;
+      if (split && (hasPlan || hasFact)) halvesLine = <MobileHalvesLine s={split} onClick={openSplit} />;
+      else if (!split && (hasPlan || hasFact)) halvesLine = <MobileUnsplitLine onClick={openSplit} />;
     }
   }
 

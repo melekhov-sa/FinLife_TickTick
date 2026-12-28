@@ -7,6 +7,7 @@
 import React from "react";
 import type { BudgetPeriod, BudgetRow } from "@/types/api";
 import { periodKind, type PeriodKind } from "@/lib/budgetMatrix";
+import type { HalfRule } from "@/lib/budgetHalves";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -111,6 +112,12 @@ export interface HalvesSplitTarget {
   note: string;
   /** Сумма 1-й части; null — не разбита. */
   part1: number | null;
+  /** 1-я часть посчитана по настройке статьи, а не раскидана руками. */
+  auto: boolean;
+  /** Своя настройка статьи «часть месяца»; null — не задана. */
+  halfOwn: HalfRule | null;
+  /** Настройка группы: действует, если своей нет. */
+  halfInherited: HalfRule | null;
 }
 
 export interface FactDetailTarget {

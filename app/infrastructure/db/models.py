@@ -195,6 +195,10 @@ class CategoryInfo(Base):
     color: Mapped[str | None] = mapped_column(String(7), nullable=True)
     # Эмодзи категории; NULL = авто-подбор по названию на фронте
     emoji: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # Бюджет по половинам: куда по умолчанию идёт план статьи —
+    # FIRST / SECOND / EQUAL; NULL — не задано (подстатья берёт у группы).
+    # Как цвет и эмодзи — поле read-модели, без события.
+    half_default: Mapped[str | None] = mapped_column(String(8), nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")

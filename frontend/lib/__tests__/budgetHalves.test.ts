@@ -3,8 +3,11 @@ import {
   halfOf,
   halvesSummary,
   halvesTargetIndex,
+  inheritedRule,
   otherPart,
+  partForSave,
   rowPartSums,
+  ruleFirst,
   splitCell,
 } from "../budgetHalves";
 
@@ -162,5 +165,28 @@ describe("окно разбивки", () => {
     expect(halfOf(20000)).toBe(10000);
     expect(halfOf(15001)).toBe(7501);
     expect(otherPart(15001, halfOf(15001))).toBe(7500);
+  });
+});
+
+describe("часть месяца по умолчанию у статьи", () => {
+  it("1-я часть по правилу: весь план, ноль или пополам", () => {
+    expect(ruleFirst(20000, "FIRST")).toBe(20000);
+    expect(ruleFirst(20000, "SECOND")).toBe(0);
+    expect(ruleFirst(1001, "EQUAL")).toBe(501);
+    expect(ruleFirst(-50, "FIRST")).toBe(0);
+  });
+
+  it("сохраняем разбивку руками, только если она не совпадает с правилом", () => {
+    expect(partForSave(20000, 10000, "EQUAL")).toBeNull();
+    expect(partForSave(20000, 20000, "FIRST")).toBeNull();
+    expect(partForSave(20000, 0, "SECOND")).toBeNull();
+    expect(partForSave(20000, 5000, "EQUAL")).toBe(5000);
+    expect(partForSave(20000, 10000, null)).toBe(10000);
+  });
+
+  it("унаследованная настройка — только когда своей нет", () => {
+    expect(inheritedRule(null, "SECOND")).toBe("SECOND");
+    expect(inheritedRule("FIRST", "FIRST")).toBeNull();
+    expect(inheritedRule(null, null)).toBeNull();
   });
 });
