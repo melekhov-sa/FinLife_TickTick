@@ -160,10 +160,14 @@ class BudgetMatrixService:
         base_lower = base_granularity.lower()
         has_manual = base_lower == "month"  # manual plans exist at month level
         if has_manual:
-            manual_map, note_map = self._load_manual_plans_ranged(account_id, periods, budget_variant_id)
+            manual_map, note_map, part1_map = self._load_manual_plans_ranged(account_id, periods, budget_variant_id)
         else:
             manual_map = {}
             note_map = {}
+            part1_map = {}
+        # Половины месяца бывают только у месяца: в колонке года слились бы
+        # разбивки двенадцати месяцев, и «1-я часть года» ничего не значит.
+        split_months = grain == "month"
 
         n = len(periods)
 
@@ -204,6 +208,7 @@ class BudgetMatrixService:
                     "fact": fact, "deviation": fact - plan, "note": note,
                     "plan_unknown": key_p in planned_unknown,
                     "is_computed": is_computed,
+                    "plan_part1": part1_map.get(key_p) if split_months else None,
                 })
                 total_plan += plan
                 total_plan_manual += pm
@@ -554,7 +559,7 @@ class BudgetMatrixService:
 
         fact_map = self._aggregate_fact_bucketed(account_id, periods)
         planned_map = self._aggregate_planned_bucketed(account_id, periods)
-        manual_map, _notes = self._load_manual_plans_ranged(account_id, periods, budget_variant_id)
+        manual_map, _notes, _part1 = self._load_manual_plans_ranged(account_id, periods, budget_variant_id)
 
         categories = self.db.query(CategoryInfo).filter(
             CategoryInfo.account_id == account_id,
@@ -1003,13 +1008,14 @@ class BudgetMatrixService:
     def _load_manual_plans_ranged(
         self, account_id: int, periods: List[Dict],
         budget_variant_id: int | None = None,
-    ) -> Tuple[Dict[Tuple, Decimal], Dict[Tuple, str]]:
+    ) -> Tuple[Dict[Tuple, Decimal], Dict[Tuple, str], Dict[Tuple, Decimal]]:
         """Load monthly budget plans and notes, mapped into period buckets.
 
-        Returns (plan_map, note_map).
+        Returns (plan_map, note_map, part1_map). part1_map — бюджет по
+        половинам: сумма 1-й части, только у разбитых строк.
         """
         if not periods:
-            return {}, {}
+            return {}, {}, {}
 
         # Find the global month range spanned by all periods
         global_start = periods[0]["range_start"]
@@ -1029,7 +1035,7 @@ class BudgetMatrixService:
             q = q.filter(BudgetMonth.budget_variant_id == budget_variant_id)
         budget_months = q.all()
         if not budget_months:
-            return {}, {}
+            return {}, {}, {}
 
         # Map each budget_month to the period(s) it falls into
         bm_to_periods: Dict[int, List[int]] = {}
@@ -1041,7 +1047,7 @@ class BudgetMatrixService:
                     break
 
         if not bm_to_periods:
-            return {}, {}
+            return {}, {}, {}
 
         lines = (
             self.db.query(BudgetLine)
@@ -1051,13 +1057,16 @@ class BudgetMatrixService:
 
         result: Dict[Tuple, Decimal] = {}
         notes: Dict[Tuple, str] = {}
+        part1: Dict[Tuple, Decimal] = {}
         for line in lines:
             for period_idx in bm_to_periods.get(line.budget_month_id, []):
                 key = (line.category_id, line.kind, period_idx)
                 result[key] = result.get(key, _ZERO) + line.plan_amount
                 if line.note:
                     notes[key] = line.note
-        return result, notes
+                if line.plan_part1 is not None:
+                    part1[key] = part1.get(key, _ZERO) + line.plan_part1
+        return result, notes, part1
 
     # ------------------------------------------------------------------
     # Row helpers
@@ -1169,6 +1178,8 @@ class BudgetMatrixService:
                 parent_row["cells"][i]["plan_planned"] = agg_pp
                 parent_row["cells"][i]["fact"] = agg_fact
                 parent_row["cells"][i]["deviation"] = agg_fact - agg_plan
+                # Группа сама не делится: её части сайт складывает из подстатей.
+                parent_row["cells"][i]["plan_part1"] = None
                 # Точка «без суммы» поднимается на группу, если она есть у своей строки или у детей
                 parent_row["cells"][i]["plan_unknown"] = (
                     parent_row["cells"][i].get("plan_unknown", False)

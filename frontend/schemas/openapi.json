@@ -5874,6 +5874,48 @@
     }
    }
   },
+  "/api/v2/budget/plan-split": {
+   "post": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Save Budget Plan Split",
+    "description": "Бюджет по половинам: разбить план статьи на 1-ю и 2-ю части месяца.",
+    "operationId": "save_budget_plan_split_api_v2_budget_plan_split_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BudgetPlanSplitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OkOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v2/categories/reorder": {
    "post": {
     "tags": [
@@ -12785,6 +12827,66 @@
     ],
     "title": "BudgetPlanLine"
    },
+   "BudgetPlanSplitIn": {
+    "properties": {
+     "year": {
+      "type": "integer",
+      "maximum": 2100.0,
+      "minimum": 1970.0,
+      "title": "Year"
+     },
+     "month": {
+      "type": "integer",
+      "maximum": 12.0,
+      "minimum": 1.0,
+      "title": "Month"
+     },
+     "category_id": {
+      "type": "integer",
+      "title": "Category Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "INCOME",
+       "EXPENSE"
+      ],
+      "title": "Kind"
+     },
+     "plan_part1": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Part1",
+      "description": "Сумма 1-й части месяца от всего плана клетки; null — не делить. 2-я часть — остаток плана, её не храним."
+     },
+     "variant_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Variant Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "year",
+     "month",
+     "category_id",
+     "kind",
+     "plan_part1"
+    ],
+    "title": "BudgetPlanSplitIn"
+   },
    "BudgetPlannedOpOut": {
     "properties": {
      "occurrence_id": {
@@ -19424,6 +19526,18 @@
       "type": "boolean",
       "title": "Is Computed",
       "description": "План взят из накопительного плана цели (трата из накоплений), а не вписан руками."
+     },
+     "plan_part1": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan Part1",
+      "description": "Бюджет по половинам: сумма 1-й части от плана клетки, null — статья не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт складывает из подстатей."
      }
     },
     "type": "object",
@@ -19435,7 +19549,8 @@
      "plan_planned",
      "note",
      "plan_unknown",
-     "is_computed"
+     "is_computed",
+     "plan_part1"
     ],
     "title": "MatrixCategoryCell",
     "description": "Ячейка строки статьи: у неё всегда полный набор полей."
@@ -21461,6 +21576,19 @@
      "last_error_at"
     ],
     "title": "NotifyHealthOut"
+   },
+   "OkOut": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok"
+    ],
+    "title": "OkOut"
    },
    "OpenAIConfigResponse": {
     "properties": {

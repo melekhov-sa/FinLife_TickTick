@@ -847,6 +847,11 @@ class BudgetLine(Base):
     plan_amount: Mapped[Decimal] = mapped_column(
         Numeric(precision=20, scale=2), nullable=False, server_default="0"
     )
+    # Бюджет по половинам: сумма 1-й части от всего плана клетки (руками +
+    # плановые операции). NULL — статья не разбита. 2-я часть = план − 1-я.
+    plan_part1: Mapped[Decimal | None] = mapped_column(
+        Numeric(precision=20, scale=2), nullable=True
+    )
     note: Mapped[str | None] = mapped_column(String(512), nullable=True)
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 

@@ -204,6 +204,57 @@ class SetBudgetLineUseCase:
         return max_id + 1
 
 
+class SetBudgetSplitUseCase:
+    """Бюджет по половинам: разбить план статьи на 1-ю и 2-ю части месяца.
+
+    plan_part1 — сумма 1-й части от всего плана клетки (руками + плановые
+    операции), None — не разбивать. 2-я часть сайт считает сам: план − 1-я.
+    Если план потом станет меньше 1-й части, сайт урежет её до плана при
+    показе — сохранённое число не трогаем.
+    """
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.event_repo = EventLogRepository(db)
+
+    def execute(
+        self,
+        account_id: int,
+        year: int,
+        month: int,
+        category_id: int,
+        kind: str,
+        plan_part1: Decimal | None,
+        actor_user_id: int | None = None,
+        budget_variant_id: int | None = None,
+    ) -> None:
+        if kind not in ("INCOME", "EXPENSE"):
+            raise BudgetValidationError("Вид статьи — INCOME или EXPENSE")
+        if plan_part1 is not None and plan_part1 < 0:
+            raise BudgetValidationError("Сумма части не может быть меньше нуля")
+
+        budget_month_id = EnsureBudgetMonthUseCase(self.db).execute(
+            account_id, year, month, actor_user_id,
+            budget_variant_id=budget_variant_id,
+        )
+        line_id = (self.db.query(func.max(BudgetLine.id)).scalar() or 0) + 1
+        payload = Budget.set_split(
+            budget_month_id=budget_month_id,
+            line_id=line_id,
+            category_id=category_id,
+            kind=kind,
+            plan_part1=str(plan_part1) if plan_part1 is not None else None,
+        )
+        self.event_repo.append_event(
+            account_id=account_id,
+            event_type="budget_line_split_set",
+            payload=payload,
+            actor_user_id=actor_user_id,
+        )
+        self.db.commit()
+        BudgetProjector(self.db).run(account_id, event_types=["budget_line_split_set"])
+
+
 class SaveBudgetPlanUseCase:
     """Batch-save budget plan lines for a given month.
 

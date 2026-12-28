@@ -53,3 +53,27 @@ class Budget:
             "note": note,
             "updated_at": now_utc().isoformat(),
         }
+
+    @staticmethod
+    def set_split(
+        budget_month_id: int,
+        line_id: int,
+        category_id: int,
+        kind: str,
+        plan_part1: str | None,
+    ) -> Dict[str, Any]:
+        """
+        Create budget_line_split_set event payload.
+
+        Бюджет по половинам: plan_part1 — сумма 1-й части месяца, None —
+        статья не разбита. line_id нужен, если строки плана ещё нет (план
+        клетки целиком из плановых операций) — тогда она заводится с нулём.
+        """
+        return {
+            "budget_month_id": budget_month_id,
+            "line_id": line_id,
+            "category_id": category_id,
+            "kind": kind,
+            "plan_part1": plan_part1,
+            "updated_at": now_utc().isoformat(),
+        }

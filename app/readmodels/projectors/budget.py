@@ -19,6 +19,8 @@ class BudgetProjector(BaseProjector):
             self._handle_month_created(event)
         elif event.event_type == "budget_line_set":
             self._handle_line_set(event)
+        elif event.event_type == "budget_line_split_set":
+            self._handle_line_split_set(event)
 
     def _handle_month_created(self, event: EventLog) -> None:
         p = event.payload_json
@@ -69,5 +71,38 @@ class BudgetProjector(BaseProjector):
                 kind=kind,
                 plan_amount=Decimal(p["plan_amount"]),
                 note=p.get("note"),
+            ))
+        self.db.flush()
+
+    def _handle_line_split_set(self, event: EventLog) -> None:
+        """Бюджет по половинам: сумма 1-й части (None — не разбита).
+
+        Строки может не быть: план клетки бывает целиком из плановых
+        операций. Тогда заводим её с нулевым планом — разбивке нужно где-то
+        жить. Снять разбивку со строки, которой нет, — ничего не делать.
+        """
+        p = event.payload_json
+        budget_month_id = p["budget_month_id"]
+        part1 = p.get("plan_part1")
+        value = Decimal(part1) if part1 is not None else None
+
+        existing = self.db.query(BudgetLine).filter(
+            BudgetLine.budget_month_id == budget_month_id,
+            BudgetLine.category_id == p["category_id"],
+            BudgetLine.kind == p["kind"],
+        ).first()
+
+        if existing:
+            existing.plan_part1 = value
+        elif value is not None:
+            bm = self.db.query(BudgetMonth).filter(BudgetMonth.id == budget_month_id).first()
+            self.db.add(BudgetLine(
+                id=p["line_id"],
+                budget_month_id=budget_month_id,
+                account_id=bm.account_id if bm else 0,
+                category_id=p["category_id"],
+                kind=p["kind"],
+                plan_amount=Decimal("0"),
+                plan_part1=value,
             ))
         self.db.flush()

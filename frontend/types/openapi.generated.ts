@@ -1909,6 +1909,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/budget/plan-split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Budget Plan Split
+         * @description Бюджет по половинам: разбить план статьи на 1-ю и 2-ю части месяца.
+         */
+        post: operations["save_budget_plan_split_api_v2_budget_plan_split_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/categories/reorder": {
         parameters: {
             query?: never;
@@ -4280,6 +4300,27 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** BudgetPlanSplitIn */
+        BudgetPlanSplitIn: {
+            /** Year */
+            year: number;
+            /** Month */
+            month: number;
+            /** Category Id */
+            category_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "INCOME" | "EXPENSE";
+            /**
+             * Plan Part1
+             * @description Сумма 1-й части месяца от всего плана клетки; null — не делить. 2-я часть — остаток плана, её не храним.
+             */
+            plan_part1: number | null;
+            /** Variant Id */
+            variant_id?: number | null;
+        };
         /** BudgetPlannedOpOut */
         BudgetPlannedOpOut: {
             /** Occurrence Id */
@@ -6314,6 +6355,11 @@ export interface components {
              * @description План взят из накопительного плана цели (трата из накоплений), а не вписан руками.
              */
             is_computed: boolean;
+            /**
+             * Plan Part1
+             * @description Бюджет по половинам: сумма 1-й части от плана клетки, null — статья не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт складывает из подстатей.
+             */
+            plan_part1: number | null;
         };
         /** MatrixCategoryRow */
         MatrixCategoryRow: {
@@ -6891,6 +6937,11 @@ export interface components {
             last_error: string | null;
             /** Last Error At */
             last_error_at: string | null;
+        };
+        /** OkOut */
+        OkOut: {
+            /** Ok */
+            ok: boolean;
         };
         /** OpenAIConfigResponse */
         OpenAIConfigResponse: {
@@ -13077,6 +13128,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_budget_plan_split_api_v2_budget_plan_split_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetPlanSplitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkOut"];
                 };
             };
             /** @description Validation Error */

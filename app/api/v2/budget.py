@@ -57,6 +57,10 @@ class MatrixCategoryCell(BaseModel):
                                "У группы поднимается с любой подстатьи.")
     is_computed: bool = Field(description="План взят из накопительного плана цели (трата из "
                               "накоплений), а не вписан руками.")
+    plan_part1: float | None = Field(
+        None, description="Бюджет по половинам: сумма 1-й части от плана клетки, null — статья "
+        "не разбита. Только у статьи при шаге «месяц»; у группы null — её части сайт "
+        "складывает из подстатей.")
 
 
 class MatrixResultCell(BaseModel):
@@ -351,6 +355,51 @@ def save_budget_plan(body: SaveBudgetPlanRequest, request: Request, db: Session 
         actor_user_id=user_id,
         budget_variant_id=variant_id,
     )
+    return {"ok": True}
+
+
+class BudgetPlanSplitIn(BaseModel):
+    year: int = Field(ge=1970, le=2100)
+    month: int = Field(ge=1, le=12)
+    category_id: int
+    kind: Literal["INCOME", "EXPENSE"]
+    plan_part1: float | None = Field(
+        description="Сумма 1-й части месяца от всего плана клетки; null — не делить. "
+        "2-я часть — остаток плана, её не храним.")
+    variant_id: int | None = None
+
+
+class OkOut(BaseModel):
+    ok: bool
+
+
+@router.post("/budget/plan-split", response_model=OkOut)
+def save_budget_plan_split(body: BudgetPlanSplitIn, request: Request, db: Session = Depends(get_db)):
+    """Бюджет по половинам: разбить план статьи на 1-ю и 2-ю части месяца."""
+    from app.application.budget import BudgetValidationError, SetBudgetSplitUseCase, get_active_variant
+    from app.api.v2.parsing import bad_input
+
+    user_id = get_user_id(request, db)
+    own_fin_categories(db, user_id, [body.category_id])
+    variant = get_active_variant(db, user_id, body.variant_id)
+
+    part1 = (
+        Decimal(str(body.plan_part1)).quantize(Decimal("0.01"))
+        if body.plan_part1 is not None else None
+    )
+    try:
+        SetBudgetSplitUseCase(db).execute(
+            account_id=user_id,
+            year=body.year,
+            month=body.month,
+            category_id=body.category_id,
+            kind=body.kind,
+            plan_part1=part1,
+            actor_user_id=user_id,
+            budget_variant_id=variant.id if variant else None,
+        )
+    except BudgetValidationError as e:
+        raise bad_input(str(e)) from e
     return {"ok": True}
 
 
