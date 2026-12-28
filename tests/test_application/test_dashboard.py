@@ -331,6 +331,19 @@ class TestUpcomingPayments:
         assert result[0]["days_until"] == 1
         assert result[1]["days_until"] == 3
 
+    def test_transfer_carries_goals(self, db_session):
+        """Чекбокс платежа на дашборде открывает окно с целями из шаблона."""
+        r = _add_rule(db_session, 1)
+        t = _add_op_template(db_session, 10, r.rule_id, title="В подушку", kind="TRANSFER")
+        t.wallet_id, t.destination_wallet_id = 5, 6
+        t.from_goal_id, t.to_goal_id = None, 71
+        db_session.flush()
+        _add_op_occ(db_session, 100, 10, TODAY)
+
+        result = DashboardService(db_session).get_upcoming_payments(ACCOUNT, TODAY)
+        assert result[0]["from_goal_id"] is None
+        assert result[0]["to_goal_id"] == 71
+
     def test_limit_respected(self, db_session):
         r = _add_rule(db_session, 1)
         _add_op_template(db_session, 10, r.rule_id, title="Op1")

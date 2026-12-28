@@ -4,10 +4,8 @@ import { useState } from "react";
 import { clsx } from "clsx";
 import { CalendarClock } from "lucide-react";
 import type { UpcomingPayment } from "@/types/api";
-import {
-  CreateOperationModal,
-  type CreateOperationInitialValues,
-} from "@/components/modals/lazy";
+import { CreateOperationModal } from "@/components/modals/lazy";
+import { plannedOpInitialValues } from "@/lib/plannedOpExecute";
 
 interface Props {
   payments: UpcomingPayment[];
@@ -83,17 +81,6 @@ function PaymentRow({ p, onPay }: { p: UpcomingPayment; onPay: () => void }) {
 
 /** Предзаполнение операции — ровно то же, что на странице «План»
  *  при нажатии на плановую операцию: тип, сумма, кошелёк, статья. */
-function initialValuesFor(p: UpcomingPayment): CreateOperationInitialValues {
-  return {
-    opType: p.kind as "INCOME" | "EXPENSE" | "TRANSFER",
-    amount: p.amount != null ? String(p.amount) : undefined,
-    walletId: p.wallet_id ?? undefined,
-    fromWalletId: p.wallet_id ?? undefined,
-    toWalletId: p.destination_wallet_id ?? undefined,
-    categoryId: p.category_id ?? undefined,
-  };
-}
-
 export function UpcomingPayments({ payments }: Props) {
   // Платёж, который проводим: модалка открывается предзаполненной, а
   // occurrenceId закрывает плановую операцию, как и на странице «План».
@@ -142,7 +129,7 @@ export function UpcomingPayments({ payments }: Props) {
 
       {paying && (
         <CreateOperationModal
-          initialValues={initialValuesFor(paying)}
+          initialValues={plannedOpInitialValues(paying)}
           occurrenceId={paying.occurrence_id}
           onClose={() => setPaying(null)}
         />

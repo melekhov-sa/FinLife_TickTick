@@ -48,6 +48,7 @@ import { CreateTaskModal } from "@/components/modals/lazy";
 import { CreateEventModal } from "@/components/modals/lazy";
 import { ConfirmCompleteModal } from "@/components/modals/ConfirmCompleteModal";
 import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/lazy";
+import { planEntryOp, plannedOpInitialValues } from "@/lib/plannedOpExecute";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { EntryDetailModal } from "@/components/modals/EntryDetailModal";
 import { EventDetailPanel } from "@/components/events/EventDetailPanel";
@@ -970,14 +971,7 @@ export default function PlanPage() {
   }, [data, tab, keepKind]);
 
   const executeInitialValues: CreateOperationInitialValues | undefined = executeEntry
-    ? {
-        opType: executeEntry.meta.op_kind as "INCOME" | "EXPENSE" | "TRANSFER" | undefined,
-        amount: executeEntry.meta.amount != null ? String(executeEntry.meta.amount) : undefined,
-        walletId: executeEntry.meta.wallet_id as number | undefined,
-        fromWalletId: executeEntry.meta.wallet_id as number | undefined,
-        toWalletId: executeEntry.meta.destination_wallet_id as number | undefined,
-        categoryId: executeEntry.meta.category_id as number | undefined,
-      }
+    ? plannedOpInitialValues(planEntryOp(executeEntry.meta))
     : undefined;
 
   return (

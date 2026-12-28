@@ -26214,6 +26214,28 @@
        }
       ],
       "title": "Category Id"
+     },
+     "from_goal_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "From Goal Id"
+     },
+     "to_goal_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "To Goal Id"
      }
     },
     "type": "object",
@@ -26229,7 +26251,9 @@
      "days_until",
      "wallet_id",
      "destination_wallet_id",
-     "category_id"
+     "category_id",
+     "from_goal_id",
+     "to_goal_id"
     ],
     "title": "UpcomingPayment"
    },

@@ -618,6 +618,9 @@ def _op_occ_to_item(occ: OperationOccurrence, tmpl: OperationTemplateModel, toda
             "wallet_id": tmpl.wallet_id,
             "destination_wallet_id": tmpl.destination_wallet_id,
             "category_id": tmpl.category_id,
+            # окно «Выполнить» подставляет цели перевода из шаблона
+            "from_goal_id": tmpl.from_goal_id,
+            "to_goal_id": tmpl.to_goal_id,
         },
     }
 

@@ -300,6 +300,19 @@ class TestOperations:
         assert items[0]["kind"] == "planned_op"
         assert items[0]["meta"]["op_kind"] == "EXPENSE"
 
+    def test_transfer_carries_goals(self, db_session):
+        """Окно «Выполнить» подставляет цели — значит, они должны прийти в meta."""
+        r = _add_rule(db_session, 1)
+        t = _add_op_template(db_session, 1, r.rule_id, kind="TRANSFER")
+        t.wallet_id, t.destination_wallet_id = 5, 6
+        t.from_goal_id, t.to_goal_id = 70, 71
+        db_session.flush()
+        _add_op_occ(db_session, 1, 1, TODAY)
+        view = build_plan_view(db_session, ACCOUNT, TODAY, tab="active", range_days=1)
+        meta = [it for g in view["day_groups"] for it in g["entries"]][0]["meta"]
+        assert meta["from_goal_id"] == 70
+        assert meta["to_goal_id"] == 71
+
     def test_overdue_operation(self, db_session):
         r = _add_rule(db_session, 1)
         _add_op_template(db_session, 1, r.rule_id)

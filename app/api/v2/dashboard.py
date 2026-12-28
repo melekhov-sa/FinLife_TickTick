@@ -75,6 +75,9 @@ class UpcomingPayment(BaseModel):
     wallet_id: int | None = None
     destination_wallet_id: int | None = None
     category_id: int | None = None
+    # Цели перевода из шаблона — окно «Выполнить» подставляет их сразу.
+    from_goal_id: int | None = None
+    to_goal_id: int | None = None
 
     @field_serializer("scheduled_date")
     def serialize_date(self, v: date) -> str:
@@ -450,23 +453,9 @@ def get_dashboard(request: Request, db: Session = Depends(get_db)):
         vacation_end=today_block_raw.get("vacation_end"),
     )
 
-    upcoming = [
-        UpcomingPayment(
-            occurrence_id=p["occurrence_id"],
-            template_id=p["template_id"],
-            title=p["title"],
-            scheduled_date=p["scheduled_date"],
-            kind=p["kind"],
-            kind_label=p["kind_label"],
-            amount=p["amount"],
-            amount_formatted=p["amount_formatted"],
-            days_until=p["days_until"],
-            wallet_id=p.get("wallet_id"),
-            destination_wallet_id=p.get("destination_wallet_id"),
-            category_id=p.get("category_id"),
-        )
-        for p in upcoming_raw
-    ]
+    # Целиком из словаря сервиса: перечисление полей руками теряло новые —
+    # так цели перевода не доезжали до окна «Выполнить».
+    upcoming = [UpcomingPayment.model_validate(p) for p in upcoming_raw]
 
     fin_summary = {
         cur: FinancialCurrencyBlock(

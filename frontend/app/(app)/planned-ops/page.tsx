@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { clsx } from "clsx";
 import { CalendarClock, LayoutList, Play, Pencil, Archive, RotateCcw } from "lucide-react";
 import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/lazy";
+import { plannedOpInitialValues } from "@/lib/plannedOpExecute";
 import { PlannedOpEditModal } from "@/components/modals/PlannedOpEditModal";
 import { Button } from "@/components/primitives/Button";
 import { Badge } from "@/components/primitives/Badge";
@@ -350,16 +351,7 @@ function UpcomingTab() {
   const todayCount = data?.filter((o) => isToday(o.scheduled_date)).length ?? 0;
 
   const initialValues: CreateOperationInitialValues | undefined = executeOcc
-    ? {
-        opType: executeOcc.kind as "INCOME" | "EXPENSE" | "TRANSFER",
-        amount: executeOcc.amount ?? undefined,
-        walletId: executeOcc.wallet_id ?? undefined,
-        fromWalletId: executeOcc.wallet_id ?? undefined,
-        toWalletId: executeOcc.destination_wallet_id ?? undefined,
-        categoryId: executeOcc.category_id ?? undefined,
-        fromGoalId: executeOcc.from_goal_id ?? undefined,
-        toGoalId: executeOcc.to_goal_id ?? undefined,
-      }
+    ? plannedOpInitialValues(executeOcc)
     : undefined;
 
   return (

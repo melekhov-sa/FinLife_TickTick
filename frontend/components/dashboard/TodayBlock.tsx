@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { clsx } from "clsx";
-import { CheckCircle2, Circle, SkipForward, Play, Plus, Bell, Minus, ListChecks, Repeat2, CalendarDays, Wallet, Sparkles, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Circle, SkipForward, Plus, Bell, Minus, ListChecks, Repeat2, CalendarDays, Wallet, Sparkles, type LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIncrementHabitToday, useDecrementHabitToday } from "@/hooks/useHabits";
 import {
@@ -35,6 +35,7 @@ import { isCompletable, completeTaskLike, uncompleteTaskLike, type CompletableKi
 import { dateToISO, pluralizeYears } from "@/lib/utils";
 import type { TodayBlock as TodayBlockType, DashboardItem, UpcomingPayment } from "@/types/api";
 import { CreateOperationModal } from "@/components/modals/lazy";
+import { plannedOpInitialValues } from "@/lib/plannedOpExecute";
 import { CreateTaskModal } from "@/components/modals/lazy";
 import { ConfirmCompleteModal } from "@/components/modals/ConfirmCompleteModal";
 import { EntryDetailModal } from "@/components/modals/EntryDetailModal";
@@ -284,10 +285,21 @@ function FinanceItem({ op, onClick, onSkip }: { op: UpcomingPayment; onClick: ()
       "group/fi flex items-center gap-2.5 py-[6px] hover:bg-[var(--app-accent-light)] transition-colors rounded-md -mx-1 px-1",
       isOverdue && "bg-red-50/60 dark:bg-red-500/[0.06]"
     )}>
-      <div className={clsx(
-        "w-[16px] h-[16px] rounded-[5px] border-[1.5px] shrink-0",
-        isOverdue ? "border-red-400" : "border-[var(--app-accent)] dark:border-white/20"
-      )} />
+      {/* Чекбокс — как у задачи: открывает окно операции из шаблона.
+          Сохранил — платёж выполнен, закрыл окно — остаётся в плане. */}
+      <button
+        type="button"
+        onClick={onClick}
+        onPointerDown={(e) => e.stopPropagation()}
+        aria-label={`Выполнить: ${op.title}`}
+        title="Выполнить"
+        className="tap-grow shrink-0 w-5 h-5 flex items-center justify-center touch-manipulation transition-transform active:scale-[0.8] motion-reduce:transform-none"
+      >
+        <span className={clsx(
+          "w-[16px] h-[16px] rounded-[5px] border-[1.5px] transition-colors",
+          isOverdue ? "border-red-400 hover:bg-red-500/15" : "border-[var(--app-accent)] dark:border-slate-500 hover:bg-[var(--app-accent-weak)]"
+        )} />
+      </button>
       <button
         onClick={onClick}
         className="flex-1 min-w-0 text-left flex flex-wrap items-center gap-1.5"
@@ -299,14 +311,6 @@ function FinanceItem({ op, onClick, onSkip }: { op: UpcomingPayment; onClick: ()
           {op.amount_formatted}
         </span>
       </button>
-      <Tooltip content="Выполнить">
-        <button
-          onClick={onClick}
-          className="md:opacity-0 md:group-hover/fi:opacity-100 flex items-center gap-0.5 px-2 py-1 rounded-md bg-[var(--app-accent-weak)] text-[var(--app-accent-ink)] hover:brightness-95 text-[10px] font-semibold transition-all shrink-0 touch-manipulation"
-        >
-          <Play size={9} className="fill-current" />
-        </button>
-      </Tooltip>
       <Tooltip content="Пропустить">
         <button
           onClick={onSkip}
@@ -730,14 +734,7 @@ export function TodayBlock({ today, plannedOps }: Props) {
       {executeOp && (
         <CreateOperationModal
           occurrenceId={executeOp.occurrence_id}
-          initialValues={{
-            opType: executeOp.kind as "INCOME" | "EXPENSE" | "TRANSFER" | undefined,
-            amount: String(executeOp.amount),
-            walletId: executeOp.wallet_id ?? undefined,
-            fromWalletId: executeOp.wallet_id ?? undefined,
-            toWalletId: executeOp.destination_wallet_id ?? undefined,
-            categoryId: executeOp.category_id ?? undefined,
-          }}
+          initialValues={plannedOpInitialValues(executeOp)}
           onClose={() => setExecuteOp(null)}
         />
       )}

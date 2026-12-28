@@ -8452,6 +8452,10 @@ export interface components {
             destination_wallet_id: number | null;
             /** Category Id */
             category_id: number | null;
+            /** From Goal Id */
+            from_goal_id: number | null;
+            /** To Goal Id */
+            to_goal_id: number | null;
         };
         /** UpdateCounterRequest */
         UpdateCounterRequest: {
