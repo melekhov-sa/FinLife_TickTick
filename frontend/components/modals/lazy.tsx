@@ -1,15 +1,19 @@
 "use client";
 
 /**
- * Ленивые версии больших модалок создания.
+ * Модалки создания — одна точка импорта.
  *
- * Вместе они — около 4000 строк плюс zod (через схемы форм), и при
- * статическом импорте всё это грузилось и разбиралось при старте любого
- * экрана, хотя открываются модалки по нажатию. Здесь каждая уходит в
- * отдельный чанк. Чтобы первое открытие не ждало сеть, оболочка вызывает
- * preloadCreateModals() в простое сразу после старта.
+ * Задача и операция (меню «+», главное действие приложения) — обычным
+ * импортом: их код приезжает вместе с оболочкой. Ленивое окно, чей код
+ * ещё не догрузился, рисует пустоту, и на iPhone это выглядело как
+ * «нажимаю плюс — открылась клавиатура, а окна нет» (29.12): после каждой
+ * выкладки файл окна качается заново, и медленная сеть в эту минуту
+ * оставляла кнопку немой. Цена — около 160 КБ кода при запуске (с Zod
+ * для схем форм); из кэша service worker это десятки миллисекунд.
+ * Страж — lib/__tests__/createModalsEager.test.ts.
  *
- * Пропсы те же, что у оригиналов, — меняется только путь импорта.
+ * Событие и привычка открываются редко — они в отдельных чанках, оболочка
+ * догружает их в простое (preloadCreateModals).
  *
  * Не next/dynamic: тот на React.lazy и первый показ откладывает даже для
  * загруженного чанка — модалка появлялась на кадр позже нажатия, и iPhone
@@ -17,12 +21,8 @@
  */
 import { lazyComponent } from "@/lib/lazyComponent";
 
-export const CreateTaskModal = lazyComponent(() =>
-  import("./CreateTaskModal").then((m) => m.CreateTaskModal),
-);
-export const CreateOperationModal = lazyComponent(() =>
-  import("./CreateOperationModal").then((m) => m.CreateOperationModal),
-);
+export { CreateTaskModal } from "./CreateTaskModal";
+export { CreateOperationModal } from "./CreateOperationModal";
 export const CreateEventModal = lazyComponent(() =>
   import("./CreateEventModal").then((m) => m.CreateEventModal),
 );
@@ -32,12 +32,10 @@ export const CreateHabitModal = lazyComponent(() =>
 
 export type { CreateOperationInitialValues } from "./CreateOperationModal";
 
-/** Подгрузить чанки модалок заранее (вызывается в простое после старта). */
+/** Подгрузить чанки редких модалок заранее (вызывается в простое после старта). */
 export function preloadCreateModals(): void {
   // Нет сети — не страшно: модалка догрузится при открытии.
   const quiet = () => {};
-  CreateTaskModal.preload().catch(quiet);
-  CreateOperationModal.preload().catch(quiet);
   CreateEventModal.preload().catch(quiet);
   CreateHabitModal.preload().catch(quiet);
 }
