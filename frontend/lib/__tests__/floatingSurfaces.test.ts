@@ -95,3 +95,26 @@ describe("меню выпадающего списка", () => {
     expect(rule![1]).toMatch(/(?:^|[\s;])color:\s*var\(--t-primary\)/);
   });
 });
+
+// Страж: шапка расширенного бюджета закреплена (sticky), под ней при
+// прокрутке едут строки таблицы. Подложка строки «П / Ф / Ост»
+// (--bgt-subhead-bg) в тёмных темах — rgba(0,0,0,.25–.3): сквозь подписи
+// проступали суммы уехавшей под шапку строки «Доходы» (29.12). Полупрозрачный
+// слой кладётся поверх непрозрачного --bgt-head-bg, а не сам по себе.
+describe("закреплённая шапка расширенного бюджета", () => {
+  const page = readFileSync(join(ROOT, "app", "(app)", "budget", "matrix", "page.tsx"), "utf8");
+  const css = readFileSync(join(ROOT, "app", "globals.css"), "utf8");
+
+  it("строка П / Ф / Ост — на непрозрачной подложке шапки", () => {
+    expect(page).not.toMatch(/background:\s*"(?:var\(--bgt-subhead-bg\)|color-mix\([^"]*var\(--bgt-subhead-bg\)\))"/);
+  });
+
+  it("подложка шапки (--bgt-head-bg) непрозрачна во всех темах", () => {
+    const opaque = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
+    const head = [...css.matchAll(/--bgt-head-bg:\s*([^;]+);/g)].map((m) => m[1].trim());
+    const fam = [...css.matchAll(/--fam-sidebar:\s*([^;]+);/g)].map((m) => m[1].trim());
+    expect(head.length).toBeGreaterThan(0);
+    for (const v of head) expect(v === "var(--fam-sidebar)" || opaque(v), `--bgt-head-bg: ${v}`).toBe(true);
+    for (const v of fam) expect(opaque(v), `--fam-sidebar: ${v}`).toBe(true);
+  });
+});

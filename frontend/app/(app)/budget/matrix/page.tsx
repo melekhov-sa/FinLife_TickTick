@@ -766,8 +766,18 @@ function PeriodHeaders({ periods }: { periods: BudgetMatrix["periods"] }) {
   );
 }
 
+/**
+ * Шапка закреплена: при прокрутке под ней едут строки таблицы. Подложка
+ * строки «П / Ф / Ост» в тёмных темах полупрозрачная (rgba) — кладём её
+ * слоем поверх непрозрачного фона шапки, иначе сквозь подписи проступают
+ * суммы уехавших под шапку строк (29.12, «Доходы» под П/Ф/Ост).
+ */
+const onHead = (layer: string) => `linear-gradient(${layer}, ${layer}), var(--bgt-head-bg)`;
+const SUBHEAD_BG = onHead("var(--bgt-subhead-bg)");
+const SUBHEAD_OPEN_BG = onHead("color-mix(in srgb, var(--app-accent) 12%, var(--bgt-subhead-bg))");
+
 const subHdrCls = "text-[10px] font-bold px-2 py-1 text-right";
-const subHdrStyle: React.CSSProperties = { color: "var(--t-label)", border: "1px solid var(--bgt-cell-border-strong)", background: "var(--bgt-subhead-bg)" };
+const subHdrStyle: React.CSSProperties = { color: "var(--t-label)", border: "1px solid var(--bgt-cell-border-strong)", background: SUBHEAD_BG };
 
 function SubHeaders({ periods }: { periods: BudgetPeriod[] }) {
   return (
@@ -783,14 +793,14 @@ function SubHeaders({ periods }: { periods: BudgetPeriod[] }) {
         if (kind === "current") return (
           <React.Fragment key={p.index}>
             {["П", "Ф", "Ост"].map((t) => (
-              <th key={t} className={subHdrCls} style={{ ...subHdrStyle, color: "var(--app-accent)", background: "color-mix(in srgb, var(--app-accent) 12%, var(--bgt-subhead-bg))" }}>{t}</th>
+              <th key={t} className={subHdrCls} style={{ ...subHdrStyle, color: "var(--app-accent)", background: SUBHEAD_OPEN_BG }}>{t}</th>
             ))}
           </React.Fragment>
         );
         if (kind === "halves") return (
           <React.Fragment key={p.index}>
             {["П", "Ф", "Ост", "П", "Ф", "Ост"].map((t, j) => (
-              <th key={j} className={subHdrCls} style={{ ...subHdrStyle, color: "var(--app-accent)", background: "color-mix(in srgb, var(--app-accent) 12%, var(--bgt-subhead-bg))", ...(j === 3 ? PART_EDGE : null) }}>{t}</th>
+              <th key={j} className={subHdrCls} style={{ ...subHdrStyle, color: "var(--app-accent)", background: SUBHEAD_OPEN_BG, ...(j === 3 ? PART_EDGE : null) }}>{t}</th>
             ))}
           </React.Fragment>
         );
@@ -3344,7 +3354,7 @@ export default function BudgetMatrixPage() {
                     <PeriodHeaders periods={periods} />
                   </tr>
                   {/* P / F sub-headers */}
-                  <tr style={{ background: "var(--bgt-subhead-bg)" }}>
+                  <tr style={{ background: SUBHEAD_BG }}>
                     <th
                       className="sticky left-0 z-30 px-3 py-1 text-left"
                       style={{ background: "var(--bgt-head-bg)", border: "1px solid var(--bgt-cell-border-strong)" }}
