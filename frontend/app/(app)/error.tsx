@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { isChunkLoadError, recoverFromChunkError } from "@/lib/chunkError";
+import { chunkAssetUrls, isChunkLoadError, recoverFromChunkError, refreshAssets } from "@/lib/chunkError";
 import { reportClientError } from "@/lib/errorReporter";
 
 /**
@@ -28,7 +28,7 @@ export default function AppError({
   const staleBuild = isChunkLoadError(error);
 
   useEffect(() => {
-    if (staleBuild) recoverFromChunkError();
+    if (staleBuild) recoverFromChunkError(chunkAssetUrls(error));
     // Упавший рендер — в журнал ошибок (Настройки), иначе о нём знает
     // только тот, кто видел этот экран.
     else reportClientError("react", error);
@@ -47,7 +47,7 @@ export default function AppError({
           Загружаю свежую версию…
         </p>
         <button
-          onClick={() => window.location.reload()}
+          onClick={() => void refreshAssets(chunkAssetUrls(error)).then(() => window.location.reload())}
           className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--app-accent)] hover:brightness-110 text-[#fff] transition-colors"
         >
           Обновить сейчас

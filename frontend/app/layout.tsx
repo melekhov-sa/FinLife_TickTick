@@ -1,6 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
+import { bootWatchdogScript } from "@/lib/bootWatchdog";
+
+// Сторож запуска (lib/bootWatchdog.ts): только в прод-сборке — в dev первая
+// компиляция страницы законно идёт дольше его 12 с.
+const BOOT_WATCHDOG =
+  process.env.NODE_ENV === "production"
+    ? bootWatchdogScript(process.env.NEXT_PUBLIC_APP_VERSION ?? "dev")
+    : null;
 
 // Шрифты подключены локально: файлы в public/fonts, @font-face в app/fonts.css,
 // семейства — через CSS-переменные в globals.css. next/font/google убран
@@ -50,6 +58,9 @@ export default function RootLayout({
             тёмно-синий фон темы по умолчанию. «Неон» удалён — у кого он
             был сохранён, тот получает Emerald. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        {/* До скриптов Next: ловит и их ошибки загрузки. Чёрный экран после
+            выкладки (29.12) журнал не видел — некому было сообщить. */}
+        {BOOT_WATCHDOG && <script dangerouslySetInnerHTML={{ __html: BOOT_WATCHDOG }} />}
       </head>
       <body className="antialiased">
         <Providers>{children}</Providers>

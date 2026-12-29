@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { isChunkLoadError, recoverFromChunkError } from "@/lib/chunkError";
+import { chunkAssetUrls, isChunkLoadError, recoverFromChunkError } from "@/lib/chunkError";
 
 /**
  * Ловит ошибки загрузки чанка мимо React и перезагружает страницу.
@@ -20,12 +20,12 @@ export function ChunkReloadGuard() {
       if (!isChunkLoadError(event.reason)) return;
       // Гасим красную ошибку в консоли: мы её обработали перезагрузкой.
       event.preventDefault();
-      recoverFromChunkError();
+      recoverFromChunkError(chunkAssetUrls(event.reason));
     };
 
     const onError = (event: ErrorEvent) => {
       if (isChunkLoadError(event.error ?? event.message)) {
-        recoverFromChunkError();
+        recoverFromChunkError(chunkAssetUrls(event.error ?? event.message));
         return;
       }
 
@@ -37,7 +37,7 @@ export function ChunkReloadGuard() {
         target instanceof HTMLScriptElement &&
         target.src.includes("/_next/static/")
       ) {
-        recoverFromChunkError();
+        recoverFromChunkError([target.src]);
       }
     };
 

@@ -9,7 +9,8 @@ import { UndoFabProvider } from "@/components/primitives/UndoFab";
 import { ChunkReloadGuard } from "@/components/ChunkReloadGuard";
 import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 import { ServiceWorkerRegistrar } from "@/components/ServiceWorkerRegistrar";
-import { PERSIST_MAX_AGE_MS, QUERY_CACHE_BUSTER, shouldPersistQuery } from "@/lib/queryPersist";
+import { BootMark } from "@/components/BootMark";
+import { PERSIST_MAX_AGE_MS, QUERY_CACHE_BUSTER, QUERY_CACHE_KEY, shouldPersistQuery } from "@/lib/queryPersist";
 import { AppQueryClient } from "@/lib/derivedQueries";
 
 // SSR-безопасная заглушка хранилища (на сервере окна нет)
@@ -46,7 +47,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [persister] = useState(() =>
     createSyncStoragePersister({
       storage: typeof window !== "undefined" ? window.localStorage : noopStorage,
-      key: "finlife-query-cache",
+      key: QUERY_CACHE_KEY,
       throttleTime: 2000,
     })
   );
@@ -64,6 +65,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       >
         <ChunkReloadGuard />
         <ClientErrorReporter />
+        <BootMark />
         <ServiceWorkerRegistrar />
         <ToastProvider>
           <UndoFabProvider>{children}</UndoFabProvider>

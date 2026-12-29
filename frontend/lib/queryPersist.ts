@@ -5,6 +5,9 @@ import { defaultShouldDehydrateQuery, type Query } from "@tanstack/react-query";
  * сразу рисует последние данные, свежие подтягиваются фоном.
  */
 
+/** Ключ в localStorage. Его же стирает «Сбросить кэш» (lib/bootWatchdog.ts). */
+export const QUERY_CACHE_KEY = "finlife-query-cache";
+
 /** Сколько живут сохранённые данные. */
 export const PERSIST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
