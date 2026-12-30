@@ -74,6 +74,19 @@ export function useUpdateYearGoal() {
   });
 }
 
+/** Перенести цели года в следующий (задачи целей-задач переезжают). */
+export function useCarryOverYearGoals() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["CarryOverRequest"]) =>
+      api.post<Schemas["CarryOverOut"]>("/api/v2/year-goals/carry-over", body),
+    onSuccess: () => {
+      invalidateYearGoals(qc);
+      qc.invalidateQueries({ queryKey: ["plan"] });
+    },
+  });
+}
+
 export function useDeleteYearGoal() {
   const qc = useQueryClient();
   return useMutation({

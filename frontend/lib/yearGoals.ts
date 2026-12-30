@@ -129,6 +129,29 @@ export const TONE_COLOR: Record<Tone, string> = {
   neutral: "var(--t-muted)",
 };
 
+/** Отметка итога: ✓ достигнута, ✗ нет; у остальных — ничего. */
+export function statusMark(status: YearGoalStatus): "✓" | "✗" | null {
+  if (status === "reached") return "✓";
+  if (status === "missed") return "✗";
+  return null;
+}
+
+/** Итог прошедшего года: «Достигнуто 2 из 3»; итога нет (одни задачи) — null. */
+export function summaryLine(reached: number, total: number): string | null {
+  return total > 0 ? `Достигнуто ${reached} из ${total}` : null;
+}
+
+/**
+ * Предлагать ли перенос в следующий год: у прошедшего года — всегда, у
+ * текущего — в декабре (год кончается, пора ставить цели на новый).
+ * «Сегодня» — с сервера (по Москве), не часы телефона.
+ */
+export function offerCarryOver(d: { phase: YearPhase; today: string; can_carry_over: boolean }): boolean {
+  if (!d.can_carry_over) return false;
+  if (d.phase === "past") return true;
+  return d.phase === "current" && d.today.slice(5, 7) === "12";
+}
+
 /** Типы целей в порядке выбора в форме. */
 export const ENABLED_KINDS: YearGoalKind[] = ["capital", "credit", "weight", "tasks", "event"];
 

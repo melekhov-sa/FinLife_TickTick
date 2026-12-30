@@ -2644,6 +2644,47 @@
     }
    }
   },
+  "/api/v2/year-goals/carry-over": {
+   "post": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Carry Over Year Goals",
+    "operationId": "carry_over_year_goals_api_v2_year_goals_carry_over_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CarryOverRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CarryOverOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v2/year-goals/task-goals": {
    "get": {
     "tags": [
@@ -13595,6 +13636,37 @@
      "value"
     ],
     "title": "CapitalPoint"
+   },
+   "CarryOverOut": {
+    "properties": {
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     },
+     "to_year": {
+      "type": "integer",
+      "title": "To Year"
+     }
+    },
+    "type": "object",
+    "required": [
+     "created",
+     "to_year"
+    ],
+    "title": "CarryOverOut"
+   },
+   "CarryOverRequest": {
+    "properties": {
+     "from_year": {
+      "type": "integer",
+      "title": "From Year"
+     }
+    },
+    "type": "object",
+    "required": [
+     "from_year"
+    ],
+    "title": "CarryOverRequest"
    },
    "CashbackCardOut": {
     "properties": {
@@ -28626,6 +28698,29 @@
       },
       "type": "array",
       "title": "Goals"
+     },
+     "reached_count": {
+      "type": "integer",
+      "title": "Reached Count"
+     },
+     "total_count": {
+      "type": "integer",
+      "title": "Total Count"
+     },
+     "can_carry_over": {
+      "type": "boolean",
+      "title": "Can Carry Over"
+     },
+     "prev_year": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Year"
      }
     },
     "type": "object",
@@ -28633,7 +28728,11 @@
      "year",
      "phase",
      "today",
-     "goals"
+     "goals",
+     "reached_count",
+     "total_count",
+     "can_carry_over",
+     "prev_year"
     ],
     "title": "YearGoalsOut"
    },

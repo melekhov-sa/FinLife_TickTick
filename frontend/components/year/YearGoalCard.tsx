@@ -2,7 +2,8 @@
 
 import { ChevronRight } from "lucide-react";
 import {
-  KIND_META, TONE_COLOR, eventFacts, formatGoalValue, goalHeadline, paceLabel, progressPercent, type YearGoal,
+  KIND_META, TONE_COLOR, eventFacts, formatGoalValue, goalHeadline, paceLabel, progressPercent, statusMark,
+  type YearGoal,
 } from "@/lib/yearGoals";
 
 /** Цвет полосы прогресса по темпу: отстаём — предупреждение, итог «нет» — красный. */
@@ -63,7 +64,10 @@ export function YearGoalCard({ goal, onOpen }: { goal: YearGoal; onOpen: () => v
 
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px]">
         {pace ? (
-          <span className="font-medium" style={{ color: TONE_COLOR[pace.tone] }}>{pace.text}</span>
+          <span className="font-medium" style={{ color: TONE_COLOR[pace.tone] }}>
+            {statusMark(goal.status) && <span aria-hidden className="mr-1">{statusMark(goal.status)}</span>}
+            {pace.text}
+          </span>
         ) : <span />}
         {showExpected && (
           <span className="tabular-nums" style={{ color: "var(--t-faint)" }}>

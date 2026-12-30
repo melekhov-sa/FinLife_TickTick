@@ -604,3 +604,71 @@ class TestEventGoalApi:
         assert r.json() == [{
             "event_id": 1, "title": "Бег", "max_count": len(_mo_th(date(nxt, 1, 1), date(nxt, 12, 31))),
         }]
+
+
+# ── Итоги и перенос ───────────────────────────────────────────────────────────
+
+class TestSummary:
+    def test_past_year_reached_of_judged(self, client, db):
+        _wallet(db, 1, 200_000)
+        _wallet(db, 5, -40_000, wtype="CREDIT")
+        _goal(db, "capital", target=150_000, year=YEAR - 1)              # достигнута
+        _goal(db, "capital", target=900_000, year=YEAR - 1)              # нет
+        _goal(db, "credit", target=50_000, year=YEAR - 1)                # достигнута
+        _goal(db, "tasks", year=YEAR - 1)                                # итога нет — вектор
+        data = _goals(client, YEAR - 1)
+        assert (data["reached_count"], data["total_count"]) == (2, 3)
+
+    def test_prev_year_offered_when_new_year_empty(self, client, db):
+        _goal(db, "tasks", year=YEAR - 1)
+        assert _goals(client)["prev_year"] == YEAR - 1
+        _goal(db, "tasks", title="Новая", year=YEAR)
+        assert _goals(client)["prev_year"] is None
+
+    def test_no_prev_year_without_old_goals(self, client, db):
+        _goal(db, "tasks", year=YEAR - 1, account_id=OTHER)
+        assert _goals(client)["prev_year"] is None
+
+
+class TestCarryOver:
+    def _carry(self, client, year):
+        r = client.post("/api/v2/year-goals/carry-over", json={"from_year": year})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def test_copies_kind_title_event_target_once(self, client, db):
+        _event(db, 7, start=date(YEAR - 1, 1, 1))
+        _goal(db, "capital", title="Капитал", target=1_000_000, year=YEAR - 1)
+        _goal(db, "event", title="Тренировки", target=90, year=YEAR - 1, event_id=7)
+        _goal(db, "capital", title="Чужая", target=1, year=YEAR - 1, account_id=OTHER)
+        assert _goals(client, YEAR - 1)["can_carry_over"] is True
+
+        assert self._carry(client, YEAR - 1) == {"created": 2, "to_year": YEAR}
+        new = (
+            db.query(YearGoalModel)
+            .filter(YearGoalModel.account_id == ACCT, YearGoalModel.year == YEAR)
+            .order_by(YearGoalModel.id)
+            .all()
+        )
+        assert [(g.kind, g.title, g.target_value, g.event_id) for g in new] == [
+            ("capital", "Капитал", Decimal("1000000"), None),
+            ("event", "Тренировки", Decimal("90"), 7),
+        ]
+        # Повторный перенос ничего не дублирует.
+        assert self._carry(client, YEAR - 1)["created"] == 0
+        assert _goals(client, YEAR - 1)["can_carry_over"] is False
+
+    def test_open_tasks_move_done_stay(self, client, db):
+        old = _goal(db, "tasks", title="Ремонт", year=YEAR - 1)
+        _task(db, 1, old, status="DONE")
+        _task(db, 2, old)
+        _task(db, 3, old, due=TODAY - timedelta(days=30))
+        self._carry(client, YEAR - 1)
+        new = db.query(YearGoalModel).filter(YearGoalModel.year == YEAR, YearGoalModel.kind == "tasks").one()
+        rows = dict(db.query(TaskModel.task_id, TaskModel.year_goal_id).order_by(TaskModel.task_id).all())
+        assert rows == {1: old, 2: new.id, 3: new.id}
+
+    def test_empty_year_is_400(self, client):
+        r = client.post("/api/v2/year-goals/carry-over", json={"from_year": YEAR - 1})
+        assert r.status_code == 400
+        assert "нет целей" in r.json()["detail"]

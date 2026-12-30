@@ -6,6 +6,7 @@ GET    /api/v2/year-goals/task-goals   — цели-задачи текущег�
 GET    /api/v2/year-goals/event-options?year= — повторяющиеся события и сколько раз они будут в году
 GET    /api/v2/year-goals/{id}         — окно цели: график факта и плана или задачи цели
 POST   /api/v2/year-goals              — поставить цель
+POST   /api/v2/year-goals/carry-over   — перенести цели года в следующий
 PATCH  /api/v2/year-goals/{id}         — название, цель
 DELETE /api/v2/year-goals/{id}         — снять цель (задачи отвязываются, не удаляются)
 
@@ -23,7 +24,6 @@ from app.api.v2.parsing import bad_input
 from app.application import year_goals as yg
 from app.infrastructure.db.models import CalendarEventModel, TaskModel, YearGoalModel
 from app.infrastructure.db.session import get_db
-from app.utils.clock import today_local
 
 router = APIRouter()
 
@@ -70,6 +70,13 @@ class YearGoalsOut(BaseModel):
     phase: str           # past | current | future
     today: date
     goals: list[YearGoalOut]
+    # Итог: сколько целей достигнуто из тех, у которых он есть (не задачи).
+    reached_count: int
+    total_count: int
+    # Есть цели, которых ещё нет в следующем году.
+    can_carry_over: bool
+    # Год пуст, а у прошлого цели есть — предложить итоги и перенос.
+    prev_year: int | None
 
 
 class YearGoalPoint(BaseModel):
@@ -111,6 +118,15 @@ class TaskGoalOption(BaseModel):
     id: int
     year: int
     title: str
+
+
+class CarryOverRequest(BaseModel):
+    from_year: int
+
+
+class CarryOverOut(BaseModel):
+    created: int
+    to_year: int
 
 
 class EventGoalOption(BaseModel):
@@ -187,13 +203,21 @@ def get_year_goals(
     db: Session = Depends(get_db),
 ):
     _check_year(year)
-    today = today_local()
-    return {
-        "year": year,
-        "phase": yg.year_phase(year, today),
-        "today": today,
-        "goals": yg.compute_goals(db, account_id, year, today),
-    }
+    return yg.year_overview(db, account_id, year)
+
+
+@router.post("/year-goals/carry-over", response_model=CarryOverOut)
+def carry_over_year_goals(
+    body: CarryOverRequest,
+    account_id: int = Depends(get_user_id),
+    db: Session = Depends(get_db),
+):
+    _check_year(body.from_year)
+    if body.from_year >= yg.MAX_YEAR:
+        raise bad_input(f"Год — от {yg.MIN_YEAR} до {yg.MAX_YEAR}")
+    if not yg.list_goals(db, account_id, body.from_year):
+        raise bad_input(f"В {body.from_year} нет целей")
+    return {"created": yg.carry_over(db, account_id, body.from_year), "to_year": body.from_year + 1}
 
 
 @router.get("/year-goals/task-goals", response_model=list[TaskGoalOption])

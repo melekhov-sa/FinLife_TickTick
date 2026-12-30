@@ -953,6 +953,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/year-goals/carry-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Carry Over Year Goals */
+        post: operations["carry_over_year_goals_api_v2_year_goals_carry_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/year-goals/task-goals": {
         parameters: {
             query?: never;
@@ -4518,6 +4535,18 @@ export interface components {
             date: string;
             /** Value */
             value: number;
+        };
+        /** CarryOverOut */
+        CarryOverOut: {
+            /** Created */
+            created: number;
+            /** To Year */
+            to_year: number;
+        };
+        /** CarryOverRequest */
+        CarryOverRequest: {
+            /** From Year */
+            from_year: number;
         };
         /** CashbackCardOut */
         CashbackCardOut: {
@@ -9093,6 +9122,14 @@ export interface components {
             today: string;
             /** Goals */
             goals: components["schemas"]["YearGoalOut"][];
+            /** Reached Count */
+            reached_count: number;
+            /** Total Count */
+            total_count: number;
+            /** Can Carry Over */
+            can_carry_over: boolean;
+            /** Prev Year */
+            prev_year: number | null;
         };
         /** ReorderItem */
         app__api__v2__budget__ReorderItem: {
@@ -11142,6 +11179,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["YearGoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    carry_over_year_goals_api_v2_year_goals_carry_over_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarryOverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarryOverOut"];
                 };
             };
             /** @description Validation Error */

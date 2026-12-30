@@ -363,9 +363,9 @@ def test_year_goals_queries_do_not_grow_with_goals_and_tasks(db_session):
         db_session.flush()
 
     add(1, 1)
-    few, _ = _selects(db_session, lambda: yg.compute_goals(db_session, ACCT, today.year))
+    few, _ = _selects(db_session, lambda: yg.year_overview(db_session, ACCT, today.year)["goals"])
     add(4, 6)
-    many, goals = _selects(db_session, lambda: yg.compute_goals(db_session, ACCT, today.year))
+    many, goals = _selects(db_session, lambda: yg.year_overview(db_session, ACCT, today.year)["goals"])
     assert many == few, f"запросов стало {many} вместо {few}"
     assert len(goals) == 25
     assert sum(g["tasks_total"] or 0 for g in goals) == 25

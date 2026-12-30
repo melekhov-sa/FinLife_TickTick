@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  eventFacts, eventOptionLabel, formatGap, formatGoalValue, goalHeadline, paceLabel, progressPercent,
-  type YearGoal,
+  eventFacts, eventOptionLabel, formatGap, formatGoalValue, goalHeadline, offerCarryOver, paceLabel,
+  progressPercent, statusMark, summaryLine, type YearGoal,
 } from "@/lib/yearGoals";
 
 const NB = "\u00a0";
@@ -128,5 +128,24 @@ describe("событие: факты и выбор", () => {
   it("подпись события в списке", () => {
     expect(eventOptionLabel("Бег", 104, 2027)).toBe(`Бег · 104${NB}раза в 2027`);
     expect(eventOptionLabel("Бег", 0, 2027)).toBe("Бег · в 2027 дат нет");
+  });
+});
+
+describe("итоги и перенос", () => {
+  it("отметка и строка итога", () => {
+    expect(statusMark("reached")).toBe("✓");
+    expect(statusMark("missed")).toBe("✗");
+    expect(statusMark("behind")).toBeNull();
+    expect(summaryLine(2, 3)).toBe("Достигнуто 2 из 3");
+    expect(summaryLine(0, 0)).toBeNull();
+  });
+
+  it("перенос: прошедший год — всегда, текущий — в декабре", () => {
+    const d = (phase: "past" | "current" | "future", today: string, can = true) => ({ phase, today, can_carry_over: can });
+    expect(offerCarryOver(d("past", "2027-03-01"))).toBe(true);
+    expect(offerCarryOver(d("current", "2026-12-30"))).toBe(true);
+    expect(offerCarryOver(d("current", "2026-11-30"))).toBe(false);
+    expect(offerCarryOver(d("future", "2026-12-30"))).toBe(false);
+    expect(offerCarryOver(d("past", "2027-03-01", false))).toBe(false);
   });
 });

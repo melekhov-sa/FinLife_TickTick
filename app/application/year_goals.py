@@ -465,6 +465,84 @@ def compute_goals(db: Session, account_id: int, year: int, today: date | None = 
     return compute_for(db, account_id, list_goals(db, account_id, year), today)
 
 
+# ── Итоги и перенос ───────────────────────────────────────────────────────────
+
+def summary_counts(goals: list[dict]) -> tuple[int, int]:
+    """(достигнуто, всего с итогом). У задач итога нет — это вектор."""
+    judged = [g for g in goals if g["status"] in ("reached", "missed")]
+    return sum(1 for g in judged if g["status"] == "reached"), len(judged)
+
+
+def _carry_key(goal: YearGoalModel) -> tuple:
+    """Та же цель в следующем году: тип, название, событие."""
+    return (goal.kind, goal.title.strip().lower(), goal.event_id)
+
+
+def year_overview(db: Session, account_id: int, year: int, today: date | None = None) -> dict:
+    """Экран года: цели с расчётом, итог, можно ли перенести, прошлый год."""
+    today = today or today_local()
+    goals = list_goals(db, account_id, year)
+    computed = compute_for(db, account_id, goals, today)
+    reached, total = summary_counts(computed)
+
+    can_carry = False
+    if goals and year < MAX_YEAR:
+        ahead = {_carry_key(g) for g in list_goals(db, account_id, year + 1)}
+        can_carry = any(_carry_key(g) not in ahead for g in goals)
+
+    # Новый год пуст, а у прошлого цели есть — экран предложит итоги и перенос.
+    prev_year = None
+    if not goals and year_phase(year, today) == "current" and year > MIN_YEAR:
+        has_prev = db.query(YearGoalModel.id).filter(
+            YearGoalModel.account_id == account_id, YearGoalModel.year == year - 1,
+        ).first() is not None
+        prev_year = year - 1 if has_prev else None
+
+    return {
+        "year": year,
+        "phase": year_phase(year, today),
+        "today": today,
+        "goals": computed,
+        "reached_count": reached,
+        "total_count": total,
+        "can_carry_over": can_carry,
+        "prev_year": prev_year,
+    }
+
+
+def carry_over(db: Session, account_id: int, from_year: int) -> int:
+    """Переносит цели года в следующий; возвращает, сколько целей создано.
+
+    Копируются тип, название, событие и цель (её потом можно поправить).
+    Цель, которая в следующем году уже есть, второй раз не создаётся. У
+    целей-задач невыполненные задачи переходят в новую цель, выполненные
+    остаются в старой — итог прошлого года не меняется.
+    """
+    to_year = from_year + 1
+    existing = {_carry_key(g): g for g in list_goals(db, account_id, to_year)}
+    created = 0
+    for g in list_goals(db, account_id, from_year):
+        key = _carry_key(g)
+        new = existing.get(key)
+        if new is None:
+            new = YearGoalModel(
+                account_id=account_id, year=to_year, kind=g.kind, title=g.title,
+                target_value=g.target_value, event_id=g.event_id,
+            )
+            db.add(new)
+            db.flush()
+            existing[key] = new
+            created += 1
+        if g.kind == "tasks":
+            db.query(TaskModel).filter(
+                TaskModel.account_id == account_id,
+                TaskModel.year_goal_id == g.id,
+                TaskModel.status == "ACTIVE",
+            ).update({TaskModel.year_goal_id: new.id}, synchronize_session=False)
+    db.commit()
+    return created
+
+
 # ── Окно цели ─────────────────────────────────────────────────────────────────
 
 def _month_ends(year: int, until: date) -> list[date]:
