@@ -18,6 +18,7 @@ import { useToast } from "@/components/primitives/Toast";
 import { PlannedOccurrenceSheet } from "@/components/plan/PlannedOccurrenceSheet";
 import type * as PlanTypes from "@/components/plan/types";
 import type { Schemas } from "@/types/contract";
+import { entryEdit, invalidateAfterReschedule, saveEntryEdit, type EntryEdit, type EntryForm } from "@/lib/planEntryEdit";
 
 // Окно открывают и из «Плана», и с главной (там запись дашборда без status) —
 // поэтому только общие поля, но из контракта.
@@ -53,6 +54,13 @@ function TaskEntryDetail({ entry, onClose }: Props) {
   const isTask = entry.kind === "task" || entry.kind === "task_occ";
   const isEvent = entry.kind === "event";
   const editable = isTask && !entry.is_done;
+  // Вхождение повторяющейся задачи: в id — номер вхождения, своё у него
+  // только дата этого раза. Название, категория и заметка — в шаблоне,
+  // времени нет вовсе. Раньше окно показывало все поля и слало
+  // PATCH /tasks/{id}: «Сохранено», а двигалась чужая задача с тем же
+  // номером (см. lib/planEntryEdit.ts).
+  const isOccurrence = entry.kind === "task_occ";
+  const editableTask = editable && !isOccurrence;
 
   const initialCategoryId = typeof entry.meta.category_id === "number" ? entry.meta.category_id : null;
   const initialListId = typeof entry.meta.list_id === "number" ? (entry.meta.list_id as number) : null;
@@ -91,7 +99,7 @@ function TaskEntryDetail({ entry, onClose }: Props) {
     queryKey: ["work-categories"],
     queryFn: () => api.get<WorkCategoryItem[]>("/api/v2/work-categories"),
     staleTime: 5 * 60_000,
-    enabled: editable,
+    enabled: editableTask,
   });
   const activeCategories = categories ?? [];
 
@@ -102,16 +110,14 @@ function TaskEntryDetail({ entry, onClose }: Props) {
       return all.filter((l) => l.list_type === "trip");
     },
     staleTime: 60_000,
-    enabled: editable,
+    enabled: editableTask,
   });
 
   const { mutate: updateTask, isPending: updating } = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      api.patch(`/api/v2/tasks/${entry.id}`, body),
+    mutationFn: (edit: Exclude<EntryEdit, { type: "none" }>) => saveEntryEdit(entry.id, edit),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["plan"] });
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-      qc.invalidateQueries({ queryKey: ["task", entry.id] });
+      invalidateAfterReschedule(qc, entry.kind);
+      if (entry.kind === "task") qc.invalidateQueries({ queryKey: ["task", entry.id] });
       toast({ title: "Сохранено", variant: "success" });
       onClose();
     },
@@ -130,19 +136,19 @@ function TaskEntryDetail({ entry, onClose }: Props) {
   }, [title]);
 
   function handleSave() {
-    const body: Record<string, unknown> = {};
-    if (title.trim() !== entry.title) body.title = title.trim();
-    if (dueDate !== ((entry.date ?? (entry.meta.due_date as string) ?? ""))) body.due_date = dueDate || null;
-    const origTime = entry.time ?? (entry.meta.due_time as string) ?? "";
-    if (dueTime !== origTime) body.due_time = dueTime || null;
-    if (categoryId !== initialCategoryId) body.category_id = categoryId;
-    if ((listId || null) !== initialListId) body.list_id = listId || null;
-    if (note !== initialNote) body.note = note || null;
-    if (Object.keys(body).length > 0) {
-      updateTask(body);
-    } else {
-      onClose();
-    }
+    const initial: EntryForm = {
+      title: entry.title,
+      dueDate: entry.date ?? (entry.meta.due_date as string) ?? "",
+      dueTime: entry.time ?? (entry.meta.due_time as string) ?? "",
+      categoryId: initialCategoryId,
+      listId: initialListId,
+      note: initialNote,
+    };
+    const edit = entryEdit(entry.kind, initial, {
+      title, dueDate, dueTime, categoryId, listId: listId || null, note,
+    });
+    if (edit.type === "none") onClose();
+    else updateTask(edit);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -177,7 +183,7 @@ function TaskEntryDetail({ entry, onClose }: Props) {
             variant="primary"
             size="md"
             loading={updating}
-            disabled={!title.trim()}
+            disabled={!title.trim() || (isOccurrence && !dueDate)}
             fullWidth
           >
             Сохранить
@@ -197,8 +203,18 @@ function TaskEntryDetail({ entry, onClose }: Props) {
         }}
       >
         {/* Title */}
-        <FormRow label="Название" required={editable}>
-          {editable ? (
+        <FormRow
+          label="Название"
+          required={editableTask}
+          hint={editable && isOccurrence ? (
+            <>
+              Повторяющаяся задача: здесь переносится только этот раз. Название,
+              категория и заметка — в{" "}
+              <a href="/recurring-tasks" style={{ color: "var(--app-accent)" }}>«Повторяющихся задачах»</a>.
+            </>
+          ) : undefined}
+        >
+          {editableTask ? (
             <textarea
               ref={titleRef}
               value={title}
@@ -224,8 +240,8 @@ function TaskEntryDetail({ entry, onClose }: Props) {
           </FormRow>
         )}
 
-        {/* Time */}
-        {editable ? (
+        {/* Time — у вхождения времени нет: поле «сохранялось» бы в никуда */}
+        {editableTask ? (
           <FormRow label="Время" hint="Необязательно">
             <TimeInput
               value={dueTime}
@@ -238,8 +254,8 @@ function TaskEntryDetail({ entry, onClose }: Props) {
           </FormRow>
         ) : null}
 
-        {/* Category — tasks only */}
-        {editable && (
+        {/* Category — tasks only (у вхождения она в шаблоне) */}
+        {editableTask && (
           <FormRow label="Категория">
             <Select
               value={categoryId !== null ? String(categoryId) : ""}
@@ -258,7 +274,7 @@ function TaskEntryDetail({ entry, onClose }: Props) {
         )}
 
         {/* Trip list — tasks only */}
-        {editable && tripLists && tripLists.length > 0 && (
+        {editableTask && tripLists && tripLists.length > 0 && (
           <FormRow label="Поездка" hint="Опционально — привязать к списку поездки">
             <Select
               value={listId}
@@ -272,8 +288,8 @@ function TaskEntryDetail({ entry, onClose }: Props) {
           </FormRow>
         )}
 
-        {/* Note — tasks only */}
-        {editable && (
+        {/* Note — tasks only (заметка вхождения — в шаблоне, сюда не грузится) */}
+        {editableTask && (
           <FormRow label="Заметка">
             <RichNoteEditor
               value={note}

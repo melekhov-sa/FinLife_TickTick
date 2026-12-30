@@ -9,6 +9,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { hapticTick } from "@/lib/native";
+import { isRowTouch } from "@/lib/swipeTouch";
 
 export interface SwipeRowAction {
   icon: ReactNode;
@@ -37,6 +38,7 @@ export function SwipeRow({
   const start = useRef<{ x: number; y: number } | null>(null);
   const captured = useRef(false);
   const armed = useRef(false);
+  const contentRef = useRef<HTMLDivElement | null>(null);
 
   if (!left && !right) {
     return <div className={className}>{children}</div>;
@@ -49,6 +51,13 @@ export function SwipeRow({
   }
 
   function onTouchStart(e: React.TouchEvent) {
+    // Касание по меню «⋮» и другим слоям, открытым из строки, — не свайп.
+    // Иначе строка на touchstart включала overflow-hidden и обрезала меню
+    // под пальцем, а iPhone отменял нажатие (см. lib/swipeTouch.ts).
+    if (!isRowTouch(contentRef.current, e.target)) {
+      start.current = null;
+      return;
+    }
     const t = e.touches[0];
     if (!t) return;
     start.current = { x: t.clientX, y: t.clientY };
@@ -134,6 +143,7 @@ export function SwipeRow({
         </div>
       )}
       <div
+        ref={contentRef}
         style={{
           transform: dx !== 0 ? `translateX(${dx}px)` : undefined,
           transition: dragging ? "none" : "transform 0.25s cubic-bezier(0.22,1,0.36,1)",

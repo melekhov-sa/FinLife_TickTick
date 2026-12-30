@@ -69,66 +69,12 @@ import { Button } from "@/components/primitives/Button";
 import { Popover } from "@/components/primitives/Popover";
 import { FormRow } from "@/components/ui/FormRow";
 import { dateToISO, dayHeader, todayISO } from "@/lib/utils";
+import { invalidateAfterReschedule, rescheduleEntryRequest, supportsTime } from "@/lib/planEntryEdit";
 
 
 // ── Reschedule Modal ──────────────────────────────────────────────────────────
 
-/**
- * Перенос записи. Ручка зависит от типа, и это важно: у записи kind="task"
- * в поле id лежит task_id, а у task_occ / event / planned_op — id ВХОЖДЕНИЯ.
- * Модалка раньше всегда била в PATCH /tasks/{entry.id}, поэтому перенос
- * повторяющейся задачи не работал вовсе, а при совпадении номеров мог молча
- * подвинуть постороннюю задачу.
- *
- * Время сохраняется только у обычной задачи: у остальных ручек в теле
- * запроса есть лишь new_date, да и колонки времени у вхождений нет.
- */
-function rescheduleEntryRequest(
-  kind: string,
-  id: number,
-  newDate: string,
-  newTime?: string | null,
-) {
-  if (kind === "task") {
-    return api.patch(`/api/v2/tasks/${id}`, { due_date: newDate, due_time: newTime || null });
-  }
-  if (kind === "task_occ") {
-    return api.post(`/api/v2/task-occurrences/${id}/reschedule`, { new_date: newDate });
-  }
-  if (kind === "event") {
-    return api.post(`/api/v2/events/occurrences/${id}/reschedule`, { new_date: newDate });
-  }
-  if (kind === "planned_op") {
-    return api.patch(`/api/v2/planned-ops/occurrences/${id}`, { scheduled_date: newDate });
-  }
-  throw new Error("Unsupported kind: " + kind);
-}
-
-/** Время переносится только у обычной задачи — см. rescheduleEntryRequest. */
-function supportsTime(kind: string): boolean {
-  return kind === "task";
-}
-
-/**
- * Что перечитать после переноса.
- *
- * Общее для модалки и для перетаскивания: раньше мышью обновлялись
- * только план и дашборд, и страница «Плановые операции» оставалась со
- * старой датой до перезагрузки.
- */
-function invalidateAfterReschedule(qc: ReturnType<typeof useQueryClient>, kind: string) {
-  qc.invalidateQueries({ queryKey: ["plan"] });
-  qc.invalidateQueries({ queryKey: ["plan-calendar"] });
-  qc.invalidateQueries({ queryKey: ["dashboard"] });
-  if (kind === "planned_op") {
-    // Перенос операции сдвигает и план в бюджете, и ближайшие платежи.
-    qc.invalidateQueries({ queryKey: ["planned-ops"] });
-    qc.invalidateQueries({ queryKey: ["budget"] });
-  }
-  if (kind === "task_occ") {
-    qc.invalidateQueries({ queryKey: ["tasks"] });
-  }
-}
+// Ручки переноса — lib/planEntryEdit.ts: те же нужны окну записи.
 
 /** Заголовок модалки: переносят не только задачи. */
 const RESCHEDULE_TITLE: Record<string, string> = {
