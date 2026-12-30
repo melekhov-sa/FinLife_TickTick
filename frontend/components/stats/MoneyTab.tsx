@@ -293,7 +293,7 @@ export function MoneyTab({ data }: { data: MoneyStats }) {
             <Section title="Календарь трат" hint="Чем темнее день, тем больше потрачено">
               <div className="overflow-x-auto">
                 <Heatmap
-                  cells={data.calendar.map((c) => ({ date: c.date, value: c.value }))}
+                  cells={data.calendar.filter((c) => !c.future).map((c) => ({ date: c.date, value: c.value ?? 0 }))}
                   weeks={heatmapWeeks(period.start, period.end)}
                   endDate={parseISODate(period.end)}
                   showLegend={false}

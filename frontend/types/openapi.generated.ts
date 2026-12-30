@@ -6820,6 +6820,58 @@ export interface components {
             /** Payment Per Month */
             payment_per_month: number | null;
         };
+        /** MoneyBehaviourOut */
+        MoneyBehaviourOut: {
+            /** Per Day */
+            per_day: number;
+            /** Prev Per Day */
+            prev_per_day: number;
+            /** No Spend Days */
+            no_spend_days: number;
+            /** Prev No Spend Days */
+            prev_no_spend_days: number;
+            /** Ops Count */
+            ops_count: number;
+            /** Prev Ops Count */
+            prev_ops_count: number;
+            /** Avg Op */
+            avg_op: number | null;
+            /** Prev Avg Op */
+            prev_avg_op: number | null;
+            /** Median Op */
+            median_op: number | null;
+            /** Prev Median Op */
+            prev_median_op: number | null;
+            max_day: components["schemas"]["MoneyMaxDayOut"] | null;
+        };
+        /** MoneyCalendarDayOut */
+        MoneyCalendarDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number | null;
+            /** Future */
+            future: boolean;
+        };
+        /** MoneyCalendarSummaryOut */
+        MoneyCalendarSummaryOut: {
+            /** No Spend Days */
+            no_spend_days: number;
+            /** Spend Days */
+            spend_days: number;
+            max_day: components["schemas"]["MoneyMaxDayOut"] | null;
+            /** Avg */
+            avg: number | null;
+            /** Above Avg */
+            above_avg: number;
+            /** Below Avg */
+            below_avg: number;
+            /** Total */
+            total: number;
+        };
         /** MoneyCapitalOut */
         MoneyCapitalOut: {
             /** Start */
@@ -6851,6 +6903,51 @@ export interface components {
             change: number;
             /** Change Pct */
             change_pct: number | null;
+            /**
+             * Children
+             * @default []
+             */
+            children: components["schemas"]["MoneySubcategoryOut"][];
+        };
+        /** MoneyCreditOut */
+        MoneyCreditOut: {
+            /** Start */
+            start: number | null;
+            /** End */
+            end: number;
+            /** Change */
+            change: number | null;
+            /** Change Pct */
+            change_pct: number | null;
+            /** Wallets */
+            wallets: components["schemas"]["MoneyCreditWalletOut"][];
+            /** Points */
+            points: components["schemas"]["MoneyCreditPointOut"][];
+        };
+        /** MoneyCreditPointOut */
+        MoneyCreditPointOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Total */
+            total: number;
+            /** Values */
+            values: number[];
+        };
+        /** MoneyCreditWalletOut */
+        MoneyCreditWalletOut: {
+            /** Wallet Id */
+            wallet_id: number;
+            /** Title */
+            title: string;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Start */
+            start: number | null;
+            /** End */
+            end: number;
         };
         /** MoneyCumulativeOut */
         MoneyCumulativeOut: {
@@ -6858,6 +6955,44 @@ export interface components {
             current: number[];
             /** Previous */
             previous: number[];
+            /** Average */
+            average: number[] | null;
+            /** Budget */
+            budget: (number | null)[] | null;
+            /**
+             * Budget Months
+             * @default 0
+             */
+            budget_months: number;
+            /**
+             * Budget Months Total
+             * @default 0
+             */
+            budget_months_total: number;
+            /** Budget Total */
+            budget_total: number | null;
+        };
+        /** MoneyDriverOut */
+        MoneyDriverOut: {
+            /** Id */
+            id: number | null;
+            /** Title */
+            title: string;
+            /** Emoji */
+            emoji: string | null;
+            /** Color */
+            color: string | null;
+            /** Change */
+            change: number;
+            /** Change Pct */
+            change_pct: number | null;
+        };
+        /** MoneyDriversOut */
+        MoneyDriversOut: {
+            /** Up */
+            up: components["schemas"]["MoneyDriverOut"][];
+            /** Down */
+            down: components["schemas"]["MoneyDriverOut"][];
         };
         /** MoneyForecastOut */
         MoneyForecastOut: {
@@ -6865,6 +7000,21 @@ export interface components {
             expense: number;
             /** Vs Avg Pct */
             vs_avg_pct: number | null;
+            /** Vs Budget Pct */
+            vs_budget_pct: number | null;
+        };
+        /** MoneyIncomeSummaryOut */
+        MoneyIncomeSummaryOut: {
+            /** Sources */
+            sources: number;
+            /** Top Id */
+            top_id: number | null;
+            /** Top Title */
+            top_title: string | null;
+            /** Top Share */
+            top_share: number | null;
+            /** Without Top */
+            without_top: number | null;
         };
         /** MoneyMandatoryOut */
         MoneyMandatoryOut: {
@@ -6874,6 +7024,136 @@ export interface components {
             share: number | null;
             /** Share Of Income */
             share_of_income: number | null;
+            /** Prev Share */
+            prev_share: number | null;
+            /**
+             * Other Amount
+             * @default 0
+             */
+            other_amount: number;
+        };
+        /** MoneyMaxDayOut */
+        MoneyMaxDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: number;
+            /** Share */
+            share: number;
+        };
+        /** MoneyRegularCategoryOut */
+        MoneyRegularCategoryOut: {
+            /** Id */
+            id: number | null;
+            /** Title */
+            title: string;
+            /** Emoji */
+            emoji: string | null;
+            /** Color */
+            color: string | null;
+            /** Plan */
+            plan: number | null;
+            /** Fact */
+            fact: number;
+            /** Share */
+            share: number | null;
+        };
+        /** MoneyRegularCountsOut */
+        MoneyRegularCountsOut: {
+            /** Done */
+            done: number;
+            /** Done Without Op */
+            done_without_op: number;
+            /** Pending */
+            pending: number;
+            /** Overdue */
+            overdue: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /** MoneyRegularOut */
+        MoneyRegularOut: {
+            /** Configured */
+            configured: boolean;
+            /** Plan */
+            plan: number | null;
+            /** Fact */
+            fact: number;
+            /** Share */
+            share: number | null;
+            /** Prev Fact */
+            prev_fact: number;
+            /** Change */
+            change: number;
+            /** Change Pct */
+            change_pct: number | null;
+            counts: components["schemas"]["MoneyRegularCountsOut"];
+            /** Overdue Amount */
+            overdue_amount: number;
+            /** Categories */
+            categories: components["schemas"]["MoneyRegularCategoryOut"][];
+            /** Points */
+            points: components["schemas"]["MoneyRegularPointOut"][];
+            /** Credit Repayment */
+            credit_repayment: number;
+            /** Prev Credit Repayment */
+            prev_credit_repayment: number;
+        };
+        /** MoneyRegularPointOut */
+        MoneyRegularPointOut: {
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Value */
+            value: number | null;
+        };
+        /** MoneySavingsOut */
+        MoneySavingsOut: {
+            /** Amount */
+            amount: number;
+            /** Rate */
+            rate: number | null;
+            /** Prev Amount */
+            prev_amount: number;
+            /** Prev Rate */
+            prev_rate: number | null;
+            /** Change */
+            change: number;
+            /** Spent Share */
+            spent_share: number | null;
+            /** Is Deficit */
+            is_deficit: boolean;
+            /** Points */
+            points: components["schemas"]["MoneySavingsPointOut"][];
+        };
+        /** MoneySavingsPointOut */
+        MoneySavingsPointOut: {
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Rate */
+            rate: number | null;
         };
         /** MoneySeriesPointOut */
         MoneySeriesPointOut: {
@@ -6893,29 +7173,112 @@ export interface components {
             income: number | null;
             /** Expense */
             expense: number | null;
+            /** Net */
+            net: number | null;
+        };
+        /** MoneySeriesSummaryOut */
+        MoneySeriesSummaryOut: {
+            /** Surplus */
+            surplus: number;
+            /** Deficit */
+            deficit: number;
+            /** Zero */
+            zero: number;
         };
         /** MoneyStatsOut */
         MoneyStatsOut: {
             period: components["schemas"]["StatsPeriodOut"];
             /** Insights */
             insights: components["schemas"]["InsightOut"][];
+            /** Accounting Start */
+            accounting_start: string | null;
             totals: components["schemas"]["MoneyTotalsOut"];
             forecast: components["schemas"]["MoneyForecastOut"] | null;
             /** Series */
             series: components["schemas"]["MoneySeriesPointOut"][];
+            series_summary: components["schemas"]["MoneySeriesSummaryOut"];
             cumulative: components["schemas"]["MoneyCumulativeOut"];
+            /** Budget Fact */
+            budget_fact: number | null;
+            /** Budget Plan To Date */
+            budget_plan_to_date: number | null;
+            savings: components["schemas"]["MoneySavingsOut"];
+            capital: components["schemas"]["MoneyCapitalOut"];
+            credit: components["schemas"]["MoneyCreditOut"] | null;
+            structure: components["schemas"]["MoneyStructureOut"] | null;
             /** Calendar */
-            calendar: components["schemas"]["DayValueOut"][];
+            calendar: components["schemas"]["MoneyCalendarDayOut"][];
+            calendar_summary: components["schemas"]["MoneyCalendarSummaryOut"];
             /** Categories */
             categories: components["schemas"]["MoneyCategoryOut"][];
+            expense_drivers: components["schemas"]["MoneyDriversOut"];
             /** Income Sources */
             income_sources: components["schemas"]["MoneyCategoryOut"][];
+            income_drivers: components["schemas"]["MoneyDriversOut"];
+            income_summary: components["schemas"]["MoneyIncomeSummaryOut"];
             mandatory: components["schemas"]["MoneyMandatoryOut"] | null;
             /** Weekdays */
             weekdays: components["schemas"]["MoneyWeekdayOut"][];
+            behaviour: components["schemas"]["MoneyBehaviourOut"];
+            regular: components["schemas"]["MoneyRegularOut"];
             /** Top Expenses */
             top_expenses: components["schemas"]["MoneyTopExpenseOut"][];
-            capital: components["schemas"]["MoneyCapitalOut"];
+            top_summary: components["schemas"]["MoneyTopSummaryOut"];
+        };
+        /** MoneyStructureItemOut */
+        MoneyStructureItemOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "regular" | "savings" | "collection" | "lent" | "credit_overpay" | "credit" | "borrowed";
+            /** Title */
+            title: string;
+            /** Amount */
+            amount: number;
+            /** Share */
+            share: number | null;
+        };
+        /** MoneyStructureOut */
+        MoneyStructureOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Assets Total */
+            assets_total: number;
+            /** Liabilities Total */
+            liabilities_total: number;
+            /** Net */
+            net: number;
+            /** Assets */
+            assets: components["schemas"]["MoneyStructureItemOut"][];
+            /** Liabilities */
+            liabilities: components["schemas"]["MoneyStructureItemOut"][];
+        };
+        /** MoneySubcategoryOut */
+        MoneySubcategoryOut: {
+            /** Id */
+            id: number | null;
+            /** Title */
+            title: string;
+            /** Emoji */
+            emoji: string | null;
+            /** Color */
+            color: string | null;
+            /** Own */
+            own: boolean;
+            /** Amount */
+            amount: number;
+            /** Share */
+            share: number;
+            /** Prev Amount */
+            prev_amount: number;
+            /** Change */
+            change: number;
+            /** Change Pct */
+            change_pct: number | null;
         };
         /** MoneyTopExpenseOut */
         MoneyTopExpenseOut: {
@@ -6928,12 +7291,25 @@ export interface components {
             date: string;
             /** Amount */
             amount: number;
+            /** Share */
+            share: number | null;
             /** Description */
             description: string;
             /** Category */
             category: string;
             /** Emoji */
             emoji: string | null;
+        };
+        /** MoneyTopSummaryOut */
+        MoneyTopSummaryOut: {
+            /** Total */
+            total: number;
+            /** Share */
+            share: number | null;
+            /** Rest Total */
+            rest_total: number;
+            /** Rest Per Day */
+            rest_per_day: number;
         };
         /** MoneyTotalsOut */
         MoneyTotalsOut: {

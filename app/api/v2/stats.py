@@ -80,6 +80,8 @@ class MoneyTotalsOut(BaseModel):
 class MoneyForecastOut(BaseModel):
     expense: float
     vs_avg_pct: float | None
+    # К плану бюджета на весь период — только когда план есть за все месяцы.
+    vs_budget_pct: float | None = None
 
 
 class MoneySeriesPointOut(BaseModel):
@@ -88,11 +90,56 @@ class MoneySeriesPointOut(BaseModel):
     end: date
     income: float | None
     expense: float | None
+    net: float | None          # финансовый результат интервала; будущее — None
+
+
+class MoneySeriesSummaryOut(BaseModel):
+    surplus: int
+    deficit: int
+    zero: int
 
 
 class MoneyCumulativeOut(BaseModel):
     current: list[float]
     previous: list[float]
+    # Средний темп трёх прошлых периодов с данными — на все дни периода.
+    average: list[float] | None = None
+    # Бюджетная линия: накопленный план по дням; None — разрыв (месяц без плана).
+    budget: list[float | None] | None = None
+    budget_months: int = 0
+    budget_months_total: int = 0
+    budget_total: float | None = None
+
+
+class MoneySavingsPointOut(BaseModel):
+    label: str
+    start: date
+    end: date
+    rate: float | None
+
+
+class MoneySavingsOut(BaseModel):
+    amount: float
+    rate: float | None
+    prev_amount: float
+    prev_rate: float | None
+    change: float
+    spent_share: float | None
+    is_deficit: bool
+    points: list[MoneySavingsPointOut]
+
+
+class MoneySubcategoryOut(BaseModel):
+    id: int | None
+    title: str
+    emoji: str | None
+    color: str | None
+    own: bool                  # траты на самой статье, без подстатьи
+    amount: float
+    share: float               # доля от родительской статьи
+    prev_amount: float
+    change: float
+    change_pct: float | None
 
 
 class MoneyCategoryOut(BaseModel):
@@ -105,12 +152,37 @@ class MoneyCategoryOut(BaseModel):
     prev_amount: float
     change: float
     change_pct: float | None
+    children: list[MoneySubcategoryOut] = []
+
+
+class MoneyDriverOut(BaseModel):
+    id: int | None
+    title: str
+    emoji: str | None
+    color: str | None
+    change: float
+    change_pct: float | None
+
+
+class MoneyDriversOut(BaseModel):
+    up: list[MoneyDriverOut]
+    down: list[MoneyDriverOut]
+
+
+class MoneyIncomeSummaryOut(BaseModel):
+    sources: int
+    top_id: int | None
+    top_title: str | None
+    top_share: float | None
+    without_top: float | None
 
 
 class MoneyMandatoryOut(BaseModel):
     amount: float
     share: float | None
     share_of_income: float | None
+    prev_share: float | None = None
+    other_amount: float = 0
 
 
 class MoneyWeekdayOut(BaseModel):
@@ -119,13 +191,57 @@ class MoneyWeekdayOut(BaseModel):
     avg: float
 
 
+class MoneyMaxDayOut(BaseModel):
+    date: date
+    amount: float
+    share: float
+
+
+class MoneyBehaviourOut(BaseModel):
+    per_day: float
+    prev_per_day: float
+    no_spend_days: int
+    prev_no_spend_days: int
+    ops_count: int
+    prev_ops_count: int
+    avg_op: float | None
+    prev_avg_op: float | None
+    median_op: float | None
+    prev_median_op: float | None
+    max_day: MoneyMaxDayOut | None
+
+
+class MoneyCalendarDayOut(BaseModel):
+    date: date
+    value: float | None        # будущий день — None
+    future: bool
+
+
+class MoneyCalendarSummaryOut(BaseModel):
+    no_spend_days: int
+    spend_days: int
+    max_day: MoneyMaxDayOut | None
+    avg: float | None
+    above_avg: int
+    below_avg: int
+    total: float
+
+
 class MoneyTopExpenseOut(BaseModel):
     transaction_id: int
     date: date
     amount: float
+    share: float | None = None
     description: str
     category: str
     emoji: str | None
+
+
+class MoneyTopSummaryOut(BaseModel):
+    total: float
+    share: float | None
+    rest_total: float
+    rest_per_day: float
 
 
 class MoneyCapitalOut(BaseModel):
@@ -135,18 +251,112 @@ class MoneyCapitalOut(BaseModel):
     points: list[DayValueOut]
 
 
+class MoneyCreditWalletOut(BaseModel):
+    wallet_id: int
+    title: str
+    is_archived: bool
+    start: float | None
+    end: float
+
+
+class MoneyCreditPointOut(BaseModel):
+    date: date
+    total: float
+    values: list[float]        # по картам — в порядке wallets
+
+
+class MoneyCreditOut(BaseModel):
+    start: float | None
+    end: float
+    change: float | None
+    change_pct: float | None
+    wallets: list[MoneyCreditWalletOut]
+    points: list[MoneyCreditPointOut]
+
+
+class MoneyStructureItemOut(BaseModel):
+    key: Literal["regular", "savings", "collection", "lent", "credit_overpay", "credit", "borrowed"]
+    title: str
+    amount: float
+    share: float | None        # доля внутри своей группы
+
+
+class MoneyStructureOut(BaseModel):
+    date: date
+    assets_total: float
+    liabilities_total: float
+    net: float
+    assets: list[MoneyStructureItemOut]
+    liabilities: list[MoneyStructureItemOut]
+
+
+class MoneyRegularCountsOut(BaseModel):
+    done: int
+    done_without_op: int
+    pending: int
+    overdue: int
+    skipped: int
+
+
+class MoneyRegularCategoryOut(BaseModel):
+    id: int | None
+    title: str
+    emoji: str | None
+    color: str | None
+    plan: float | None
+    fact: float
+    share: float | None
+
+
+class MoneyRegularPointOut(BaseModel):
+    label: str
+    start: date
+    end: date
+    value: float | None
+
+
+class MoneyRegularOut(BaseModel):
+    configured: bool           # отмечена ли хоть одна статья
+    plan: float | None
+    fact: float
+    share: float | None
+    prev_fact: float
+    change: float
+    change_pct: float | None
+    counts: MoneyRegularCountsOut
+    overdue_amount: float
+    categories: list[MoneyRegularCategoryOut]
+    points: list[MoneyRegularPointOut]
+    credit_repayment: float
+    prev_credit_repayment: float
+
+
 class MoneyStatsOut(_StatsBase):
+    accounting_start: date | None
     totals: MoneyTotalsOut
     forecast: MoneyForecastOut | None
     series: list[MoneySeriesPointOut]
+    series_summary: MoneySeriesSummaryOut
     cumulative: MoneyCumulativeOut
-    calendar: list[DayValueOut]
+    budget_fact: float | None
+    budget_plan_to_date: float | None
+    savings: MoneySavingsOut
+    capital: MoneyCapitalOut
+    credit: MoneyCreditOut | None
+    structure: MoneyStructureOut | None
+    calendar: list[MoneyCalendarDayOut]
+    calendar_summary: MoneyCalendarSummaryOut
     categories: list[MoneyCategoryOut]
+    expense_drivers: MoneyDriversOut
     income_sources: list[MoneyCategoryOut]
+    income_drivers: MoneyDriversOut
+    income_summary: MoneyIncomeSummaryOut
     mandatory: MoneyMandatoryOut | None
     weekdays: list[MoneyWeekdayOut]
+    behaviour: MoneyBehaviourOut
+    regular: MoneyRegularOut
     top_expenses: list[MoneyTopExpenseOut]
-    capital: MoneyCapitalOut
+    top_summary: MoneyTopSummaryOut
 
 
 # Задачи и события — общие разбивки

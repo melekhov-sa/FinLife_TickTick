@@ -12,8 +12,14 @@ from fastapi.testclient import TestClient
 
 from app.api.v2.deps import get_user_id
 from app.infrastructure.db.models import (
+    BudgetLine,
+    BudgetMonth,
     CalendarEventModel,
     CategoryInfo,
+    MandatoryCategory,
+    OperationOccurrence,
+    OperationTemplateModel,
+    RegularCategory,
     EventLog,
     EventOccurrenceModel,
     HabitModel,
@@ -113,7 +119,12 @@ class TestMoney:
         assert body["totals"]["prev_expense"] == 3_000
         assert body["period"]["prev_to"] == "2026-11-23"
         texts = [i["text"] for i in body["insights"]]
-        assert "Расходы на 50 % меньше, чем за тот же срок месяцем раньше" in texts
+        # Изменение расходов объясняется главной статьёй.
+        assert any(
+            t.startswith("Расходы на 50 % меньше, чем за тот же срок месяцем раньше; "
+                         "больше всего снизились траты на «Еда»")
+            for t in texts
+        ), texts
 
     def test_subcategories_roll_up_with_change(self, client, money):
         cats = client.get("/api/v2/stats/money?period=month").json()["categories"]
@@ -156,6 +167,236 @@ class TestMoney:
         body = client.get("/api/v2/stats/money?period=month&offset=-1").json()
         assert body["period"]["label"] == "Ноябрь 2026"
         assert body["totals"]["expense"] == 12_999
+
+
+def _money(client, period="month", offset=0):
+    resp = client.get(f"/api/v2/stats/money?period={period}&offset={offset}")
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+class TestMoneyWidgets:
+    """Блоки вкладки «Деньги» (docs/statistics/finance.md)."""
+
+    def test_savings_block(self, client, money):
+        s = _money(client)["savings"]
+        assert s["amount"] == 58_500
+        assert s["rate"] == 97.5
+        assert s["spent_share"] == 2.5
+        assert s["is_deficit"] is False
+        # Нарастающая доля с начала месяца: 1-го — 100 %, после ужина 5-го — 98,3 %.
+        assert s["points"][0]["rate"] == 100.0
+        assert s["points"][4]["rate"] == 98.3
+        assert s["points"][30]["rate"] is None   # 31-е ещё впереди
+
+    def test_series_result_and_interval_counts(self, client, money):
+        body = _money(client)
+        assert body["series"][0]["net"] == 60_000
+        assert body["series"][4]["net"] == -1_000
+        assert body["series"][30]["net"] is None
+        # 23 прошедших дня: профицит 1-го, дефицит 5-го и 10-го, остальные — ноль.
+        assert body["series_summary"] == {"surplus": 1, "deficit": 2, "zero": 20}
+
+    def test_subcategories_inside_category(self, client, money):
+        food = next(c for c in _money(client)["categories"] if c["title"] == "Еда")
+        kids = {c["title"]: c for c in food["children"]}
+        assert kids["Кафе"]["amount"] == 1_000
+        assert kids["Кафе"]["share"] == 100.0          # доля от родителя
+        assert kids["Без подстатьи"]["own"] is True
+        assert kids["Без подстатьи"]["prev_amount"] == 3_000
+        assert food["children"][-1]["own"] is True      # «без подстатьи» — последней
+
+    def test_third_level_folds_into_second(self, client, money, db_session):
+        _cat(db_session, 12, "Кофе", parent=11)
+        _op(db_session, "EXPENSE", 200, date(2026, 12, 8), 12)
+        db_session.flush()
+        food = next(c for c in _money(client)["categories"] if c["title"] == "Еда")
+        assert food["amount"] == 1_200
+        assert {c["title"]: c["amount"] for c in food["children"]}["Кафе"] == 1_200
+
+    def test_what_changed_expenses(self, client, money):
+        d = _money(client)["expense_drivers"]
+        assert [x["title"] for x in d["up"]] == ["Транспорт"]
+        assert [x["title"] for x in d["down"]] == ["Еда"]
+
+    def test_income_diversification(self, client, money):
+        s = _money(client)["income_summary"]
+        assert s == {"sources": 1, "top_id": 30, "top_title": "Зарплата",
+                     "top_share": 100.0, "without_top": 0.0}
+
+    def test_behaviour(self, client, money):
+        b = _money(client)["behaviour"]
+        assert (b["ops_count"], b["avg_op"], b["median_op"]) == (2, 750, 750)
+        assert (b["prev_ops_count"], b["prev_avg_op"]) == (1, 3_000)
+        assert b["per_day"] == round(1_500 / 23, 2)
+        assert b["max_day"] == {"date": "2026-12-05", "amount": 1_000, "share": 66.7}
+
+    def test_calendar_all_days_future_marked(self, client, money):
+        body = _money(client)
+        cal = body["calendar"]
+        assert len(cal) == 31
+        assert cal[4] == {"date": "2026-12-05", "value": 1_000, "future": False}
+        assert cal[23] == {"date": "2026-12-24", "value": None, "future": True}
+        cs = body["calendar_summary"]
+        assert (cs["no_spend_days"], cs["spend_days"]) == (20, 2)
+        assert (cs["above_avg"], cs["below_avg"]) == (2, 0)
+
+    def test_daily_analytics_use_the_real_date(self, client, money, db_session):
+        # Расход 30 ноября, отнесённый к декабрьскому бюджету: в итогах
+        # декабря он есть, а в календаре декабря — нет (он был в ноябре).
+        _op(db_session, "EXPENSE", 2_000, date(2026, 11, 30), 20, budget_month=date(2026, 12, 1))
+        db_session.flush()
+        body = _money(client)
+        assert body["totals"]["expense"] == 3_500
+        assert body["calendar"][0]["value"] == 0
+        assert body["calendar_summary"]["total"] == 1_500
+
+    def test_top_expenses_extras(self, client, money):
+        body = _money(client)
+        assert body["top_expenses"][0]["share"] == 66.7
+        assert body["top_summary"] == {
+            "total": 1_500, "share": 100.0, "rest_total": 0.0, "rest_per_day": 0.0,
+        }
+
+    def test_mandatory_with_previous_share(self, client, money, db_session):
+        db_session.add(MandatoryCategory(account_id=ACCT, category_id=10))
+        db_session.flush()
+        m = _money(client)["mandatory"]
+        # «Еда» с подстатьёй «Кафе»: 1 000 из 1 500; в ноябре — 3 000 из 3 000.
+        assert m["amount"] == 1_000
+        assert m["share"] == 66.7
+        assert m["prev_share"] == 100.0
+        assert m["other_amount"] == 500
+
+    def test_average_uses_periods_with_data(self, client, money):
+        body = _money(client)
+        # Из 12 прошлых месяцев данные есть только в ноябре.
+        assert body["totals"]["avg_periods"] == 1
+        assert body["totals"]["avg_expense"] == 12_999
+        avg = body["cumulative"]["average"]
+        assert len(avg) == 31
+        assert avg[4] == 3_000 and avg[-1] == 12_999
+
+    def test_all_insights_are_returned(self, client, money):
+        # Сайт показывает шесть, остальные — по кнопке; сервер отдаёт все.
+        assert isinstance(_money(client)["insights"], list)
+
+
+class TestMoneyCapital:
+    @staticmethod
+    def _wallet(db, wid, balance, wtype="REGULAR", created=NOW):
+        db.add(WalletBalance(
+            wallet_id=wid, account_id=ACCT, title=f"Кошелёк {wid}", currency="RUB",
+            wallet_type=wtype, balance=Decimal(str(balance)), is_archived=False, created_at=created,
+        ))
+
+    def test_credit_dynamics_and_structure(self, client, db_session):
+        self._wallet(db_session, 1, 100_000, created=_at(date(2026, 1, 1)))
+        self._wallet(db_session, 5, -20_000, "CREDIT", created=_at(date(2026, 1, 1)))
+        _op(db_session, "EXPENSE", 5_000, date(2026, 12, 10), wallet_id=5)
+        db_session.flush()
+        body = _money(client)
+        cr = body["credit"]
+        assert (cr["start"], cr["end"], cr["change"], cr["change_pct"]) == (15_000, 20_000, 5_000, 33.3)
+        assert [w["title"] for w in cr["wallets"]] == ["Кошелёк 5"]
+        assert cr["points"][-1]["values"] == [20_000]
+        st = body["structure"]
+        assert (st["assets_total"], st["liabilities_total"], st["net"]) == (100_000, 20_000, 80_000)
+        credit_row = next(x for x in st["liabilities"] if x["key"] == "credit")
+        assert credit_row == {"key": "credit", "title": "Кредитные карты", "amount": 20_000, "share": 100.0}
+        texts = [i["text"] for i in body["insights"]]
+        assert "Кредитный долг вырос на 5\u00a0000\u00a0₽ (+33 %)" in texts
+
+    def test_no_credit_cards_shows_zero(self, client, db_session):
+        self._wallet(db_session, 1, 1_000, created=_at(date(2026, 1, 1)))
+        db_session.flush()
+        cr = _money(client)["credit"]
+        assert (cr["start"], cr["end"], cr["wallets"]) == (0, 0, [])
+
+    def test_nothing_before_accounting_start(self, client, db_session):
+        self._wallet(db_session, 1, 1_000, created=_at(date(2026, 12, 10)))
+        db_session.flush()
+        body = _money(client)
+        assert body["accounting_start"] == "2026-12-10"
+        assert body["capital"]["start"] is None and body["capital"]["end"] == 1_000
+        assert body["capital"]["points"][0]["date"] == "2026-12-10"
+        past = _money(client, offset=-1)
+        assert past["capital"]["end"] is None
+        assert past["credit"] is None and past["structure"] is None
+
+
+class TestMoneyBudgetAndRegular:
+    @pytest.fixture()
+    def planned(self, db_session, money):
+        db = db_session
+        bm = BudgetMonth(account_id=ACCT, year=2026, month=12)
+        db.add(bm)
+        db.flush()
+        db.add(BudgetLine(budget_month_id=bm.id, account_id=ACCT, category_id=20,
+                          kind="EXPENSE", plan_amount=Decimal("3100")))
+        db.add(RegularCategory(account_id=ACCT, category_id=20))
+        db.add(OperationTemplateModel(
+            template_id=1, account_id=ACCT, title="Проездной", rule_id=1,
+            active_from=date(2026, 1, 1), kind="EXPENSE", category_id=20, wallet_id=1,
+        ))
+        for day_, status, tx in ((5, "ACTIVE", None), (10, "DONE", 3), (15, "SKIPPED", None),
+                                 (20, "DONE", None), (28, "ACTIVE", None)):
+            db.add(OperationOccurrence(account_id=ACCT, template_id=1,
+                                       scheduled_date=date(2026, 12, day_),
+                                       status=status, transaction_id=tx))
+        db.flush()
+
+    def test_budget_line(self, client, planned):
+        body = _money(client)
+        cum = body["cumulative"]
+        assert cum["budget"][0] == 100 and cum["budget"][-1] == 3_100
+        assert (cum["budget_months"], cum["budget_months_total"]) == (1, 1)
+        assert body["budget_plan_to_date"] == 2_300
+        assert body["budget_fact"] == 1_500
+        assert body["forecast"]["vs_budget_pct"] == round((1_500 * 31 / 23 - 3_100) / 3_100 * 100, 1)
+
+    def test_no_budget_line_for_a_week(self, client, planned):
+        assert _money(client, "week")["cumulative"]["budget"] is None
+
+    def test_regular_payments(self, client, planned):
+        r = _money(client)["regular"]
+        assert r["configured"] is True
+        assert (r["plan"], r["fact"], r["share"]) == (3_100, 500, 33.3)
+        assert r["counts"] == {"done": 2, "done_without_op": 1, "pending": 1,
+                               "overdue": 1, "skipped": 1}
+        assert [c["title"] for c in r["categories"]] == ["Транспорт"]
+
+    def test_regular_insight_and_budget_insight(self, client, planned):
+        texts = [i["text"] for i in _money(client)["insights"]]
+        assert "Просрочено регулярных платежей: 1" in texts
+        assert any(t.startswith("При таком темпе расходы к концу месяца будут") for t in texts), texts
+
+    def test_not_configured(self, client, money):
+        r = _money(client)["regular"]
+        assert r["configured"] is False and r["share"] is None and r["plan"] is None
+
+
+class TestMoneyTrendsAndRecords:
+    @pytest.fixture()
+    def months(self, db_session):
+        db_session.add(WalletBalance(
+            wallet_id=1, account_id=ACCT, title="Карта", currency="RUB", wallet_type="REGULAR",
+            balance=Decimal("0"), is_archived=False, created_at=_at(date(2026, 1, 1)),
+        ))
+        _cat(db_session, 10, "Еда")
+        # Июль–ноябрь: расходы растут каждый месяц.
+        for month_, amount in ((7, 1_000), (8, 2_000), (9, 3_000), (10, 4_000), (11, 6_000)):
+            _op(db_session, "EXPENSE", amount, date(2026, month_, 3), 10)
+            _op(db_session, "INCOME", 10_000, date(2026, month_, 2), None)
+        db_session.flush()
+
+    def test_trend_over_completed_months(self, client, months):
+        texts = [i["text"] for i in _money(client)["insights"]]
+        assert "Расходы растут три месяца подряд" in texts
+
+    def test_record_for_a_completed_month(self, client, months):
+        texts = [i["text"] for i in _money(client, offset=-1)["insights"]]
+        assert "Самые высокие расходы за 5 месяцев: 6\u00a0000\u00a0₽" in texts
 
 
 # ── Задачи ────────────────────────────────────────────────────────────────────
@@ -339,4 +580,5 @@ def test_no_category_growth_claims_without_a_previous_period(client, db_session)
     db_session.flush()
     texts = [i["text"] for i in client.get("/api/v2/stats/money?period=month").json()["insights"]]
     assert not any("выросли" in t for t in texts)
-    assert "Главная статья — «Еда»: 100 % расходов" in texts
+    # Пересказа виджета («Главная статья — …») среди наблюдений больше нет.
+    assert not any(t.startswith("Главная статья") for t in texts)

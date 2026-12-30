@@ -50,8 +50,18 @@ class Insights:
         self.items.append({"tone": tone, "text": text, "_w": weight})
 
     def top(self, n: int = 6) -> list[dict]:
-        ordered = sorted(self.items, key=lambda x: -x["_w"])[:n]
-        return [{"tone": i["tone"], "text": i["text"]} for i in ordered]
+        return self.all()[:n]
+
+    def all(self) -> list[dict]:
+        """Все наблюдения по убыванию важности, без повторов."""
+        seen: set[str] = set()
+        out = []
+        for i in sorted(self.items, key=lambda x: -x["_w"]):
+            if i["text"] in seen:
+                continue
+            seen.add(i["text"])
+            out.append({"tone": i["tone"], "text": i["text"]})
+        return out
 
 
 def plural(n: int, one: str, few: str, many: str) -> str:

@@ -21142,6 +21142,190 @@
     ],
     "title": "MemberItem"
    },
+   "MoneyBehaviourOut": {
+    "properties": {
+     "per_day": {
+      "type": "number",
+      "title": "Per Day"
+     },
+     "prev_per_day": {
+      "type": "number",
+      "title": "Prev Per Day"
+     },
+     "no_spend_days": {
+      "type": "integer",
+      "title": "No Spend Days"
+     },
+     "prev_no_spend_days": {
+      "type": "integer",
+      "title": "Prev No Spend Days"
+     },
+     "ops_count": {
+      "type": "integer",
+      "title": "Ops Count"
+     },
+     "prev_ops_count": {
+      "type": "integer",
+      "title": "Prev Ops Count"
+     },
+     "avg_op": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Op"
+     },
+     "prev_avg_op": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Avg Op"
+     },
+     "median_op": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Median Op"
+     },
+     "prev_median_op": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Median Op"
+     },
+     "max_day": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoneyMaxDayOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "per_day",
+     "prev_per_day",
+     "no_spend_days",
+     "prev_no_spend_days",
+     "ops_count",
+     "prev_ops_count",
+     "avg_op",
+     "prev_avg_op",
+     "median_op",
+     "prev_median_op",
+     "max_day"
+    ],
+    "title": "MoneyBehaviourOut"
+   },
+   "MoneyCalendarDayOut": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     },
+     "future": {
+      "type": "boolean",
+      "title": "Future"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "value",
+     "future"
+    ],
+    "title": "MoneyCalendarDayOut"
+   },
+   "MoneyCalendarSummaryOut": {
+    "properties": {
+     "no_spend_days": {
+      "type": "integer",
+      "title": "No Spend Days"
+     },
+     "spend_days": {
+      "type": "integer",
+      "title": "Spend Days"
+     },
+     "max_day": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoneyMaxDayOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "avg": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg"
+     },
+     "above_avg": {
+      "type": "integer",
+      "title": "Above Avg"
+     },
+     "below_avg": {
+      "type": "integer",
+      "title": "Below Avg"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "no_spend_days",
+     "spend_days",
+     "max_day",
+     "avg",
+     "above_avg",
+     "below_avg",
+     "total"
+    ],
+    "title": "MoneyCalendarSummaryOut"
+   },
    "MoneyCapitalOut": {
     "properties": {
      "start": {
@@ -21259,6 +21443,14 @@
        }
       ],
       "title": "Change Pct"
+     },
+     "children": {
+      "items": {
+       "$ref": "#/components/schemas/MoneySubcategoryOut"
+      },
+      "type": "array",
+      "title": "Children",
+      "default": []
      }
     },
     "type": "object",
@@ -21271,9 +21463,142 @@
      "share",
      "prev_amount",
      "change",
-     "change_pct"
+     "change_pct",
+     "children"
     ],
     "title": "MoneyCategoryOut"
+   },
+   "MoneyCreditOut": {
+    "properties": {
+     "start": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
+     "end": {
+      "type": "number",
+      "title": "End"
+     },
+     "change": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     },
+     "wallets": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyCreditWalletOut"
+      },
+      "type": "array",
+      "title": "Wallets"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyCreditPointOut"
+      },
+      "type": "array",
+      "title": "Points"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "end",
+     "change",
+     "change_pct",
+     "wallets",
+     "points"
+    ],
+    "title": "MoneyCreditOut"
+   },
+   "MoneyCreditPointOut": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "values": {
+      "items": {
+       "type": "number"
+      },
+      "type": "array",
+      "title": "Values"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "total",
+     "values"
+    ],
+    "title": "MoneyCreditPointOut"
+   },
+   "MoneyCreditWalletOut": {
+    "properties": {
+     "wallet_id": {
+      "type": "integer",
+      "title": "Wallet Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "is_archived": {
+      "type": "boolean",
+      "title": "Is Archived"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
+     "end": {
+      "type": "number",
+      "title": "End"
+     }
+    },
+    "type": "object",
+    "required": [
+     "wallet_id",
+     "title",
+     "is_archived",
+     "start",
+     "end"
+    ],
+    "title": "MoneyCreditWalletOut"
    },
    "MoneyCumulativeOut": {
     "properties": {
@@ -21290,14 +21615,165 @@
       },
       "type": "array",
       "title": "Previous"
+     },
+     "average": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Average"
+     },
+     "budget": {
+      "anyOf": [
+       {
+        "items": {
+         "anyOf": [
+          {
+           "type": "number"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget"
+     },
+     "budget_months": {
+      "type": "integer",
+      "title": "Budget Months",
+      "default": 0
+     },
+     "budget_months_total": {
+      "type": "integer",
+      "title": "Budget Months Total",
+      "default": 0
+     },
+     "budget_total": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget Total"
      }
     },
     "type": "object",
     "required": [
      "current",
-     "previous"
+     "previous",
+     "average",
+     "budget",
+     "budget_months",
+     "budget_months_total",
+     "budget_total"
     ],
     "title": "MoneyCumulativeOut"
+   },
+   "MoneyDriverOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "change": {
+      "type": "number",
+      "title": "Change"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "emoji",
+     "color",
+     "change",
+     "change_pct"
+    ],
+    "title": "MoneyDriverOut"
+   },
+   "MoneyDriversOut": {
+    "properties": {
+     "up": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyDriverOut"
+      },
+      "type": "array",
+      "title": "Up"
+     },
+     "down": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyDriverOut"
+      },
+      "type": "array",
+      "title": "Down"
+     }
+    },
+    "type": "object",
+    "required": [
+     "up",
+     "down"
+    ],
+    "title": "MoneyDriversOut"
    },
    "MoneyForecastOut": {
     "properties": {
@@ -21315,14 +21791,87 @@
        }
       ],
       "title": "Vs Avg Pct"
+     },
+     "vs_budget_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vs Budget Pct"
      }
     },
     "type": "object",
     "required": [
      "expense",
-     "vs_avg_pct"
+     "vs_avg_pct",
+     "vs_budget_pct"
     ],
     "title": "MoneyForecastOut"
+   },
+   "MoneyIncomeSummaryOut": {
+    "properties": {
+     "sources": {
+      "type": "integer",
+      "title": "Sources"
+     },
+     "top_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top Id"
+     },
+     "top_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top Title"
+     },
+     "top_share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Top Share"
+     },
+     "without_top": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Without Top"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sources",
+     "top_id",
+     "top_title",
+     "top_share",
+     "without_top"
+    ],
+    "title": "MoneyIncomeSummaryOut"
    },
    "MoneyMandatoryOut": {
     "properties": {
@@ -21351,15 +21900,413 @@
        }
       ],
       "title": "Share Of Income"
+     },
+     "prev_share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Share"
+     },
+     "other_amount": {
+      "type": "number",
+      "title": "Other Amount",
+      "default": 0
      }
     },
     "type": "object",
     "required": [
      "amount",
      "share",
-     "share_of_income"
+     "share_of_income",
+     "prev_share",
+     "other_amount"
     ],
     "title": "MoneyMandatoryOut"
+   },
+   "MoneyMaxDayOut": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "share": {
+      "type": "number",
+      "title": "Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "amount",
+     "share"
+    ],
+    "title": "MoneyMaxDayOut"
+   },
+   "MoneyRegularCategoryOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     },
+     "share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "emoji",
+     "color",
+     "plan",
+     "fact",
+     "share"
+    ],
+    "title": "MoneyRegularCategoryOut"
+   },
+   "MoneyRegularCountsOut": {
+    "properties": {
+     "done": {
+      "type": "integer",
+      "title": "Done"
+     },
+     "done_without_op": {
+      "type": "integer",
+      "title": "Done Without Op"
+     },
+     "pending": {
+      "type": "integer",
+      "title": "Pending"
+     },
+     "overdue": {
+      "type": "integer",
+      "title": "Overdue"
+     },
+     "skipped": {
+      "type": "integer",
+      "title": "Skipped"
+     }
+    },
+    "type": "object",
+    "required": [
+     "done",
+     "done_without_op",
+     "pending",
+     "overdue",
+     "skipped"
+    ],
+    "title": "MoneyRegularCountsOut"
+   },
+   "MoneyRegularOut": {
+    "properties": {
+     "configured": {
+      "type": "boolean",
+      "title": "Configured"
+     },
+     "plan": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Plan"
+     },
+     "fact": {
+      "type": "number",
+      "title": "Fact"
+     },
+     "share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share"
+     },
+     "prev_fact": {
+      "type": "number",
+      "title": "Prev Fact"
+     },
+     "change": {
+      "type": "number",
+      "title": "Change"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/MoneyRegularCountsOut"
+     },
+     "overdue_amount": {
+      "type": "number",
+      "title": "Overdue Amount"
+     },
+     "categories": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyRegularCategoryOut"
+      },
+      "type": "array",
+      "title": "Categories"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyRegularPointOut"
+      },
+      "type": "array",
+      "title": "Points"
+     },
+     "credit_repayment": {
+      "type": "number",
+      "title": "Credit Repayment"
+     },
+     "prev_credit_repayment": {
+      "type": "number",
+      "title": "Prev Credit Repayment"
+     }
+    },
+    "type": "object",
+    "required": [
+     "configured",
+     "plan",
+     "fact",
+     "share",
+     "prev_fact",
+     "change",
+     "change_pct",
+     "counts",
+     "overdue_amount",
+     "categories",
+     "points",
+     "credit_repayment",
+     "prev_credit_repayment"
+    ],
+    "title": "MoneyRegularOut"
+   },
+   "MoneyRegularPointOut": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "start",
+     "end",
+     "value"
+    ],
+    "title": "MoneyRegularPointOut"
+   },
+   "MoneySavingsOut": {
+    "properties": {
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     },
+     "prev_amount": {
+      "type": "number",
+      "title": "Prev Amount"
+     },
+     "prev_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prev Rate"
+     },
+     "change": {
+      "type": "number",
+      "title": "Change"
+     },
+     "spent_share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Spent Share"
+     },
+     "is_deficit": {
+      "type": "boolean",
+      "title": "Is Deficit"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/MoneySavingsPointOut"
+      },
+      "type": "array",
+      "title": "Points"
+     }
+    },
+    "type": "object",
+    "required": [
+     "amount",
+     "rate",
+     "prev_amount",
+     "prev_rate",
+     "change",
+     "spent_share",
+     "is_deficit",
+     "points"
+    ],
+    "title": "MoneySavingsOut"
+   },
+   "MoneySavingsPointOut": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "start": {
+      "type": "string",
+      "format": "date",
+      "title": "Start"
+     },
+     "end": {
+      "type": "string",
+      "format": "date",
+      "title": "End"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "start",
+     "end",
+     "rate"
+    ],
+    "title": "MoneySavingsPointOut"
    },
    "MoneySeriesPointOut": {
     "properties": {
@@ -21398,6 +22345,17 @@
        }
       ],
       "title": "Expense"
+     },
+     "net": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Net"
      }
     },
     "type": "object",
@@ -21406,9 +22364,33 @@
      "start",
      "end",
      "income",
-     "expense"
+     "expense",
+     "net"
     ],
     "title": "MoneySeriesPointOut"
+   },
+   "MoneySeriesSummaryOut": {
+    "properties": {
+     "surplus": {
+      "type": "integer",
+      "title": "Surplus"
+     },
+     "deficit": {
+      "type": "integer",
+      "title": "Deficit"
+     },
+     "zero": {
+      "type": "integer",
+      "title": "Zero"
+     }
+    },
+    "type": "object",
+    "required": [
+     "surplus",
+     "deficit",
+     "zero"
+    ],
+    "title": "MoneySeriesSummaryOut"
    },
    "MoneyStatsOut": {
     "properties": {
@@ -21421,6 +22403,18 @@
       },
       "type": "array",
       "title": "Insights"
+     },
+     "accounting_start": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accounting Start"
      },
      "totals": {
       "$ref": "#/components/schemas/MoneyTotalsOut"
@@ -21442,15 +22436,69 @@
       "type": "array",
       "title": "Series"
      },
+     "series_summary": {
+      "$ref": "#/components/schemas/MoneySeriesSummaryOut"
+     },
      "cumulative": {
       "$ref": "#/components/schemas/MoneyCumulativeOut"
      },
+     "budget_fact": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget Fact"
+     },
+     "budget_plan_to_date": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Budget Plan To Date"
+     },
+     "savings": {
+      "$ref": "#/components/schemas/MoneySavingsOut"
+     },
+     "capital": {
+      "$ref": "#/components/schemas/MoneyCapitalOut"
+     },
+     "credit": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoneyCreditOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "structure": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoneyStructureOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "calendar": {
       "items": {
-       "$ref": "#/components/schemas/DayValueOut"
+       "$ref": "#/components/schemas/MoneyCalendarDayOut"
       },
       "type": "array",
       "title": "Calendar"
+     },
+     "calendar_summary": {
+      "$ref": "#/components/schemas/MoneyCalendarSummaryOut"
      },
      "categories": {
       "items": {
@@ -21459,12 +22507,21 @@
       "type": "array",
       "title": "Categories"
      },
+     "expense_drivers": {
+      "$ref": "#/components/schemas/MoneyDriversOut"
+     },
      "income_sources": {
       "items": {
        "$ref": "#/components/schemas/MoneyCategoryOut"
       },
       "type": "array",
       "title": "Income Sources"
+     },
+     "income_drivers": {
+      "$ref": "#/components/schemas/MoneyDriversOut"
+     },
+     "income_summary": {
+      "$ref": "#/components/schemas/MoneyIncomeSummaryOut"
      },
      "mandatory": {
       "anyOf": [
@@ -21483,6 +22540,12 @@
       "type": "array",
       "title": "Weekdays"
      },
+     "behaviour": {
+      "$ref": "#/components/schemas/MoneyBehaviourOut"
+     },
+     "regular": {
+      "$ref": "#/components/schemas/MoneyRegularOut"
+     },
      "top_expenses": {
       "items": {
        "$ref": "#/components/schemas/MoneyTopExpenseOut"
@@ -21490,27 +22553,216 @@
       "type": "array",
       "title": "Top Expenses"
      },
-     "capital": {
-      "$ref": "#/components/schemas/MoneyCapitalOut"
+     "top_summary": {
+      "$ref": "#/components/schemas/MoneyTopSummaryOut"
      }
     },
     "type": "object",
     "required": [
      "period",
      "insights",
+     "accounting_start",
      "totals",
      "forecast",
      "series",
+     "series_summary",
      "cumulative",
+     "budget_fact",
+     "budget_plan_to_date",
+     "savings",
+     "capital",
+     "credit",
+     "structure",
      "calendar",
+     "calendar_summary",
      "categories",
+     "expense_drivers",
      "income_sources",
+     "income_drivers",
+     "income_summary",
      "mandatory",
      "weekdays",
+     "behaviour",
+     "regular",
      "top_expenses",
-     "capital"
+     "top_summary"
     ],
     "title": "MoneyStatsOut"
+   },
+   "MoneyStructureItemOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "regular",
+       "savings",
+       "collection",
+       "lent",
+       "credit_overpay",
+       "credit",
+       "borrowed"
+      ],
+      "title": "Key"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "title",
+     "amount",
+     "share"
+    ],
+    "title": "MoneyStructureItemOut"
+   },
+   "MoneyStructureOut": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "assets_total": {
+      "type": "number",
+      "title": "Assets Total"
+     },
+     "liabilities_total": {
+      "type": "number",
+      "title": "Liabilities Total"
+     },
+     "net": {
+      "type": "number",
+      "title": "Net"
+     },
+     "assets": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyStructureItemOut"
+      },
+      "type": "array",
+      "title": "Assets"
+     },
+     "liabilities": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyStructureItemOut"
+      },
+      "type": "array",
+      "title": "Liabilities"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "assets_total",
+     "liabilities_total",
+     "net",
+     "assets",
+     "liabilities"
+    ],
+    "title": "MoneyStructureOut"
+   },
+   "MoneySubcategoryOut": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "emoji": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Emoji"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Color"
+     },
+     "own": {
+      "type": "boolean",
+      "title": "Own"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "share": {
+      "type": "number",
+      "title": "Share"
+     },
+     "prev_amount": {
+      "type": "number",
+      "title": "Prev Amount"
+     },
+     "change": {
+      "type": "number",
+      "title": "Change"
+     },
+     "change_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Change Pct"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "emoji",
+     "color",
+     "own",
+     "amount",
+     "share",
+     "prev_amount",
+     "change",
+     "change_pct"
+    ],
+    "title": "MoneySubcategoryOut"
    },
    "MoneyTopExpenseOut": {
     "properties": {
@@ -21526,6 +22778,17 @@
      "amount": {
       "type": "number",
       "title": "Amount"
+     },
+     "share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share"
      },
      "description": {
       "type": "string",
@@ -21552,11 +22815,47 @@
      "transaction_id",
      "date",
      "amount",
+     "share",
      "description",
      "category",
      "emoji"
     ],
     "title": "MoneyTopExpenseOut"
+   },
+   "MoneyTopSummaryOut": {
+    "properties": {
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "share": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share"
+     },
+     "rest_total": {
+      "type": "number",
+      "title": "Rest Total"
+     },
+     "rest_per_day": {
+      "type": "number",
+      "title": "Rest Per Day"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "share",
+     "rest_total",
+     "rest_per_day"
+    ],
+    "title": "MoneyTopSummaryOut"
    },
    "MoneyTotalsOut": {
     "properties": {
