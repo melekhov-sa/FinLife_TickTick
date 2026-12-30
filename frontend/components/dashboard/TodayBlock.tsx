@@ -33,6 +33,7 @@ import { useCreateTask, useReorderTasks } from "@/hooks/useTasks";
 import { useCompleteEvent, useUncompleteEvent } from "@/hooks/useEvents";
 import { isCompletable, completeTaskLike, uncompleteTaskLike, type CompletableKind } from "@/lib/completion";
 import { dateToISO, pluralizeYears } from "@/lib/utils";
+import { yearGoalIdOf } from "@/lib/yearGoals";
 import type { TodayBlock as TodayBlockType, DashboardItem, UpcomingPayment } from "@/types/api";
 import { CreateOperationModal } from "@/components/modals/lazy";
 import { plannedOpInitialValues } from "@/lib/plannedOpExecute";
@@ -123,6 +124,8 @@ function Item({
   const reminders = (item.meta?.reminders as string[]) ?? [];
   const timeStr = time ? String(time).slice(0, 5) : null;
   const isClickable = !!(onItemClick && (kind === "task" || kind === "task_occ" || kind === "event") && !isDone);
+  // Задача цели года — золотая звезда и кружок: самое важное.
+  const isGoalTask = yearGoalIdOf(kind, item.meta) !== null;
 
   return (
     <div
@@ -161,7 +164,7 @@ function Item({
           >
             <span className={clsx(
               "w-[16px] h-[16px] rounded-[5px] border-[1.5px] flex items-center justify-center transition-all",
-              kind === "habit" ? "border-violet-400" : isOverdue ? "border-red-400" : "border-[var(--app-accent)] dark:border-slate-500",
+              kind === "habit" ? "border-violet-400" : isOverdue ? "border-red-400" : isGoalTask ? "goal-check" : "border-[var(--app-accent)] dark:border-slate-500",
               (isCompleting && kind !== "habit") && "task-check-completing"
             )}>
               {(isCompleting && kind !== "habit") && <span className="task-check-mark" aria-hidden="true">✓</span>}
@@ -186,6 +189,7 @@ function Item({
           style={{ color: isDone ? "var(--t-muted)" : "var(--t-primary)" }}
           title={title}
         >
+          {isGoalTask && <span className="mr-1" style={{ color: "var(--goal-gold)" }} aria-label="Цель года">★</span>}
           {title}
         </span>
         {categoryName && <CategoryChip name={categoryName} emoji={item.category_emoji} />}

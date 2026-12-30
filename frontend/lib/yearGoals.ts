@@ -153,6 +153,17 @@ export function offerCarryOver(d: { phase: YearPhase; today: string; can_carry_o
 }
 
 /** Типы целей в порядке выбора в форме. */
+/**
+ * Номер цели года, в которую входит дело, или null. Цель бывает только у
+ * обычной задачи (не у вхождения повторяющейся): такие задачи подсвечиваем
+ * золотом — они ведут к цели.
+ */
+export function yearGoalIdOf(kind: string, meta: Record<string, unknown> | null | undefined): number | null {
+  if (kind !== "task" || !meta) return null;
+  const id = meta.year_goal_id;
+  return typeof id === "number" && id > 0 ? id : null;
+}
+
 export const ENABLED_KINDS: YearGoalKind[] = ["capital", "credit", "weight", "tasks", "event"];
 
 /** Число из поля: «82,5», «1 000 000», «−100 000» → число; мусор или пусто — null. */

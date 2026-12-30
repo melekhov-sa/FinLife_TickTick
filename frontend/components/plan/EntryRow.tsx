@@ -29,6 +29,7 @@ import { useIncrementHabitToday, useDecrementHabitToday } from "@/hooks/useHabit
 import { isCompletable } from "@/lib/completion";
 import { getCategoryEmoji } from "@/lib/categoryEmoji";
 import { pluralizeYears } from "@/lib/utils";
+import { yearGoalIdOf } from "@/lib/yearGoals";
 import {
   ENTRY_GROUP_STRIPE,
   canRescheduleEntry,
@@ -241,6 +242,9 @@ export function EntryRow({
     getCategoryEmoji(entry.title, entry.category_emoji) ??
     KIND_EMOJI[entryGroupType(entry.kind)] ??
     "📌";
+  // Задача цели года — золотая полоса, звезда и кружок: самое важное.
+  const isGoalTask = yearGoalIdOf(entry.kind, entry.meta) !== null;
+  const stripeColor = isGoalTask ? "var(--goal-gold)" : ENTRY_GROUP_STRIPE[entryGroupType(entry.kind)];
   const draggableId = `${entry.kind}-${entry.id}`;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: draggableId,
@@ -278,15 +282,15 @@ export function EntryRow({
         isDragging && "opacity-30",
       )}
     >
-      {/* Цвет типа дела */}
+      {/* Цвет типа дела (у задачи цели года — золото) */}
       <span
         aria-hidden
-        className="plan-stripe w-[2.5px] self-stretch rounded-full shrink-0 my-0.5"
+        className={clsx("plan-stripe self-stretch rounded-full shrink-0 my-0.5", isGoalTask ? "w-[3px]" : "w-[2.5px]")}
         style={{
-          background: ENTRY_GROUP_STRIPE[entryGroupType(entry.kind)],
+          background: stripeColor,
           // color — для неонового ореола (box-shadow: currentColor)
-          color: ENTRY_GROUP_STRIPE[entryGroupType(entry.kind)],
-          opacity: entry.is_done ? 0.25 : 0.7,
+          color: stripeColor,
+          opacity: entry.is_done ? 0.25 : isGoalTask ? 1 : 0.7,
         }}
       />
 
@@ -308,7 +312,7 @@ export function EntryRow({
               "tap-halo relative w-[16px] h-[16px] rounded-full border-[1.5px] transition-all hover:scale-110 flex items-center justify-center",
               entry.is_overdue
                 ? "border-red-400 hover:bg-red-500/20"
-                : "entry-check",
+                : isGoalTask ? "goal-check" : "entry-check",
               isCompleting && "task-check-completing",
             )}
             title="Отметить как выполненное"
@@ -350,7 +354,11 @@ export function EntryRow({
             entry.is_done ? "line-through decoration-slate-300 dark:decoration-white/20" : "",
             entry.is_overdue && !entry.is_done ? "text-red-500 dark:text-red-400/90" : ""
           )} style={{ color: entry.is_done ? "var(--t-muted)" : (entry.is_overdue ? undefined : "var(--t-primary)") }}>
-            <span className="mr-1">{rowEmoji}</span>
+            {isGoalTask ? (
+              <span className="mr-1" style={{ color: "var(--goal-gold)" }} title="Ведёт к цели года">★</span>
+            ) : (
+              <span className="mr-1">{rowEmoji}</span>
+            )}
             {entry.title}
           </span>
 

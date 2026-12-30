@@ -25,6 +25,7 @@ import { Checkbox } from "@/components/primitives/Checkbox";
 import { useToast } from "@/components/primitives/Toast";
 import type { Schemas } from "@/types/contract";
 import { invalidateYearGoals, useTaskGoalOptions } from "@/hooks/useYearGoals";
+import { GoalBadge } from "@/components/year/GoalBadge";
 
 interface Props {
   onClose: () => void;
@@ -117,9 +118,12 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, initialYe
   const [title, setTitle] = useState("");
   const [categoryId, setCategoryId] = useState<number | "">("");
   const [listId, setListId] = useState<number | "">(initialListId ?? "");
-  // Цель года — только у разовой задачи: у повторяющейся каждый раз свой.
-  const [yearGoalId, setYearGoalId] = useState<number | "">(initialYearGoalId ?? "");
-  const { data: taskGoals } = useTaskGoalOptions();
+  // Цель года: поля в окне нет — задачу цели создают из самой цели
+  // (раздел «Год»), окно приходит с initialYearGoalId. Только у разовой
+  // задачи: у повторяющейся каждый раз свой.
+  const yearGoalId = initialYearGoalId ?? null;
+  const { data: taskGoals } = useTaskGoalOptions(yearGoalId !== null);
+  const goalTitle = yearGoalId !== null ? taskGoals?.find((g) => g.id === yearGoalId)?.title : undefined;
   const [note, setNote] = useState("");
 
   // Preset dropdown visibility (compact, inline)
@@ -297,7 +301,7 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, initialYe
       note: note.trim() || null,
       category_id: categoryId || null,
       list_id: listId || null,
-      year_goal_id: yearGoalId || null,
+      year_goal_id: yearGoalId,
       due_kind: dueKind,
       due_date: dueDate || null,
       due_time: dueKind === "DATETIME" ? dueTime || null : null,
@@ -466,6 +470,9 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, initialYe
           }
         }}
       >
+        {/* ── Задача из цели года: золотая плашка вместо поля ── */}
+        {mode === "once" && yearGoalId !== null && <GoalBadge title={goalTitle} />}
+
         {/* ── Mode toggle ── */}
         <FormRow label="Режим">
           <div className="flex gap-1.5">
@@ -573,20 +580,6 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, initialYe
           </FormRow>
         )}
 
-        {/* ── Year goal link (раздел «Год») ── */}
-        {mode === "once" && taskGoals && taskGoals.length > 0 && (
-          <FormRow label="Цель года" hint="Опционально — задача войдёт в большую цель">
-            <Select
-              value={yearGoalId}
-              onChange={(v) => setYearGoalId(v ? Number(v) : "")}
-              placeholder="— без цели —"
-              options={[
-                { value: "", label: "— без цели —" },
-                ...taskGoals.map((g) => ({ value: String(g.id), label: `${g.title} · ${g.year}` })),
-              ]}
-            />
-          </FormRow>
-        )}
 
         {/* ════════════════════════════════════════════════════════
             ONE-TIME MODE FIELDS

@@ -4,6 +4,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { clsx } from "clsx";
 import { getHolidayRU } from "@/lib/holidays";
 import { canRescheduleEntry } from "@/components/plan/types";
+import { yearGoalIdOf } from "@/lib/yearGoals";
 import type * as PlanTypes from "@/components/plan/types";
 
 export interface VacationSpan { start: string; end: string; }
@@ -49,6 +50,10 @@ function kindPillCls(kind: string, isDone: boolean): string {
   }
 }
 
+// Задача цели года — золото с полоской слева (не путать с платежом: у того 💰)
+const GOAL_PILL_CLS =
+  "bg-[var(--goal-gold-weak)] text-[var(--goal-gold-ink)] font-semibold shadow-[inset_2px_0_0_var(--goal-gold)]";
+
 const MAX_PILLS = 3;
 
 function EntryPill({
@@ -64,9 +69,10 @@ function EntryPill({
     disabled: !canDrag,
   });
 
+  const isGoalTask = yearGoalIdOf(entry.kind, entry.meta) !== null;
   const pillCls = clsx(
     "flex items-center gap-0.5 px-1 py-px rounded text-[10px] md:text-[11px] w-full truncate transition-opacity select-none",
-    kindPillCls(entry.kind, entry.is_done),
+    isGoalTask && !entry.is_done ? GOAL_PILL_CLS : kindPillCls(entry.kind, entry.is_done),
     isDragging && "opacity-30",
     entry.is_done && "line-through",
     canDrag && "cursor-grab active:cursor-grabbing",
@@ -85,7 +91,9 @@ function EntryPill({
       }}
       title={entry.title}
     >
-      <span className="shrink-0 text-[9px] md:text-[10px]">{kindIcon(entry.kind, entry.category_emoji)}</span>
+      <span className="shrink-0 text-[9px] md:text-[10px]" style={isGoalTask ? { color: "var(--goal-gold)" } : undefined}>
+        {isGoalTask ? "★" : kindIcon(entry.kind, entry.category_emoji)}
+      </span>
       <span className="truncate hidden sm:block">{entry.title}</span>
     </div>
   );

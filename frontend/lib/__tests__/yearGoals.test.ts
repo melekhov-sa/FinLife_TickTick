@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   eventFacts, eventOptionLabel, formatGap, formatGoalValue, goalHeadline, offerCarryOver, paceLabel,
-  progressPercent, statusMark, summaryLine, type YearGoal,
+  progressPercent, statusMark, summaryLine, yearGoalIdOf, type YearGoal,
 } from "@/lib/yearGoals";
 
 const NB = "\u00a0";
@@ -147,5 +147,19 @@ describe("итоги и перенос", () => {
     expect(offerCarryOver(d("current", "2026-11-30"))).toBe(false);
     expect(offerCarryOver(d("future", "2026-12-30"))).toBe(false);
     expect(offerCarryOver(d("past", "2027-03-01", false))).toBe(false);
+  });
+});
+
+describe("yearGoalIdOf — золотая подсветка задач цели", () => {
+  it("обычная задача с целью — номер цели", () => {
+    expect(yearGoalIdOf("task", { task_id: 5, year_goal_id: 3 })).toBe(3);
+  });
+  it("без цели, вхождение, привычка, пустой meta — null", () => {
+    expect(yearGoalIdOf("task", { task_id: 5, year_goal_id: null })).toBeNull();
+    expect(yearGoalIdOf("task", { task_id: 5 })).toBeNull();
+    expect(yearGoalIdOf("task_occ", { year_goal_id: 3 })).toBeNull();
+    expect(yearGoalIdOf("habit", { year_goal_id: 3 })).toBeNull();
+    expect(yearGoalIdOf("task", null)).toBeNull();
+    expect(yearGoalIdOf("task", undefined)).toBeNull();
   });
 });

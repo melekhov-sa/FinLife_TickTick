@@ -20,6 +20,7 @@ import type * as PlanTypes from "@/components/plan/types";
 import type { Schemas } from "@/types/contract";
 import { entryEdit, invalidateAfterReschedule, saveEntryEdit, type EntryEdit, type EntryForm } from "@/lib/planEntryEdit";
 import { invalidateYearGoals, useTaskGoalOptions } from "@/hooks/useYearGoals";
+import { GoalBadge } from "@/components/year/GoalBadge";
 
 // Окно открывают и из «Плана», и с главной (там запись дашборда без status) —
 // поэтому только общие поля, но из контракта.
@@ -116,7 +117,10 @@ function TaskEntryDetail({ entry, onClose }: Props) {
     enabled: editableTask,
   });
 
-  const { data: taskGoals } = useTaskGoalOptions(editableTask);
+  const { data: taskGoals } = useTaskGoalOptions(editableTask || initialYearGoalId !== null);
+  // Золотая плашка — по выбранной цели (меняется вместе с полем).
+  const shownGoalId = editableTask ? (yearGoalId || null) : initialYearGoalId;
+  const shownGoalTitle = shownGoalId !== null ? taskGoals?.find((g) => g.id === shownGoalId)?.title : undefined;
 
   const { mutate: updateTask, isPending: updating } = useMutation({
     mutationFn: (edit: Exclude<EntryEdit, { type: "none" }>) => saveEntryEdit(entry.id, edit),
@@ -209,6 +213,9 @@ function TaskEntryDetail({ entry, onClose }: Props) {
           }
         }}
       >
+        {/* Задача цели года — золотая плашка */}
+        {shownGoalId !== null && <GoalBadge title={shownGoalTitle} />}
+
         {/* Title */}
         <FormRow
           label="Название"

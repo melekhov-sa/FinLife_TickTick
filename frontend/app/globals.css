@@ -202,6 +202,11 @@
   --c-warning-fg:   #B45309;
   --c-warning-ink:  #D97706;
 
+  /* Задача цели года — «самое важное» */
+  --goal-gold:      #C28A0E;
+  --goal-gold-ink:  #8F6506;
+  --goal-gold-weak: rgba(214,158,20,.16);
+
   --c-info-bg:      #EFF6FF;
   --c-info-fg:      #1D4ED8;
   --c-info-ink:     #2563EB;
@@ -317,6 +322,10 @@
   --c-warning-bg:   rgba(245,158,11,.13);
   --c-warning-fg:   #FCD34D;
   --c-warning-ink:  #FBBF24;
+
+  --goal-gold:      #E9C25B;
+  --goal-gold-ink:  #F3D27A;
+  --goal-gold-weak: rgba(233,194,91,.16);
 
   --c-info-bg:      rgba(59,130,246,.14);
   --c-info-fg:      #93C5FD;
@@ -2905,6 +2914,11 @@ html[data-color-theme="vivid"] body::after {
 .dark .scroll-slim::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .10); }
 
 .sb-transition { transition: width 240ms cubic-bezier(.22, .61, .36, 1); }
+
+/* Задача, которая ведёт к цели года: золотой кружок (вместо entry-check —
+   у того темы перекрашивают рамку). */
+.goal-check { border-color: var(--goal-gold); }
+.goal-check:hover { background-color: var(--goal-gold-weak); }
 
 /* Кружок «отметить» у дела в Плане. Цвета — прежние violet-классы, но
    классом: тема может их сменить (в Emerald фиолетовый круг рядом с
