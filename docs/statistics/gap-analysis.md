@@ -2,7 +2,8 @@
 
 Состояние кода на 30.12.2026 (коммит `6ac1550`). Требования —
 [general-requirements.md](general-requirements.md) и [finance.md](finance.md),
-вопросы — [open-questions.md](open-questions.md).
+вопросы и решения по ним — [open-questions.md](open-questions.md). Ссылки
+«вопрос В-N» ниже ведут туда: там записано, что решили.
 
 Обозначения: ✅ уже есть · 🟡 есть частично · ❌ нет.
 
