@@ -3977,6 +3977,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/stats/money/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stats Money Breakdown
+         * @description Записи, из которых сложен показатель: только просмотр.
+         */
+        get: operations["stats_money_breakdown_api_v2_stats_money_breakdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/stats/tasks": {
         parameters: {
             query?: never;
@@ -6843,6 +6863,63 @@ export interface components {
             /** Prev Median Op */
             prev_median_op: number | null;
             max_day: components["schemas"]["MoneyMaxDayOut"] | null;
+        };
+        /**
+         * MoneyBreakdownLinkOut
+         * @description Те же фильтры для раздела «Операции».
+         */
+        MoneyBreakdownLinkOut: {
+            /** Operation Type */
+            operation_type: string | null;
+            /** Category Id */
+            category_id: number | null;
+            /** Wallet Id */
+            wallet_id: number | null;
+            /** Date From */
+            date_from: string | null;
+            /** Date To */
+            date_to: string | null;
+            /**
+             * Budget Dates
+             * @default false
+             */
+            budget_dates: boolean;
+        };
+        /** MoneyBreakdownOut */
+        MoneyBreakdownOut: {
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string;
+            /** Total */
+            total: number | null;
+            /** Count */
+            count: number;
+            /** Truncated */
+            truncated: boolean;
+            /** Rows */
+            rows: components["schemas"]["MoneyBreakdownRowOut"][];
+            link: components["schemas"]["MoneyBreakdownLinkOut"] | null;
+        };
+        /** MoneyBreakdownRowOut */
+        MoneyBreakdownRowOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "operation" | "wallet" | "item" | "debt" | "payment" | "day" | "group";
+            /** Id */
+            id: number | null;
+            /** Date */
+            date: string | null;
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle: string | null;
+            /** Amount */
+            amount: number | null;
+            /** Operation Type */
+            operation_type: string | null;
         };
         /** MoneyCalendarDayOut */
         MoneyCalendarDayOut: {
@@ -18262,6 +18339,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyStatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stats_money_breakdown_api_v2_stats_money_breakdown_get: {
+        parameters: {
+            query: {
+                metric: string;
+                key?: string | null;
+                kind?: ("INCOME" | "EXPENSE") | null;
+                own?: boolean;
+                period?: "week" | "month" | "quarter" | "year";
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyBreakdownOut"];
                 };
             };
             /** @description Validation Error */

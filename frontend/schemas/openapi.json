@@ -11984,6 +11984,126 @@
     }
    }
   },
+  "/api/v2/stats/money/breakdown": {
+   "get": {
+    "tags": [
+     "v2",
+     "stats"
+    ],
+    "summary": "Stats Money Breakdown",
+    "description": "Записи, из которых сложен показатель: только просмотр.",
+    "operationId": "stats_money_breakdown_api_v2_stats_money_breakdown_get",
+    "parameters": [
+     {
+      "name": "metric",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 32,
+       "title": "Metric"
+      }
+     },
+     {
+      "name": "key",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Key"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "INCOME",
+          "EXPENSE"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "own",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": false,
+       "title": "Own"
+      }
+     },
+     {
+      "name": "period",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "week",
+        "month",
+        "quarter",
+        "year"
+       ],
+       "type": "string",
+       "default": "month",
+       "title": "Period"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 0,
+       "minimum": -1040,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MoneyBreakdownOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v2/stats/tasks": {
    "get": {
     "tags": [
@@ -21238,6 +21358,230 @@
      "max_day"
     ],
     "title": "MoneyBehaviourOut"
+   },
+   "MoneyBreakdownLinkOut": {
+    "properties": {
+     "operation_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Operation Type"
+     },
+     "category_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category Id"
+     },
+     "wallet_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wallet Id"
+     },
+     "date_from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date From"
+     },
+     "date_to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date To"
+     },
+     "budget_dates": {
+      "type": "boolean",
+      "title": "Budget Dates",
+      "default": false
+     }
+    },
+    "type": "object",
+    "title": "MoneyBreakdownLinkOut",
+    "description": "Те же фильтры для раздела «Операции».",
+    "required": [
+     "operation_type",
+     "category_id",
+     "wallet_id",
+     "date_from",
+     "date_to",
+     "budget_dates"
+    ]
+   },
+   "MoneyBreakdownOut": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "subtitle": {
+      "type": "string",
+      "title": "Subtitle"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/MoneyBreakdownRowOut"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "link": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MoneyBreakdownLinkOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "subtitle",
+     "total",
+     "count",
+     "truncated",
+     "rows",
+     "link"
+    ],
+    "title": "MoneyBreakdownOut"
+   },
+   "MoneyBreakdownRowOut": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "operation",
+       "wallet",
+       "item",
+       "debt",
+       "payment",
+       "day",
+       "group"
+      ],
+      "title": "Kind"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "subtitle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subtitle"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount"
+     },
+     "operation_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Operation Type"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "id",
+     "date",
+     "title",
+     "subtitle",
+     "amount",
+     "operation_type"
+    ],
+    "title": "MoneyBreakdownRowOut"
    },
    "MoneyCalendarDayOut": {
     "properties": {

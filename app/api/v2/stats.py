@@ -1,5 +1,6 @@
 """
 GET /api/v2/stats/money   — деньги за период
+GET /api/v2/stats/money/breakdown — из каких записей сложен показатель «Денег»
 GET /api/v2/stats/tasks   — задачи за период
 GET /api/v2/stats/events  — события за период
 GET /api/v2/stats/habits  — привычки за период
@@ -11,7 +12,7 @@ GET /api/v2/stats/habits  — привычки за период
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,7 @@ from app.api.v2.deps import get_user_id
 from app.application.stats.events import event_stats
 from app.application.stats.habits import habit_stats
 from app.application.stats.money import money_stats
+from app.application.stats.money_breakdown import BreakdownError, money_breakdown
 from app.application.stats.period import resolve_period
 from app.application.stats.tasks import task_stats
 from app.infrastructure.db.session import get_db
@@ -359,6 +361,36 @@ class MoneyStatsOut(_StatsBase):
     top_summary: MoneyTopSummaryOut
 
 
+class MoneyBreakdownRowOut(BaseModel):
+    kind: Literal["operation", "wallet", "item", "debt", "payment", "day", "group"]
+    id: int | None
+    date: date | None
+    title: str
+    subtitle: str | None
+    amount: float | None
+    operation_type: str | None
+
+
+class MoneyBreakdownLinkOut(BaseModel):
+    """Те же фильтры для раздела «Операции»."""
+    operation_type: str | None = None
+    category_id: int | None = None
+    wallet_id: int | None = None
+    date_from: date | None = None
+    date_to: date | None = None      # включительно
+    budget_dates: bool = False       # даты — по месяцу бюджета
+
+
+class MoneyBreakdownOut(BaseModel):
+    title: str
+    subtitle: str
+    total: float | None
+    count: int
+    truncated: bool
+    rows: list[MoneyBreakdownRowOut]
+    link: MoneyBreakdownLinkOut | None
+
+
 # Задачи и события — общие разбивки
 
 class CountItemOut(BaseModel):
@@ -553,6 +585,27 @@ def stats_money(
     db: Session = Depends(get_db),
 ):
     return money_stats(db, account_id, resolve_period(period, offset, today_local()))
+
+
+@router.get("/money/breakdown", response_model=MoneyBreakdownOut)
+def stats_money_breakdown(
+    metric: str = Query(..., max_length=32),
+    key: str | None = Query(None, max_length=64),
+    kind: Literal["INCOME", "EXPENSE"] | None = None,
+    own: bool = False,
+    period: PeriodParam = "month",
+    offset: int = _OFFSET,
+    account_id: int = Depends(get_user_id),
+    db: Session = Depends(get_db),
+):
+    """Записи, из которых сложен показатель: только просмотр."""
+    try:
+        return money_breakdown(
+            db, account_id, resolve_period(period, offset, today_local()),
+            metric, key=key, kind=kind, own=own,
+        )
+    except BreakdownError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.get("/tasks", response_model=TaskStatsOut)

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo , useRef } from "react";
+import { useState, useMemo , useRef, Suspense } from "react";
 import { useTabSwipe } from "@/lib/useTabSwipe";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/primitives/PageHeader";
 import { Tabs } from "@/components/primitives/Tabs";
 import { CreateOperationModal, type CreateOperationInitialValues } from "@/components/modals/lazy";
@@ -251,10 +251,25 @@ function formatTime(iso: string) {
 }
 
 
+// useSearchParams требует Suspense-границу в app router.
 export default function MoneyPage() {
+  return (
+    <Suspense fallback={null}>
+      <MoneyPageInner />
+    </Suspense>
+  );
+}
+
+/**
+ * Фильтры можно передать адресом — так «Открыть в Операциях» из расшифровки
+ * Статистики приводит сюда с теми же записями: type, wallet, category,
+ * from, to (включительно), budget=1 — даты по месяцу бюджета.
+ */
+function MoneyPageInner() {
   useTabSwipe(["/money", "/wallets", "/categories", "/goals", "/savings"], "/money");
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [showOpModal, setShowOpModal] = useState(false);
   const [editTx, setEditTx] = useState<TransactionItem | null>(null);
   const [ctxTx, setCtxTx] = useState<TransactionItem | null>(null); // long-press меню
@@ -288,11 +303,14 @@ export default function MoneyPage() {
       categoryId: tx.category_id ?? undefined,
     });
   }
-  const [opTypeFilter, setOpTypeFilter] = useState("");
-  const [walletFilter, setWalletFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [opTypeFilter, setOpTypeFilter] = useState(() => searchParams.get("type") ?? "");
+  const [walletFilter, setWalletFilter] = useState(() => searchParams.get("wallet") ?? "");
+  const [categoryFilter, setCategoryFilter] = useState(() => searchParams.get("category") ?? "");
+  const [dateFrom, setDateFrom] = useState(() => searchParams.get("from") ?? "");
+  const [dateTo, setDateTo] = useState(() => searchParams.get("to") ?? "");
+  // Даты — по месяцу бюджета (как итоги Статистики), а не по дню операции.
+  const [budgetDates, setBudgetDates] = useState(() => searchParams.get("budget") === "1");
+  const [fromStats, setFromStats] = useState(() => searchParams.get("src") === "stats");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const qc = useQueryClient();
@@ -305,10 +323,11 @@ export default function MoneyPage() {
   // «Дата по 23.12» включает 23-е, а сервер берёт конец периода не включая
   if (dateTo) params.set("date_to", addDaysISO(dateTo, 1));
   if (search) params.set("search", search);
+  if (budgetDates && (dateFrom || dateTo)) params.set("budget_dates", "true");
   params.set("page", String(page));
 
   const { data, isLoading, isError } = useQuery<TransactionsResponse>({
-    queryKey: ["transactions", opTypeFilter, walletFilter, categoryFilter, dateFrom, dateTo, search, page],
+    queryKey: ["transactions", opTypeFilter, walletFilter, categoryFilter, dateFrom, dateTo, search, budgetDates, page],
     queryFn: () => api.get<TransactionsResponse>(`/api/v2/transactions?${params}`),
     staleTime: 30_000,
   });
@@ -362,14 +381,24 @@ export default function MoneyPage() {
     ...sortWalletsByUsage(wallets ?? []).map((w) => ({ value: String(w.wallet_id), label: w.title })),
   ], [wallets]);
 
-  const categoryOptions = useMemo(() => [
-    { value: "", label: "Все категории" },
-    ...(finCats ?? []).filter((c) => c.parent_id !== null).map((c) => ({ value: String(c.category_id), label: c.title })),
-  ], [finCats]);
+  const categoryOptions = useMemo(() => {
+    const opts = [
+      { value: "", label: "Все категории" },
+      ...(finCats ?? []).filter((c) => c.parent_id !== null).map((c) => ({ value: String(c.category_id), label: c.title })),
+    ];
+    // Статья из ссылки Статистики может быть верхнего уровня — её в списке нет.
+    if (categoryFilter && !opts.some((o) => o.value === categoryFilter)) {
+      const cat = (finCats ?? []).find((c) => String(c.category_id) === categoryFilter);
+      if (cat) opts.splice(1, 0, { value: categoryFilter, label: cat.title });
+    }
+    return opts;
+  }, [finCats, categoryFilter]);
 
   function resetFilters() {
     setOpTypeFilter(""); setWalletFilter(""); setCategoryFilter("");
     setDateFrom(""); setDateTo(""); setSearch(""); setPage(1);
+    setBudgetDates(false); setFromStats(false);
+    if (searchParams.toString()) router.replace("/money");
   }
 
   const hasFilters = !!(opTypeFilter || walletFilter || categoryFilter || dateFrom || dateTo || search);
@@ -473,6 +502,22 @@ export default function MoneyPage() {
             + Операция
           </button>
         </div>
+
+        {/* Пришли из расшифровки Статистики: фильтры заданы ссылкой — видно и на
+            телефоне, где панели фильтров нет. */}
+        {fromStats && hasFilters && (
+          <div
+            className="flex items-center gap-2 rounded-xl px-3 py-2 mb-3 text-[12px]"
+            style={{ background: "var(--app-accent-weak)", color: "var(--t-primary)" }}
+          >
+            <span className="min-w-0 flex-1">
+              Операции из Статистики{budgetDates ? " · даты по месяцу бюджета" : ""}
+            </span>
+            <button onClick={resetFilters} className="font-medium shrink-0" style={{ color: "var(--app-accent)" }}>
+              Сбросить
+            </button>
+          </div>
+        )}
 
         {/* ── Desktop: Filters ── */}
         <div className="hidden md:block bg-white dark:bg-[var(--app-card-bg)] border border-slate-200 dark:border-[var(--app-card-border)] rounded-2xl p-4 mb-5 space-y-3">

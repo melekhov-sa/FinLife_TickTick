@@ -371,6 +371,15 @@ class TestMoneyBudgetAndRegular:
         assert "Просрочено регулярных платежей: 1" in texts
         assert any(t.startswith("При таком темпе расходы к концу месяца будут") for t in texts), texts
 
+    def test_regular_breakdown(self, client, planned):
+        done = client.get("/api/v2/stats/money/breakdown?metric=regular&key=done").json()
+        assert done["count"] == 2
+        assert sum(1 for r in done["rows"] if (r["subtitle"] or "").endswith("без операции")) == 1
+        overdue = client.get("/api/v2/stats/money/breakdown?metric=regular&key=overdue").json()
+        assert [r["date"] for r in overdue["rows"]] == ["2026-12-05"]
+        fact = client.get("/api/v2/stats/money/breakdown?metric=regular&key=fact").json()
+        assert fact["total"] == 500
+
     def test_not_configured(self, client, money):
         r = _money(client)["regular"]
         assert r["configured"] is False and r["share"] is None and r["plan"] is None
@@ -397,6 +406,67 @@ class TestMoneyTrendsAndRecords:
     def test_record_for_a_completed_month(self, client, months):
         texts = [i["text"] for i in _money(client, offset=-1)["insights"]]
         assert "Самые высокие расходы за 5 месяцев: 6\u00a0000\u00a0₽" in texts
+
+
+def _breakdown(client, metric, **params):
+    q = "&".join(f"{k}={v}" for k, v in {"metric": metric, **params}.items())
+    return client.get(f"/api/v2/stats/money/breakdown?{q}")
+
+
+class TestMoneyBreakdown:
+    """Расшифровка: записи — тем же отбором, что и расчёт."""
+
+    def test_expense_tile(self, client, money):
+        body = _breakdown(client, "expense").json()
+        assert body["total"] == 1_500 and body["count"] == 2
+        assert {r["title"] for r in body["rows"]} == {"Ужин", "Транспорт"}
+        assert body["link"] == {
+            "operation_type": "EXPENSE", "category_id": None, "wallet_id": None,
+            "date_from": "2026-12-01", "date_to": "2026-12-23", "budget_dates": True,
+        }
+
+    def test_income_follows_the_budget_month(self, client, money):
+        body = _breakdown(client, "income").json()
+        # Зарплата 30 ноября, отнесённая к декабрю, — в декабрьских доходах.
+        assert body["total"] == 60_000 and body["count"] == 2
+
+    def test_category_includes_subcategories(self, client, money):
+        body = _breakdown(client, "category", key=10).json()
+        assert body["title"] == "Еда" and body["total"] == 1_000
+        assert body["rows"][0]["subtitle"].startswith("Кафе")
+        own = _breakdown(client, "category", key=10, own="true").json()
+        assert own["count"] == 0 and own["link"] is None
+
+    def test_day_uses_the_real_date(self, client, money):
+        body = _breakdown(client, "day", key="2026-12-05").json()
+        assert body["total"] == 1_000
+        assert body["link"]["budget_dates"] is False
+
+    def test_bucket_shows_income_and_expense(self, client, money):
+        body = _breakdown(client, "bucket", key="2026-12-01:2026-12-10").json()
+        assert body["count"] == 4
+        assert body["total"] == 60_000 - 1_500
+
+    def test_no_spend_days(self, client, money):
+        body = _breakdown(client, "no_spend").json()
+        assert body["count"] == 20
+        assert "2026-12-05" not in [r["date"] for r in body["rows"]]
+
+    def test_capital_and_structure(self, client, money):
+        cap = _breakdown(client, "capital").json()
+        assert cap["total"] == 100_000
+        reg = _breakdown(client, "structure", key="regular").json()
+        assert [(r["title"], r["amount"]) for r in reg["rows"]] == [("Карта", 100_000)]
+
+    def test_bad_requests_are_400(self, client, money):
+        assert _breakdown(client, "nonsense").status_code == 400
+        assert _breakdown(client, "day", key="вчера").status_code == 400
+        assert _breakdown(client, "structure", key="яхта").status_code == 400
+        assert _breakdown(client, "op", key=999_999).status_code == 400
+
+    def test_other_accounts_are_invisible(self, client, money):
+        body = _breakdown(client, "day", key="2026-12-06").json()
+        assert body["count"] == 0
 
 
 # ── Задачи ────────────────────────────────────────────────────────────────────
