@@ -24,12 +24,15 @@ import { TimeInput } from "@/components/primitives/TimeInput";
 import { Checkbox } from "@/components/primitives/Checkbox";
 import { useToast } from "@/components/primitives/Toast";
 import type { Schemas } from "@/types/contract";
+import { invalidateYearGoals, useTaskGoalOptions } from "@/hooks/useYearGoals";
 
 interface Props {
   onClose: () => void;
   initialDate?: string; // ISO date YYYY-MM-DD
   /** Pre-fill list_id (e.g., when opening from a trip dashboard). */
   initialListId?: number | null;
+  /** Задача сразу в цели года (окно цели «+ Задача»). */
+  initialYearGoalId?: number | null;
   defaultMode?: "once" | "recurring";
 }
 
@@ -102,7 +105,7 @@ const chipBaseCls =
 
 // ── Component ──────────────────────────────────────────────────────────────
 
-export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMode }: Props) {
+export function CreateTaskModal({ onClose, initialDate, initialListId, initialYearGoalId, defaultMode }: Props) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -114,6 +117,9 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
   const [title, setTitle] = useState("");
   const [categoryId, setCategoryId] = useState<number | "">("");
   const [listId, setListId] = useState<number | "">(initialListId ?? "");
+  // Цель года — только у разовой задачи: у повторяющейся каждый раз свой.
+  const [yearGoalId, setYearGoalId] = useState<number | "">(initialYearGoalId ?? "");
+  const { data: taskGoals } = useTaskGoalOptions();
   const [note, setNote] = useState("");
 
   // Preset dropdown visibility (compact, inline)
@@ -291,6 +297,7 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
       note: note.trim() || null,
       category_id: categoryId || null,
       list_id: listId || null,
+      year_goal_id: yearGoalId || null,
       due_kind: dueKind,
       due_date: dueDate || null,
       due_time: dueKind === "DATETIME" ? dueTime || null : null,
@@ -365,6 +372,7 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
       if (mode === "recurring") {
         qc.invalidateQueries({ queryKey: ["task-templates"] });
       }
+      if (mode === "once" && yearGoalId) invalidateYearGoals(qc);
       if (listId) {
         qc.invalidateQueries({ queryKey: ["list-tasks", Number(listId)] });
         qc.invalidateQueries({ queryKey: ["list-summary", Number(listId)] });
@@ -560,6 +568,21 @@ export function CreateTaskModal({ onClose, initialDate, initialListId, defaultMo
               options={[
                 { value: "", label: "— без списка —" },
                 ...tripLists.map((l) => ({ value: String(l.id), label: l.title })),
+              ]}
+            />
+          </FormRow>
+        )}
+
+        {/* ── Year goal link (раздел «Год») ── */}
+        {mode === "once" && taskGoals && taskGoals.length > 0 && (
+          <FormRow label="Цель года" hint="Опционально — задача войдёт в большую цель">
+            <Select
+              value={yearGoalId}
+              onChange={(v) => setYearGoalId(v ? Number(v) : "")}
+              placeholder="— без цели —"
+              options={[
+                { value: "", label: "— без цели —" },
+                ...taskGoals.map((g) => ({ value: String(g.id), label: `${g.title} · ${g.year}` })),
               ]}
             />
           </FormRow>

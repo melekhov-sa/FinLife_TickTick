@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from sqlalchemy.orm import Session
 
 from app.api.v2.parsing import bad_input
-from app.infrastructure.db.models import CategoryInfo, SharedList, WalletBalance, WorkCategory
+from app.infrastructure.db.models import CategoryInfo, SharedList, WalletBalance, WorkCategory, YearGoalModel
 
 
 def own_work_category(db: Session, account_id: int, category_id: int | None) -> None:
@@ -79,3 +79,16 @@ def own_wallets(db: Session, account_id: int, wallet_ids: Iterable[int | None]) 
     }
     if found != ids:
         raise bad_input("Кошелёк не найден")
+
+
+def own_year_goal(db: Session, account_id: int, goal_id: int | None) -> None:
+    """Цель года для задачи — своя цель-«задачи» или пусто."""
+    if not goal_id:
+        return
+    exists = db.query(YearGoalModel.id).filter(
+        YearGoalModel.id == goal_id,
+        YearGoalModel.account_id == account_id,
+        YearGoalModel.kind == "tasks",
+    ).first()
+    if not exists:
+        raise bad_input("Цель года не найдена")

@@ -19,6 +19,7 @@ import { PlannedOccurrenceSheet } from "@/components/plan/PlannedOccurrenceSheet
 import type * as PlanTypes from "@/components/plan/types";
 import type { Schemas } from "@/types/contract";
 import { entryEdit, invalidateAfterReschedule, saveEntryEdit, type EntryEdit, type EntryForm } from "@/lib/planEntryEdit";
+import { invalidateYearGoals, useTaskGoalOptions } from "@/hooks/useYearGoals";
 
 // Окно открывают и из «Плана», и с главной (там запись дашборда без status) —
 // поэтому только общие поля, но из контракта.
@@ -64,6 +65,7 @@ function TaskEntryDetail({ entry, onClose }: Props) {
 
   const initialCategoryId = typeof entry.meta.category_id === "number" ? entry.meta.category_id : null;
   const initialListId = typeof entry.meta.list_id === "number" ? (entry.meta.list_id as number) : null;
+  const initialYearGoalId = typeof entry.meta.year_goal_id === "number" ? (entry.meta.year_goal_id as number) : null;
   const metaNote = typeof entry.meta.note === "string" ? (entry.meta.note as string) : "";
 
   const [title, setTitle] = useState(entry.title);
@@ -71,6 +73,7 @@ function TaskEntryDetail({ entry, onClose }: Props) {
   const [dueTime, setDueTime] = useState((entry.time ?? (entry.meta.due_time as string) ?? ""));
   const [categoryId, setCategoryId] = useState<number | null>(initialCategoryId);
   const [listId, setListId] = useState<number | "">(initialListId ?? "");
+  const [yearGoalId, setYearGoalId] = useState<number | "">(initialYearGoalId ?? "");
   const [note, setNote] = useState(metaNote);
   const [noteEdited, setNoteEdited] = useState(false);
   const [initialNote, setInitialNote] = useState(metaNote);
@@ -113,11 +116,14 @@ function TaskEntryDetail({ entry, onClose }: Props) {
     enabled: editableTask,
   });
 
+  const { data: taskGoals } = useTaskGoalOptions(editableTask);
+
   const { mutate: updateTask, isPending: updating } = useMutation({
     mutationFn: (edit: Exclude<EntryEdit, { type: "none" }>) => saveEntryEdit(entry.id, edit),
     onSuccess: () => {
       invalidateAfterReschedule(qc, entry.kind);
       if (entry.kind === "task") qc.invalidateQueries({ queryKey: ["task", entry.id] });
+      invalidateYearGoals(qc);
       toast({ title: "Сохранено", variant: "success" });
       onClose();
     },
@@ -142,10 +148,11 @@ function TaskEntryDetail({ entry, onClose }: Props) {
       dueTime: entry.time ?? (entry.meta.due_time as string) ?? "",
       categoryId: initialCategoryId,
       listId: initialListId,
+      yearGoalId: initialYearGoalId,
       note: initialNote,
     };
     const edit = entryEdit(entry.kind, initial, {
-      title, dueDate, dueTime, categoryId, listId: listId || null, note,
+      title, dueDate, dueTime, categoryId, listId: listId || null, yearGoalId: yearGoalId || null, note,
     });
     if (edit.type === "none") onClose();
     else updateTask(edit);
@@ -283,6 +290,21 @@ function TaskEntryDetail({ entry, onClose }: Props) {
               options={[
                 { value: "", label: "— без списка —" },
                 ...tripLists.map((l) => ({ value: String(l.id), label: l.title })),
+              ]}
+            />
+          </FormRow>
+        )}
+
+        {/* Цель года — обычная задача (раздел «Год») */}
+        {editableTask && taskGoals && (taskGoals.length > 0 || initialYearGoalId !== null) && (
+          <FormRow label="Цель года" hint="Опционально — задача войдёт в большую цель">
+            <Select
+              value={yearGoalId}
+              onChange={(v) => setYearGoalId(v ? Number(v) : "")}
+              placeholder="— без цели —"
+              options={[
+                { value: "", label: "— без цели —" },
+                ...taskGoals.map((g) => ({ value: String(g.id), label: `${g.title} · ${g.year}` })),
               ]}
             />
           </FormRow>

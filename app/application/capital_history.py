@@ -216,3 +216,74 @@ def capital_on_days(
     return result
 
 
+
+
+def credit_debt_on_days(
+    db: Session, account_id: int, days: Iterable[date], today: date | None = None,
+) -> dict[date, Decimal]:
+    """Долг по кредитным кошелькам на конец каждого из дней (≥ 0, рубли).
+
+    Только кошельки типа CREDIT; «Я должен» из Долгов сюда не входит.
+    Баланс кредитного кошелька отрицательный — долг это минус баланс; переплата
+    (баланс выше нуля) долг не уменьшает, поэтому считается по кошельку.
+
+    Кроме действующих берутся архивные кошельки с нулевым остатком: так
+    выплаченный и убранный в архив кредит остаётся в истории (на 1 января
+    долг по нему был), а сегодня даёт ноль. Архивный кошелёк с остатком не
+    берётся — на главной его тоже нет.
+
+    Прошлое — от сегодняшних балансов назад по операциям, как у капитала.
+    Будущие дни пропускаются.
+    """
+    today = today or today_local()
+    wanted = sorted({d for d in days if d <= today})
+    if not wanted:
+        return {}
+
+    wallets = [
+        w for w in db.query(WalletBalance).filter(
+            WalletBalance.account_id == account_id,
+            WalletBalance.currency == "RUB",
+            WalletBalance.wallet_type == "CREDIT",
+        ).all()
+        if not w.is_archived or Decimal(str(w.balance)) == ZERO
+    ]
+    if not wallets:
+        return dict.fromkeys(wanted, ZERO)
+
+    ids = {w.wallet_id for w in wallets}
+    balance = {w.wallet_id: Decimal(str(w.balance)) for w in wallets}
+    ops: list[TransactionFeed] = []
+    if wanted[0] < today:
+        ops = (
+            db.query(TransactionFeed)
+            .filter(
+                TransactionFeed.account_id == account_id,
+                or_(
+                    TransactionFeed.wallet_id.in_(ids),
+                    TransactionFeed.from_wallet_id.in_(ids),
+                    TransactionFeed.to_wallet_id.in_(ids),
+                ),
+                TransactionFeed.occurred_at >= local_midnight(wanted[0] + timedelta(days=1)),
+            )
+            .order_by(TransactionFeed.occurred_at.desc())
+            .all()
+        )
+
+    def debt() -> Decimal:
+        return sum((-b for b in balance.values() if b < 0), ZERO)
+
+    result: dict[date, Decimal] = {}
+    if wanted[-1] == today:
+        result[today] = debt()
+    # Идём от сегодня в прошлое и откатываем операции после конца дня.
+    i = 0
+    for day in reversed([d for d in wanted if d < today]):
+        boundary = local_midnight(day + timedelta(days=1))
+        while i < len(ops) and as_utc(ops[i].occurred_at) >= boundary:
+            op = ops[i]
+            for wid in {op.wallet_id, op.from_wallet_id, op.to_wallet_id} & ids:
+                balance[wid] -= _wallet_delta(op, {wid})
+            i += 1
+        result[day] = debt()
+    return result

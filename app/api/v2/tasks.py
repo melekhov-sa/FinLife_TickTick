@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
-from app.api.v2.ownership import own_fin_category, own_list, own_work_category
+from app.api.v2.ownership import own_fin_category, own_list, own_work_category, own_year_goal
 from app.api.v2.parsing import parse_date, parse_time
 from app.application.id_sequence import next_entity_id
 from app.domain.recurrence import CHAINABLE_FREQ
@@ -343,6 +343,7 @@ class CreateTaskRequest(BaseModel):
     suggested_expense_category_id: int | None = None
     suggested_amount: str | None = None
     list_id: int | None = None  # trip container link
+    year_goal_id: int | None = None  # цель года «задачи» (раздел «Год»)
 
     # Recurring fields
     freq: str | None = None  # DAILY, WEEKLY, MONTHLY, YEARLY
@@ -363,6 +364,7 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
     own_work_category(db, user_id, body.category_id)
     own_fin_category(db, user_id, body.suggested_expense_category_id)
     own_list(db, user_id, body.list_id)
+    own_year_goal(db, user_id, body.year_goal_id)
 
     if body.mode == "recurring":
         from app.application.task_templates import CreateTaskTemplateUseCase
@@ -408,6 +410,11 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
                 ids.append(task_id)
             except ValueError as e:  # TaskValidationError, DueSpecValidationError
                 raise HTTPException(status_code=400, detail=str(e))
+        if body.year_goal_id is not None:
+            db.query(TaskModel).filter(TaskModel.task_id.in_(ids)).update(
+                {TaskModel.year_goal_id: body.year_goal_id}, synchronize_session=False,
+            )
+            db.commit()
         return {"ids": ids}
 
     # Single task
@@ -434,11 +441,14 @@ def create_task(body: CreateTaskRequest, request: Request, db: Session = Depends
         )
     except ValueError as e:  # TaskValidationError, DueSpecValidationError
         raise HTTPException(status_code=400, detail=str(e))
-    # Set list_id directly on the read model (not event-sourced)
-    if body.list_id is not None:
+    # list_id и year_goal_id — прямо в read model (не из событий)
+    if body.list_id is not None or body.year_goal_id is not None:
         task = db.query(TaskModel).filter(TaskModel.task_id == task_id).first()
         if task:
-            task.list_id = body.list_id
+            if body.list_id is not None:
+                task.list_id = body.list_id
+            if body.year_goal_id is not None:
+                task.year_goal_id = body.year_goal_id
             db.commit()
     return {"id": task_id}
 
@@ -585,6 +595,7 @@ class UpdateTaskRequest(BaseModel):
     due_time: str | None = None
     category_id: int | None = None
     list_id: int | None = None
+    year_goal_id: int | None = None
 
 
 @router.patch("/tasks/{task_id}")
@@ -630,6 +641,9 @@ def update_task(task_id: int, body: UpdateTaskRequest, request: Request, db: Ses
     if "list_id" in fields:
         own_list(db, user_id, body.list_id)
         task.list_id = body.list_id
+    if "year_goal_id" in fields:
+        own_year_goal(db, user_id, body.year_goal_id)
+        task.year_goal_id = body.year_goal_id or None
     db.commit()
     return {"ok": True}
 

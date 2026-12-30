@@ -23,6 +23,7 @@ export const CreateTaskRequestSchema = z.object({
   suggested_expense_category_id: z.number().int().nullish(),
   suggested_amount: z.string().nullish(),
   list_id: z.number().int().nullish(),
+  year_goal_id: z.number().int().nullish(),
   freq: z.string().nullish(),
   interval: z.number().int().default(1),
   start_date: z.string().nullish(),
@@ -43,6 +44,7 @@ export const UpdateTaskRequestSchema = z.object({
   due_time: z.string().nullish(),
   category_id: z.number().int().nullish(),
   list_id: z.number().int().nullish(),
+  year_goal_id: z.number().int().nullish(),
 });
 
 export type UpdateTaskRequest = z.infer<typeof UpdateTaskRequestSchema>;

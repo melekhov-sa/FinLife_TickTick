@@ -73,6 +73,8 @@ export interface EntryForm {
   dueTime: string;
   categoryId: number | null;
   listId: number | null;
+  /** Цель года «задачи» (раздел «Год»). */
+  yearGoalId: number | null;
   note: string;
 }
 
@@ -103,6 +105,7 @@ export function entryEdit(kind: string, initial: EntryForm, form: EntryForm): En
   if (form.dueTime !== initial.dueTime) body.due_time = form.dueTime || null;
   if (form.categoryId !== initial.categoryId) body.category_id = form.categoryId;
   if (form.listId !== initial.listId) body.list_id = form.listId;
+  if (form.yearGoalId !== initial.yearGoalId) body.year_goal_id = form.yearGoalId;
   if (form.note !== initial.note) body.note = form.note || null;
   return Object.keys(body).length > 0 ? { type: "task", body } : { type: "none" };
 }

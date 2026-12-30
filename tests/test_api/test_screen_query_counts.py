@@ -299,3 +299,74 @@ def test_dashboard_query_count_does_not_grow(db_session):
     assert many == few, f"запросов стало {many} вместо {few}"
     assert len(data["week_events"]) == 10
     assert len([s for s in data["expiring_subs"] if s["member_id"]]) == 10
+
+
+# ── Год: цели на год ─────────────────────────────────────────────────────
+
+def test_year_goals_queries_do_not_grow_with_goals_and_tasks(db_session):
+    """Цели года считаются пачкой: капитал и кредиты — одним проходом
+    истории на все цели, вес — одним запросом замеров, задачи — одним
+    GROUP BY, события — тремя запросами на все. Число запросов не растёт ни
+    с числом целей, ни с числом задач и вхождений в них."""
+    from datetime import date
+
+    from app.application import year_goals as yg
+    from app.infrastructure.db.models import (
+        BodyMetricModel, CalendarEventModel, EventOccurrenceModel, RecurrenceRuleModel,
+        TaskModel, WalletBalance, YearGoalModel,
+    )
+
+    today = today_local()
+    for wid, wtype, bal in ((1, "REGULAR", "1000"), (2, "CREDIT", "-5000")):
+        db_session.add(WalletBalance(
+            wallet_id=wid, account_id=ACCT, title="W", currency="RUB", wallet_type=wtype,
+            balance=Decimal(bal), is_archived=False, created_at=_NOW,
+        ))
+    db_session.add(BodyMetricModel(account_id=ACCT, metric_type="weight", value=Decimal("80"),
+                                   recorded_at=date(today.year, 1, 1)))
+    next_task = iter(range(1, 1000))
+    next_event = iter(range(1, 1000))
+    kinds = ("capital", "credit", "weight", "tasks", "event")
+    targets = {"capital": "5000", "credit": "0", "weight": "75", "event": "50"}
+
+    def add(goals, tasks_per_goal):
+        for i in range(goals):
+            for kind in kinds:
+                event_id = None
+                if kind == "event":
+                    event_id = next(next_event)
+                    db_session.add(RecurrenceRuleModel(
+                        rule_id=event_id, account_id=ACCT, freq="WEEKLY", interval=1,
+                        start_date=date(today.year, 1, 1), by_weekday="MO,TH",
+                    ))
+                    db_session.add(CalendarEventModel(
+                        event_id=event_id, account_id=ACCT, title=f"Тренировка {i}", category_id=1,
+                        repeat_rule_id=event_id,
+                    ))
+                    for d in range(tasks_per_goal):
+                        db_session.add(EventOccurrenceModel(
+                            account_id=ACCT, event_id=event_id, source="rule",
+                            start_date=date(today.year, 1, 1) + timedelta(days=d),
+                        ))
+                g = YearGoalModel(account_id=ACCT, year=today.year, kind=kind, title=f"{kind} {i}",
+                                  target_value=Decimal(targets[kind]) if kind in targets else None,
+                                  event_id=event_id)
+                db_session.add(g)
+                db_session.flush()
+                if kind == "tasks":
+                    for _ in range(tasks_per_goal):
+                        db_session.add(TaskModel(
+                            task_id=next(next_task), account_id=ACCT, title="t", status="ACTIVE",
+                            due_kind="DATE", due_date=today, board_status="backlog",
+                            requires_expense=False, year_goal_id=g.id,
+                        ))
+        db_session.flush()
+
+    add(1, 1)
+    few, _ = _selects(db_session, lambda: yg.compute_goals(db_session, ACCT, today.year))
+    add(4, 6)
+    many, goals = _selects(db_session, lambda: yg.compute_goals(db_session, ACCT, today.year))
+    assert many == few, f"запросов стало {many} вместо {few}"
+    assert len(goals) == 25
+    assert sum(g["tasks_total"] or 0 for g in goals) == 25
+    assert all(g["status"] != "no_data" for g in goals), [g["kind"] for g in goals if g["status"] == "no_data"]

@@ -18,6 +18,7 @@ import {
   BadgePercent,
   ChevronsLeft,
   ChevronsRight,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ export type NavItem = {
 export const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", label: "Дашборд",  href: "/dashboard", icon: LayoutDashboard },
   { id: "plan",   label: "План",     href: "/plan",   icon: ClipboardList },
+  { id: "year",   label: "Год",      href: "/year",   icon: Target        },
   { id: "money",  label: "Деньги",  href: "/money",  icon: Wallet        },
   { id: "quick-add", label: "Быстрый ввод", href: "/quick-add", icon: Zap },
   { id: "budget", label: "Бюджет",  href: "/budget", icon: PieChart      },

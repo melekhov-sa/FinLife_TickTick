@@ -2563,6 +2563,283 @@
     }
    }
   },
+  "/api/v2/year-goals": {
+   "get": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Get Year Goals",
+    "operationId": "get_year_goals_api_v2_year_goals_get",
+    "parameters": [
+     {
+      "name": "year",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Year"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/YearGoalsOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Create Year Goal",
+    "operationId": "create_year_goal_api_v2_year_goals_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/YearGoalCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/YearGoalOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/year-goals/task-goals": {
+   "get": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Get Task Goal Options",
+    "operationId": "get_task_goal_options_api_v2_year_goals_task_goals_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TaskGoalOption"
+         },
+         "type": "array",
+         "title": "Response Get Task Goal Options Api V2 Year Goals Task Goals Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/year-goals/event-options": {
+   "get": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Get Event Goal Options",
+    "operationId": "get_event_goal_options_api_v2_year_goals_event_options_get",
+    "parameters": [
+     {
+      "name": "year",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Year"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EventGoalOption"
+         },
+         "title": "Response Get Event Goal Options Api V2 Year Goals Event Options Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v2/year-goals/{goal_id}": {
+   "get": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Get Year Goal",
+    "operationId": "get_year_goal_api_v2_year_goals__goal_id__get",
+    "parameters": [
+     {
+      "name": "goal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Goal Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/YearGoalDetailOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Update Year Goal",
+    "operationId": "update_year_goal_api_v2_year_goals__goal_id__patch",
+    "parameters": [
+     {
+      "name": "goal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Goal Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/YearGoalUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/YearGoalOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Delete Year Goal",
+    "operationId": "delete_year_goal_api_v2_year_goals__goal_id__delete",
+    "parameters": [
+     {
+      "name": "goal_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Goal Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v2/plan-accuracy/verdict": {
    "get": {
     "tags": [
@@ -14879,6 +15156,17 @@
       ],
       "title": "List Id"
      },
+     "year_goal_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Year Goal Id"
+     },
      "freq": {
       "anyOf": [
        {
@@ -16283,6 +16571,29 @@
      "is_active"
     ],
     "title": "EventDetail"
+   },
+   "EventGoalOption": {
+    "properties": {
+     "event_id": {
+      "type": "integer",
+      "title": "Event Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "max_count": {
+      "type": "integer",
+      "title": "Max Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "event_id",
+     "title",
+     "max_count"
+    ],
+    "title": "EventGoalOption"
    },
    "EventItem": {
     "properties": {
@@ -25029,6 +25340,29 @@
     ],
     "title": "SuggestCategoryResult"
    },
+   "TaskGoalOption": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "year",
+     "title"
+    ],
+    "title": "TaskGoalOption"
+   },
    "TaskItem": {
     "properties": {
      "task_id": {
@@ -27125,6 +27459,17 @@
        }
       ],
       "title": "List Id"
+     },
+     "year_goal_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Year Goal Id"
      }
     },
     "type": "object",
@@ -27884,6 +28229,413 @@
      "progress_pct"
     ],
     "title": "XpLevelOut"
+   },
+   "YearGoalCreate": {
+    "properties": {
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "target_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Value"
+     },
+     "event_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "year",
+     "kind",
+     "title"
+    ],
+    "title": "YearGoalCreate"
+   },
+   "YearGoalDetailOut": {
+    "properties": {
+     "goal": {
+      "$ref": "#/components/schemas/YearGoalOut"
+     },
+     "points": {
+      "items": {
+       "$ref": "#/components/schemas/YearGoalPoint"
+      },
+      "type": "array",
+      "title": "Points"
+     },
+     "plan": {
+      "items": {
+       "$ref": "#/components/schemas/YearGoalPoint"
+      },
+      "type": "array",
+      "title": "Plan"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/YearGoalTask"
+      },
+      "type": "array",
+      "title": "Tasks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "goal",
+     "points",
+     "plan",
+     "tasks"
+    ],
+    "title": "YearGoalDetailOut"
+   },
+   "YearGoalOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "unit": {
+      "type": "string",
+      "title": "Unit"
+     },
+     "target_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Value"
+     },
+     "start_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start Value"
+     },
+     "current_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Value"
+     },
+     "expected_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Value"
+     },
+     "gap": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gap"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "tasks_total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tasks Total"
+     },
+     "tasks_done": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tasks Done"
+     },
+     "tasks_overdue": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tasks Overdue"
+     },
+     "event_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Id"
+     },
+     "event_title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Title"
+     },
+     "event_done": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Done"
+     },
+     "event_skipped": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Skipped"
+     },
+     "event_max": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Event Max"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "year",
+     "kind",
+     "title",
+     "unit",
+     "target_value",
+     "start_value",
+     "current_value",
+     "expected_value",
+     "gap",
+     "progress",
+     "status",
+     "tasks_total",
+     "tasks_done",
+     "tasks_overdue",
+     "event_id",
+     "event_title",
+     "event_done",
+     "event_skipped",
+     "event_max"
+    ],
+    "title": "YearGoalOut"
+   },
+   "YearGoalPoint": {
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "title": "Date"
+     },
+     "value": {
+      "type": "number",
+      "title": "Value"
+     }
+    },
+    "type": "object",
+    "required": [
+     "date",
+     "value"
+    ],
+    "title": "YearGoalPoint"
+   },
+   "YearGoalTask": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
+     },
+     "is_done": {
+      "type": "boolean",
+      "title": "Is Done"
+     },
+     "is_overdue": {
+      "type": "boolean",
+      "title": "Is Overdue"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "due_date",
+     "is_done",
+     "is_overdue"
+    ],
+    "title": "YearGoalTask"
+   },
+   "YearGoalUpdate": {
+    "properties": {
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "target_value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Value"
+     }
+    },
+    "type": "object",
+    "title": "YearGoalUpdate"
+   },
+   "YearGoalsOut": {
+    "properties": {
+     "year": {
+      "type": "integer",
+      "title": "Year"
+     },
+     "phase": {
+      "type": "string",
+      "title": "Phase"
+     },
+     "today": {
+      "type": "string",
+      "format": "date",
+      "title": "Today"
+     },
+     "goals": {
+      "items": {
+       "$ref": "#/components/schemas/YearGoalOut"
+      },
+      "type": "array",
+      "title": "Goals"
+     }
+    },
+    "type": "object",
+    "required": [
+     "year",
+     "phase",
+     "today",
+     "goals"
+    ],
+    "title": "YearGoalsOut"
    },
    "app__api__v2__budget__ReorderItem": {
     "properties": {

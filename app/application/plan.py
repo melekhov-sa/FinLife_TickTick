@@ -232,7 +232,8 @@ def _task_to_item(t: TaskModel, today: date, wc_map: dict, reminders: list | Non
         "category_emoji": _wc_emoji(wc_map, t.category_id),
         "category_title": _wc_title(wc_map, t.category_id),
         "manual_order": t.manual_order,
-        "meta": {"task_id": t.task_id, "category_id": t.category_id, "reminders": _task_reminder_times(t, reminders or [])},
+        "meta": {"task_id": t.task_id, "category_id": t.category_id, "reminders": _task_reminder_times(t, reminders or []),
+                 "list_id": t.list_id, "year_goal_id": t.year_goal_id},
     }
 
 

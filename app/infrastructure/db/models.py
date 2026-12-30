@@ -360,6 +360,12 @@ class TaskModel(Base):
     # Trip container link
     list_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
 
+    # Цель года «задачи» (раздел «Год»): задача входит в большую цель.
+    # Как и list_id — не из событий, а прямо в read model.
+    year_goal_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("year_goals.id", ondelete="SET NULL"), nullable=True, index=True,
+    )
+
     __table_args__ = (
         Index("ix_tasks_project_board", "project_id", "board_status"),
     )
@@ -2185,4 +2191,34 @@ class CapitalGoalModel(Base):
     )
     updated_at: Mapped[DateTime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class YearGoalModel(Base):
+    """Цель на год (раздел «Год»).
+
+    kind: capital — капитал к 31.12; credit — остаток долга по кредитным
+    кошелькам не больше target_value; weight — целевой вес; tasks — большая
+    цель из задач Плана (target_value пусто, задачи ссылаются через
+    tasks.year_goal_id); event — сколько раз пройдёт повторяющееся событие.
+
+    Старт и факт не хранятся: они считаются из истории
+    (app/application/year_goals.py), поэтому цель, заведённая посреди года,
+    всё равно отсчитывается от 1 января.
+    """
+    __tablename__ = "year_goals"
+    __table_args__ = (
+        Index("ix_year_goals_account_year", "account_id", "year"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    account_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    target_value: Mapped[Decimal | None] = mapped_column(Numeric(precision=14, scale=2), nullable=True)
+    # Событие удалят — цель останется и покажет «нет данных», поэтому без FK.
+    event_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[DateTime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
     )

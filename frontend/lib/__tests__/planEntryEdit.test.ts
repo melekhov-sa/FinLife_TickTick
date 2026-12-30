@@ -16,6 +16,7 @@ const initial: EntryForm = {
   dueTime: "",
   categoryId: null,
   listId: null,
+  yearGoalId: null,
   note: "",
 };
 
@@ -58,6 +59,13 @@ describe("entryEdit — что отправит окно записи", () => {
       type: "task",
       body: { title: "Полить фикус", due_date: "2027-01-05", note: "<p>раз в неделю</p>" },
     });
+  });
+
+  it("задача: цель года ставится и снимается", () => {
+    expect(entryEdit("task", initial, { ...initial, yearGoalId: 4 })).toEqual({ type: "task", body: { year_goal_id: 4 } });
+    const linked = { ...initial, yearGoalId: 4 };
+    expect(entryEdit("task", linked, { ...linked, yearGoalId: null })).toEqual({ type: "task", body: { year_goal_id: null } });
+    expect(entryEdit("task_occ", initial, { ...initial, yearGoalId: 4 })).toEqual({ type: "none" });
   });
 
   it("задача: очищенное время уходит как null", () => {

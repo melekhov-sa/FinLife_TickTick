@@ -935,6 +935,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/year-goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Year Goals */
+        get: operations["get_year_goals_api_v2_year_goals_get"];
+        put?: never;
+        /** Create Year Goal */
+        post: operations["create_year_goal_api_v2_year_goals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/year-goals/task-goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Task Goal Options */
+        get: operations["get_task_goal_options_api_v2_year_goals_task_goals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/year-goals/event-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Event Goal Options */
+        get: operations["get_event_goal_options_api_v2_year_goals_event_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/year-goals/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Year Goal */
+        get: operations["get_year_goal_api_v2_year_goals__goal_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Year Goal */
+        delete: operations["delete_year_goal_api_v2_year_goals__goal_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Year Goal */
+        patch: operations["update_year_goal_api_v2_year_goals__goal_id__patch"];
+        trace?: never;
+    };
     "/api/v2/plan-accuracy/verdict": {
         parameters: {
             query?: never;
@@ -4931,6 +5002,8 @@ export interface components {
             suggested_amount?: string | null;
             /** List Id */
             list_id?: number | null;
+            /** Year Goal Id */
+            year_goal_id?: number | null;
             /** Freq */
             freq?: string | null;
             /**
@@ -5373,6 +5446,15 @@ export interface components {
             completion_mode: "end_of_day" | "at_event_end" | "manual";
             /** Is Active */
             is_active: boolean;
+        };
+        /** EventGoalOption */
+        EventGoalOption: {
+            /** Event Id */
+            event_id: number;
+            /** Title */
+            title: string;
+            /** Max Count */
+            max_count: number;
         };
         /** EventItem */
         EventItem: {
@@ -8085,6 +8167,15 @@ export interface components {
              */
             reason: string;
         };
+        /** TaskGoalOption */
+        TaskGoalOption: {
+            /** Id */
+            id: number;
+            /** Year */
+            year: number;
+            /** Title */
+            title: string;
+        };
         /** TaskItem */
         TaskItem: {
             /** Task Id */
@@ -8640,6 +8731,8 @@ export interface components {
             category_id?: number | null;
             /** List Id */
             list_id?: number | null;
+            /** Year Goal Id */
+            year_goal_id?: number | null;
         };
         /** UpdateTaskTemplateRequest */
         UpdateTaskTemplateRequest: {
@@ -8890,6 +8983,116 @@ export interface components {
             xp_needed: number;
             /** Progress Pct */
             progress_pct: number;
+        };
+        /** YearGoalCreate */
+        YearGoalCreate: {
+            /** Year */
+            year: number;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Target Value */
+            target_value?: number | null;
+            /** Event Id */
+            event_id?: number | null;
+        };
+        /** YearGoalDetailOut */
+        YearGoalDetailOut: {
+            goal: components["schemas"]["YearGoalOut"];
+            /** Points */
+            points: components["schemas"]["YearGoalPoint"][];
+            /** Plan */
+            plan: components["schemas"]["YearGoalPoint"][];
+            /** Tasks */
+            tasks: components["schemas"]["YearGoalTask"][];
+        };
+        /** YearGoalOut */
+        YearGoalOut: {
+            /** Id */
+            id: number;
+            /** Year */
+            year: number;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Unit */
+            unit: string;
+            /** Target Value */
+            target_value: number | null;
+            /** Start Value */
+            start_value: number | null;
+            /** Current Value */
+            current_value: number | null;
+            /** Expected Value */
+            expected_value: number | null;
+            /** Gap */
+            gap: number | null;
+            /** Progress */
+            progress: number | null;
+            /** Status */
+            status: string;
+            /** Tasks Total */
+            tasks_total: number | null;
+            /** Tasks Done */
+            tasks_done: number | null;
+            /** Tasks Overdue */
+            tasks_overdue: number | null;
+            /** Event Id */
+            event_id: number | null;
+            /** Event Title */
+            event_title: string | null;
+            /** Event Done */
+            event_done: number | null;
+            /** Event Skipped */
+            event_skipped: number | null;
+            /** Event Max */
+            event_max: number | null;
+        };
+        /** YearGoalPoint */
+        YearGoalPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+        };
+        /** YearGoalTask */
+        YearGoalTask: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Is Done */
+            is_done: boolean;
+            /** Is Overdue */
+            is_overdue: boolean;
+        };
+        /** YearGoalUpdate */
+        YearGoalUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Target Value */
+            target_value?: number | null;
+        };
+        /** YearGoalsOut */
+        YearGoalsOut: {
+            /** Year */
+            year: number;
+            /** Phase */
+            phase: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /** Goals */
+            goals: components["schemas"]["YearGoalOut"][];
         };
         /** ReorderItem */
         app__api__v2__budget__ReorderItem: {
@@ -10875,6 +11078,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CapitalPoint"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_year_goals_api_v2_year_goals_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearGoalsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_year_goal_api_v2_year_goals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearGoalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearGoalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_goal_options_api_v2_year_goals_task_goals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskGoalOption"][];
+                };
+            };
+        };
+    };
+    get_event_goal_options_api_v2_year_goals_event_options_get: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventGoalOption"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_year_goal_api_v2_year_goals__goal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearGoalDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_year_goal_api_v2_year_goals__goal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_year_goal_api_v2_year_goals__goal_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearGoalUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearGoalOut"];
                 };
             };
             /** @description Validation Error */
