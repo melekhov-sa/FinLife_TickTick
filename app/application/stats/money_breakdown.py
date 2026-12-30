@@ -46,6 +46,10 @@ from app.utils.clock import local_date, local_date_of, local_midnight
 
 MAX_ROWS = 300
 
+# «Итог — сумма строк» (по умолчанию). None — итога нет: у операций карты
+# вперемешку покупки и погашения, их сумма ничего не значит.
+_SUM = object()
+
 
 class BreakdownError(ValueError):
     """Непонятный запрос расшифровки — 400 с текстом."""
@@ -106,13 +110,13 @@ def money_breakdown(
     def budget_link(**kw) -> dict:
         return {"date_from": period.start, "date_to": period.to, "budget_dates": True, **kw}
 
-    def result(title: str, rows: list[dict], total: float | None = None, link: dict | None = None) -> dict:
+    def result(title: str, rows: list[dict], total=_SUM, link: dict | None = None) -> dict:
+        if total is _SUM:
+            total = sum(r["amount"] or 0 for r in rows)
         return {
             "title": title,
             "subtitle": period.label,
-            "total": round(total, 2) if total is not None else (
-                round(sum(r["amount"] or 0 for r in rows), 2) if rows else 0.0
-            ),
+            "total": round(total, 2) if total is not None else None,
             "count": len(rows),
             "truncated": len(rows) > MAX_ROWS,
             "rows": rows[:MAX_ROWS],
@@ -157,7 +161,7 @@ def money_breakdown(
         rows = op_rows(ops(TransactionFeed.operation_type.in_(types), BUDGET_DAY >= a, BUDGET_DAY <= b))
         net = sum((r["amount"] if r["operation_type"] == "INCOME" else -r["amount"]) for r in rows)
         title = f"{a.strftime('%d.%m')} – {b.strftime('%d.%m.%Y')}" if a != b else a.strftime("%d.%m.%Y")
-        return result(title, rows, total=net if len(types) == 2 else None, link={
+        return result(title, rows, total=net if len(types) == 2 else _SUM, link={
             "date_from": a, "date_to": b, "budget_dates": True,
             "operation_type": types[0] if len(types) == 1 else None,
         })

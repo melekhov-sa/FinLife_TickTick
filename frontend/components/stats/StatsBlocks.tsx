@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, Info, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { changeTone, pctChange, type Tone } from "@/lib/stats";
 import type { Insight } from "@/hooks/useStats";
@@ -79,18 +79,33 @@ export function StatTile({
 
 const TONE_ICON = { good: TrendingUp, bad: TrendingDown, neutral: Info } as const;
 
-/** «Главное» — короткие наблюдения от сервера. */
-export function InsightsCard({ items, empty }: { items: Insight[]; empty: string }) {
+/**
+ * «Главное» — короткие наблюдения от сервера. limit — сколько видно сразу,
+ * остальные — по кнопке «Все наблюдения» (СТ-05).
+ */
+export function InsightsCard({
+  items,
+  empty,
+  title = "Главное",
+  limit,
+}: {
+  items: Insight[];
+  empty: string;
+  title?: string;
+  limit?: number;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = limit && !all ? items.slice(0, limit) : items;
   return (
     <section className="dash-card p-3.5 md:p-5">
       <h2 className="text-[14px] md:text-[15px] font-semibold mb-2.5" style={{ color: "var(--t-primary)", letterSpacing: "-0.01em" }}>
-        Главное
+        {title}
       </h2>
       {items.length === 0 ? (
         <p className="text-[13px]" style={{ color: "var(--t-faint)" }}>{empty}</p>
       ) : (
         <ul className="space-y-2">
-          {items.map((it) => {
+          {shown.map((it) => {
             const Icon = TONE_ICON[it.tone];
             return (
               <li key={it.text} className="flex items-start gap-2 text-[13px] leading-snug" style={{ color: "var(--t-secondary)" }}>
@@ -110,6 +125,16 @@ export function InsightsCard({ items, empty }: { items: Insight[]; empty: string
             );
           })}
         </ul>
+      )}
+      {limit !== undefined && items.length > limit && (
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          className="mt-3 text-[12.5px] font-medium"
+          style={{ color: "var(--app-accent)" }}
+        >
+          {all ? "Свернуть" : `Все наблюдения (${items.length})`}
+        </button>
       )}
     </section>
   );
@@ -136,22 +161,25 @@ export function changeChip(
 
 // ── Легенда графика (без recharts: её грузит и главная) ────────────────────
 
-/** line — значок-линия (серия-линия рядом со столбиками), dashed — пунктир (линия цели). */
-export function Legend({ items }: { items: { label: string; color: string; line?: boolean; dashed?: boolean }[] }) {
+/**
+ * line — значок-линия (серия-линия рядом со столбиками), dashed — пунктир
+ * (линия цели), dotted — точки (средний темп).
+ */
+export function Legend({ items }: { items: { label: string; color: string; line?: boolean; dashed?: boolean; dotted?: boolean }[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1" style={{ fontSize: 11.5, color: "var(--t-muted)" }}>
       {items.map((it) => {
-        const asLine = it.line || it.dashed;
+        const asLine = it.line || it.dashed || it.dotted;
         return (
           <span key={it.label} className="inline-flex items-center gap-1.5">
             <span
               aria-hidden
               style={{
-                width: it.dashed ? 14 : 12,
+                width: it.dashed || it.dotted ? 14 : 12,
                 height: asLine ? 0 : 8,
                 borderRadius: asLine ? 0 : 2,
                 background: asLine ? "transparent" : it.color,
-                borderTop: asLine ? `2px ${it.dashed ? "dashed" : "solid"} ${it.color}` : undefined,
+                borderTop: asLine ? `2px ${it.dashed ? "dashed" : it.dotted ? "dotted" : "solid"} ${it.color}` : undefined,
                 display: "inline-block",
               }}
             />

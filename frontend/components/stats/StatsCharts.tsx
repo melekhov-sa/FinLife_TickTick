@@ -37,7 +37,7 @@ import {
 } from "@/lib/stats";
 
 /** Подписи оси: короткие рубли подбирают точность, чтобы деления не слились. */
-function axisText(ticks: number[], axisFormat: ((v: number) => string) | undefined, format: (v: number) => string) {
+export function axisText(ticks: number[], axisFormat: ((v: number) => string) | undefined, format: (v: number) => string) {
   if (axisFormat === formatRubShort) return rubAxisFormatter(ticks);
   return axisFormat ?? format;
 }
@@ -46,18 +46,18 @@ export const SERIES_MAIN = CHART_PALETTE[0];
 /** Прошлый период и фон — нейтральный серый. */
 export const SERIES_PREV = "var(--t-faint)";
 
-const GRID = { stroke: "var(--app-border)", strokeOpacity: 0.7 } as const;
-const AXIS_TICK = { ...CHART_AXIS, fontSize: 10.5 } as const;
+export const GRID = { stroke: "var(--app-border)", strokeOpacity: 0.7 } as const;
+export const AXIS_TICK = { ...CHART_AXIS, fontSize: 10.5 } as const;
 
 // ── Подсказка ────────────────────────────────────────────────────────────────
 
-interface TipRow {
+export interface TipRow {
   label: string;
   value: string;
   color?: string;
 }
 
-function TipBox({ title, rows }: { title: ReactNode; rows: TipRow[] }) {
+export function TipBox({ title, rows }: { title: ReactNode; rows: TipRow[] }) {
   return (
     <div style={{ ...CHART_TOOLTIP_STYLE, minWidth: 120 }}>
       <div style={{ fontSize: 11, fontWeight: 600, color: "var(--t-muted)", marginBottom: 4 }}>{title}</div>
@@ -309,9 +309,10 @@ export function CapitalChart({
   const fillSplit = showGoal ? splitOffset(max, min, goal) : null;
   const fillColor = lineSolid ? stroke : SERIES_MAIN;
   const ext = extremes ? extremeIndexes(values) : null;
+  // С подписями максимума и минимума — место сверху, иначе сумма у вершины обрезается.
   const margin = compact
     ? ext ? { top: 18, right: 2, left: 2, bottom: 18 } : { top: 4, right: 2, left: 2, bottom: 2 }
-    : { top: 8, right: 8, left: 0, bottom: 0 };
+    : { top: ext ? 20 : 8, right: 8, left: 0, bottom: 0 };
 
   return (
     <div style={{ height }}>

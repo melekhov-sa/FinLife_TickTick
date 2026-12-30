@@ -236,6 +236,8 @@ def _query_samples(ids: Ids, q: str) -> dict:
         "year": today.year, "month": today.month, "category_id": ids["category"],
         "kind": "EXPENSE", "goal_id": ids["goal"], "q": q, "media_type": "book",
         "kp_id": 1, "token": "x" * 32,
+        # Показатель расшифровки «Денег» в Статистике.
+        "metric": "expense",
         # Период клетки бюджета: [start, end).
         "start": month_start.isoformat(), "end": next_month.isoformat(),
     }

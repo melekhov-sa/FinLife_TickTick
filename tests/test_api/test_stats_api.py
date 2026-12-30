@@ -458,6 +458,24 @@ class TestMoneyBreakdown:
         reg = _breakdown(client, "structure", key="regular").json()
         assert [(r["title"], r["amount"]) for r in reg["rows"]] == [("Карта", 100_000)]
 
+    def test_bucket_of_one_type_sums_it(self, client, money):
+        body = _breakdown(client, "bucket", key="2026-12-01:2026-12-10", kind="EXPENSE").json()
+        assert body["total"] == 1_500 and body["link"]["operation_type"] == "EXPENSE"
+
+    def test_credit_card_operations_have_no_total(self, client, db_session, money):
+        # У карты вперемешку покупки и погашения: их сумма ничего не значит.
+        db_session.add(WalletBalance(
+            wallet_id=5, account_id=ACCT, title="Кредитка", currency="RUB", wallet_type="CREDIT",
+            balance=Decimal("-4000"), is_archived=False, created_at=_at(date(2026, 1, 1)),
+        ))
+        _op(db_session, "EXPENSE", 5_000, date(2026, 12, 3), 10, wallet_id=5)
+        _op(db_session, "TRANSFER", 1_000, date(2026, 12, 8), wallet_id=None, from_wallet_id=1, to_wallet_id=5)
+        db_session.flush()
+        body = _breakdown(client, "credit", key=5).json()
+        assert body["count"] == 2 and body["total"] is None
+        cards = _breakdown(client, "credit").json()
+        assert cards["total"] == 4_000
+
     def test_bad_requests_are_400(self, client, money):
         assert _breakdown(client, "nonsense").status_code == 400
         assert _breakdown(client, "day", key="вчера").status_code == 400
