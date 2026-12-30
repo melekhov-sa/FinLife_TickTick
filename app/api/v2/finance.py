@@ -16,7 +16,13 @@ from sqlalchemy.orm import Session
 from app.infrastructure.db.session import get_db
 from app.api.v2.deps import get_user_id
 from app.api.v2.ownership import own_fin_category, own_list
-from app.infrastructure.db.models import WalletBalance, CategoryInfo, TransactionFeed, MandatoryCategory
+from app.infrastructure.db.models import (
+    CategoryInfo,
+    MandatoryCategory,
+    RegularCategory,
+    TransactionFeed,
+    WalletBalance,
+)
 from app.application.budget_day import BUDGET_DAY
 from app.application.budget_matrix import HALF_DEFAULTS
 from app.application.category_suggest import rank_categories
@@ -178,6 +184,8 @@ class FinCategoryItemFull(BaseModel):
     is_archived: bool = False
     is_system: bool = False
     is_mandatory: bool = False
+    # Регулярный платёж: статья попадает в «Регулярные платежи» Статистики.
+    is_regular: bool = False
     color: str | None = None
     emoji: str | None = None
     # Бюджет по половинам: куда по умолчанию идёт план статьи.
@@ -286,6 +294,10 @@ def list_fin_categories(
         r[0] for r in db.query(MandatoryCategory.category_id)
         .filter(MandatoryCategory.account_id == user_id).all()
     }
+    regular_ids = {
+        r[0] for r in db.query(RegularCategory.category_id)
+        .filter(RegularCategory.account_id == user_id).all()
+    }
 
     return [
         FinCategoryItemFull(
@@ -299,6 +311,7 @@ def list_fin_categories(
             is_archived=c.is_archived,
             is_system=c.is_system,
             is_mandatory=c.category_id in mandatory_ids,
+            is_regular=c.category_id in regular_ids,
             half_default=c.half_default if c.half_default in HALF_DEFAULTS else None,
         )
         for c in cats
@@ -336,6 +349,41 @@ def set_category_mandatory(
         db.delete(existing)
     db.commit()
     return {"ok": True, "is_mandatory": body.value}
+
+
+class SetRegularOut(BaseModel):
+    ok: bool
+    is_regular: bool
+
+
+@router.post("/fin-categories/{category_id}/regular", response_model=SetRegularOut)
+def set_category_regular(
+    category_id: int,
+    body: SetMandatoryRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Отметить статью расходов регулярным платежом или снять отметку."""
+    user_id = get_user_id(request, db)
+    cat = db.query(CategoryInfo).filter(
+        CategoryInfo.category_id == category_id,
+        CategoryInfo.account_id == user_id,
+    ).first()
+    if not cat:
+        raise HTTPException(404, "Категория не найдена")
+    if body.value and cat.category_type != "EXPENSE":
+        raise HTTPException(400, "Регулярным платежом может быть только статья расходов")
+
+    existing = db.query(RegularCategory).filter(
+        RegularCategory.account_id == user_id,
+        RegularCategory.category_id == category_id,
+    ).first()
+    if body.value and not existing:
+        db.add(RegularCategory(account_id=user_id, category_id=category_id))
+    elif not body.value and existing:
+        db.delete(existing)
+    db.commit()
+    return SetRegularOut(ok=True, is_regular=body.value)
 
 
 class CreateFinCategoryRequest(BaseModel):

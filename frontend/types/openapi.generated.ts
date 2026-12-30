@@ -1773,6 +1773,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/fin-categories/{category_id}/regular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Category Regular
+         * @description Отметить статью расходов регулярным платежом или снять отметку.
+         */
+        post: operations["set_category_regular_api_v2_fin_categories__category_id__regular_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/fin-categories/{category_id}": {
         parameters: {
             query?: never;
@@ -5757,6 +5777,11 @@ export interface components {
              * @default false
              */
             is_mandatory: boolean;
+            /**
+             * Is Regular
+             * @default false
+             */
+            is_regular: boolean;
             /** Color */
             color: string | null;
             /** Emoji */
@@ -5770,6 +5795,16 @@ export interface components {
             regular_total: number;
             /** Credit Total */
             credit_total: number;
+            /**
+             * Credit Debt
+             * @default 0
+             */
+            credit_debt: number;
+            /**
+             * Credit Overpay
+             * @default 0
+             */
+            credit_overpay: number;
             /** Savings Total */
             savings_total: number;
             /** Collection Total */
@@ -7925,6 +7960,13 @@ export interface components {
         SetMandatoryRequest: {
             /** Value */
             value: boolean;
+        };
+        /** SetRegularOut */
+        SetRegularOut: {
+            /** Ok */
+            ok: boolean;
+            /** Is Regular */
+            is_regular: boolean;
         };
         /** SettingsIn */
         SettingsIn: {
@@ -13126,6 +13168,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_category_regular_api_v2_fin_categories__category_id__regular_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMandatoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetRegularOut"];
                 };
             };
             /** @description Validation Error */

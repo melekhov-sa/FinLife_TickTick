@@ -385,7 +385,7 @@ class TestCreditGoal:
         _goal(db, "credit", target=50_000, year=YEAR - 1)
         assert _goals(client, YEAR - 1)["goals"][0]["status"] == "reached"
 
-    def test_only_credit_wallets_archived_zero_kept(self, db):
+    def test_only_credit_wallets_archived_count_in_the_past(self, db):
         _wallet(db, 1, 500_000)                                          # обычный — не долг
         _wallet(db, 5, -100_000, wtype="CREDIT")
         _wallet(db, 6, 0, wtype="CREDIT", archived=True)                 # выплачен и в архиве
@@ -393,8 +393,10 @@ class TestCreditGoal:
         _pay(db, 1, 80_000, date(YEAR, 1, 1), to_wallet=6)
         anchor = yg.year_anchor(YEAR)
         debt = credit_debt_on_days(db, ACCT, [anchor, TODAY], TODAY)
+        # Сегодня архивных нет, как на главной; в прошлом они считаются до
+        # дня архивации (здесь события архивации нет — всё прошлое).
         assert debt[TODAY] == Decimal("100000")
-        assert debt[anchor] == Decimal("180000")
+        assert debt[anchor] == Decimal("190000")
 
     def test_overpaid_card_does_not_reduce_debt(self, db):
         _wallet(db, 5, -100_000, wtype="CREDIT")

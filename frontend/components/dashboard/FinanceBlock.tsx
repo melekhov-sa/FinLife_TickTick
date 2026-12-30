@@ -52,13 +52,22 @@ export function FinanceBlock({ finState }: Props) {
               </span>
             </div>
 
-            {/* Credit */}
+            {/* Кредиты — долг по картам; переплата по карте — отдельной
+                строкой, она в активах и долг по другой карте не гасит. */}
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[12px] md:text-[13px]" style={{ color: "var(--t-muted)" }}>Кредиты</span>
               <span className="text-[13px] md:text-[14px] font-semibold tabular-nums money-expense">
-                <CountUp value={finState.credit_total} /> ₽
+                <CountUp value={finState.credit_debt ? -finState.credit_debt : 0} /> ₽
               </span>
             </div>
+            {(finState.credit_overpay ?? 0) > 0 && (
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[12px] md:text-[13px]" style={{ color: "var(--t-muted)" }}>Переплата по кредиткам</span>
+                <span className="text-[13px] md:text-[14px] font-semibold tabular-nums money-income">
+                  <CountUp value={finState.credit_overpay ?? 0} /> ₽
+                </span>
+              </div>
+            )}
 
             {/* Личные долги — только ненулевые */}
             {debtLent > 0 && (

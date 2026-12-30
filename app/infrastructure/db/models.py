@@ -1927,6 +1927,20 @@ class MandatoryCategory(Base):
     category_id: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class RegularCategory(Base):
+    """Статьи расходов, которые пользователь отметил регулярными платежами
+    (Статистика → «Регулярные платежи»). Отдельная таблица, как у
+    обязательных: отметка переживает пересборку read-модели статей."""
+    __tablename__ = "regular_categories"
+    __table_args__ = (
+        UniqueConstraint("account_id", "category_id", name="uq_regular_category"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    category_id: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 # ── AI operations assistant (quick input) ────────────────────────────────────
 
 class MerchantRule(Base):

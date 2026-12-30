@@ -843,6 +843,31 @@ class TestAssetsAndLiabilities:
         assert r["financial_result"] == -4691
         assert r["assets_total"] - r["liabilities_total"] == r["financial_result"]
 
+    def test_credit_debt_is_counted_per_card(self, db_session):
+        """Переплата по одной кредитке не гасит долг по другой: долг — сумма
+        минусов по картам, переплата — отдельный актив."""
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="10000")
+        _add_wallet(db_session, 2, wallet_type="CREDIT",  balance="-50000")
+        _add_wallet(db_session, 3, wallet_type="CREDIT",  balance="3000")
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["credit_debt"] == 50000
+        assert r["credit_overpay"] == 3000
+        assert r["liabilities_total"] == 50000
+        assert r["assets_total"] == 10000 + 3000
+        assert r["financial_result"] == 10000 - 50000 + 3000
+
+    def test_overpaid_cards_raise_the_result(self, db_session):
+        """Все кредитки в плюсе: раньше плюс уходил в пассивы и итог падал."""
+        _add_wallet(db_session, 1, wallet_type="REGULAR", balance="10000")
+        _add_wallet(db_session, 2, wallet_type="CREDIT",  balance="2000")
+
+        r = DashboardService(db_session).get_fin_state_summary(ACCOUNT, TODAY)
+        assert r["credit_debt"] == 0
+        assert r["liabilities_total"] == 0
+        assert r["assets_total"] == 12000
+        assert r["financial_result"] == 12000
+
     def test_only_the_unpaid_part_counts(self, db_session):
         _add_wallet(db_session, 1, wallet_type="REGULAR", balance="0")
         _add_debt(db_session, 1, "LENT", "25000", paid="20000")

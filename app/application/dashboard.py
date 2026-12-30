@@ -814,10 +814,19 @@ class DashboardService:
         # результатом ровно на 15 000.
         debt_lent, debt_borrowed = self._debt_totals_rub(account_id)
 
+        # Кредитки — по каждой карте: долг — сумма минусов, переплата
+        # (карта в плюсе) — актив. Раньше в пассивы шёл модуль суммы всех
+        # кредиток: переплата по одной карте гасила долг по другой, а если
+        # все карты были в плюсе, плюс уходил в пассивы и итог падал.
+        credits = [Decimal(str(w.balance)) for w in wallets if w.wallet_type == "CREDIT"]
+        credit_debt = int(sum((-b for b in credits if b < 0), Decimal(0)))
+        credit_overpay = int(sum((b for b in credits if b > 0), Decimal(0)))
+
         assets_total = (
             regular_total + savings_total + collection_value + debt_lent
+            + credit_overpay
         )
-        liabilities_total = abs(credit_total) + debt_borrowed
+        liabilities_total = credit_debt + debt_borrowed
         financial_result = assets_total - liabilities_total
 
         # ── Debt load ──
@@ -847,6 +856,8 @@ class DashboardService:
         return {
             "regular_total":    regular_total,
             "credit_total":     credit_total,
+            "credit_debt":      credit_debt,
+            "credit_overpay":   credit_overpay,
             "savings_total":    savings_total,
             "collection_total": collection_total,
             "collection_value": collection_value,

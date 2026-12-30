@@ -1,44 +1,49 @@
-"""История чистого капитала по дням.
+"""История чистого капитала и его состава по дням.
 
 Чистый капитал — тот же «Фин. результат», что на дашборде
 (DashboardService.get_fin_state_summary): рублёвые кошельки (обычные,
-накопительные, кредитные со знаком минус), оценка коллекции, «мне должны»
-минус «я должен».
+накопительные; кредитки — долг по каждой карте в пассивах, переплата в
+активах), оценка коллекции, «мне должны» минус «я должен».
 
-Снимков капитала по дням в базе нет, поэтому прошлое восстанавливается
-от сегодняшней цифры назад:
+Снимков по дням в базе нет, поэтому прошлое восстанавливается:
 
-    капитал(день) = сейчас − всё, что изменило капитал после конца этого дня
+  • кошельки — от сегодняшних остатков назад по операциям, каждый отдельно.
+    В прошлом считаются и архивные кошельки — до дня, когда их убрали в
+    архив: раньше деньги, лежавшие на таком кошельке, выпадали из прошлого
+    капитала. С дня архивации кошелёк не считается, как и на главной;
+  • долги — по датам открытия, платежей и закрытия;
+  • коллекция — предмет входит с даты покупки (если её нет — с даты, когда
+    его завели); стоит последнюю оценку из истории не позже дня, до первой
+    оценки — цену покупки.
 
-Что меняет капитал:
-  • операции по тем же кошелькам, что входят в сегодняшнюю цифру
-    (перевод между двумя такими кошельками капитал не меняет — плюс и минус
-    сокращаются);
-  • долги: открытие, платежи, закрытие — по их датам;
-  • коллекция: предмет входит с даты покупки (если она не указана — с даты,
-    когда его завели) по сегодняшней оценке.
+Сегодня — ровно цифры дашборда. Если оценку коллекции поменяли без записи в
+историю (правкой предмета), прошлое этого не знает, и разница видна как
+изменение сегодняшнего дня.
 
-Так история сходится с дашбордом день в день: значение на сегодня — ровно
-сегодняшний «Фин. результат», а не отдельный расчёт, который мог бы
-разойтись с ним на копейки.
+Начало учёта — день самой ранней операции или создания первого кошелька
+(accounting_start): Статистика раньше него капитал не показывает. Здесь дни
+до него не отбрасываются — карточка цели капитала спрашивает любые дни.
 
-Всё считается тремя-четырьмя запросами независимо от числа дней.
+Всё считается несколькими запросами независимо от числа дней.
 """
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import date, timedelta
-from itertools import accumulate
 from decimal import Decimal
+from itertools import accumulate
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.infrastructure.db.models import (
     CollectionItem,
+    CollectionPriceHistory,
     DebtModel,
     DebtPaymentModel,
+    EventLog,
     TransactionFeed,
     WalletBalance,
 )
@@ -53,6 +58,22 @@ def current_capital(db: Session, account_id: int, today: date | None = None) -> 
 
     state = DashboardService(db).get_fin_state_summary(account_id, today or today_local())
     return Decimal(str(state["financial_result"]))
+
+
+def accounting_start(db: Session, account_id: int) -> date | None:
+    """Начало учёта: день самой ранней операции или создания первого кошелька."""
+    first_op = (
+        db.query(func.min(TransactionFeed.occurred_at))
+        .filter(TransactionFeed.account_id == account_id)
+        .scalar()
+    )
+    first_wallet = (
+        db.query(func.min(WalletBalance.created_at))
+        .filter(WalletBalance.account_id == account_id)
+        .scalar()
+    )
+    days = [local_date_of(as_utc(x)) for x in (first_op, first_wallet) if x is not None]
+    return min(days) if days else None
 
 
 def _wallet_delta(op: TransactionFeed, wallet_ids: set[int]) -> Decimal:
@@ -73,13 +94,11 @@ def _wallet_delta(op: TransactionFeed, wallet_ids: set[int]) -> Decimal:
 
 
 class _Debts:
-    """Чистый долг (мне должны − я должен) на начало любого дня.
+    """Долги людям и от людей на начало любого дня.
 
-    Спрашивают его для ~90 дней подряд (цель капитала), поэтому всё, что не
+    Спрашивают их для ~90 дней подряд (цель капитала), поэтому всё, что не
     зависит от дня, готовится один раз: день закрытия, накопленные суммы
-    платежей по датам. Раньше на каждый день заново складывались все платежи
-    каждого долга и пересчитывался день закрытия — на десятках долгов это
-    были секунды на сервере.
+    платежей по датам.
     """
 
     def __init__(self, db: Session, account_id: int):
@@ -96,11 +115,12 @@ class _Debts:
             ).all():
                 payments.setdefault(pay.debt_id, []).append(pay)
 
-        # (открыт, день закрытия, сумма, знак, даты платежей, накопленные суммы)
-        self._items: list[tuple[date, date | None, Decimal, int, list[date], list[Decimal]]] = []
+        # (id, открыт, день закрытия, сумма, знак, даты платежей, накопленные суммы)
+        self._items: list[tuple[int, date, date | None, Decimal, int, list[date], list[Decimal]]] = []
         for d in debts:
             pays = sorted(payments.get(d.debt_id, ()), key=lambda p: p.paid_date)
             self._items.append((
+                d.debt_id,
                 d.opened_date,
                 # Закрытый (прощённый) долг после закрытия не считается
                 local_date_of(d.closed_at) if d.closed_at is not None else None,
@@ -110,151 +130,169 @@ class _Debts:
                 list(accumulate((Decimal(str(p.amount)) for p in pays), initial=ZERO)),
             ))
 
-    def net_before(self, day: date) -> Decimal:
-        """Мне должны − я должен на начало дня `day` (всё, что было до него)."""
-        net = ZERO
-        for opened, closed, amount, sign, pay_dates, paid_upto in self._items:
+    def open_before(self, day: date) -> list[tuple[int, int, Decimal]]:
+        """(id долга, знак, остаток) по долгам, открытым на начало дня `day`."""
+        out = []
+        for debt_id, opened, closed, amount, sign, pay_dates, paid_upto in self._items:
             if opened >= day:
                 continue
             if closed is not None and closed < day:
                 continue
             # Платежи строго до дня: их число — позиция дня среди дат.
             remaining = amount - paid_upto[bisect_left(pay_dates, day)]
-            if remaining <= 0:
-                continue
-            net += remaining * sign
-        return net
+            if remaining > 0:
+                out.append((debt_id, sign, remaining))
+        return out
+
+    def split_before(self, day: date) -> tuple[Decimal, Decimal]:
+        """(мне должны, я должен) на начало дня `day`."""
+        lent = borrowed = ZERO
+        for _, sign, remaining in self.open_before(day):
+            if sign > 0:
+                lent += remaining
+            else:
+                borrowed += remaining
+        return lent, borrowed
+
+    def net_before(self, day: date) -> Decimal:
+        """Мне должны − я должен на начало дня `day` (всё, что было до него)."""
+        lent, borrowed = self.split_before(day)
+        return lent - borrowed
 
 
 class _Collection:
-    """Оценка коллекции на начало любого дня."""
+    """Оценка коллекции на конец любого дня — по истории оценок."""
 
     def __init__(self, db: Session, account_id: int):
-        value = func.coalesce(
-            func.nullif(CollectionItem.current_value, 0),
-            CollectionItem.acquisition_price,
-        )
-        self.items: list[tuple[date, Decimal]] = []
-        for acquired, created, val in db.query(
-            CollectionItem.acquisition_date, CollectionItem.created_at, value,
+        history: dict[int, list[tuple[date, Decimal]]] = {}
+        for item_id, valued_at, value in db.query(
+            CollectionPriceHistory.item_id,
+            CollectionPriceHistory.valued_at,
+            CollectionPriceHistory.value,
+        ).filter(CollectionPriceHistory.account_id == account_id).all():
+            history.setdefault(item_id, []).append((valued_at, Decimal(str(value or 0))))
+
+        # (id, с какого дня, цена покупки, сегодняшняя оценка, даты оценок, оценки)
+        self.items: list[tuple[int, date, Decimal, Decimal, list[date], list[Decimal]]] = []
+        self.names: dict[int, str] = {}
+        for item_id, name, acquired, created, price, current in db.query(
+            CollectionItem.id, CollectionItem.name, CollectionItem.acquisition_date,
+            CollectionItem.created_at, CollectionItem.acquisition_price,
+            CollectionItem.current_value,
         ).filter(CollectionItem.account_id == account_id).all():
             since = acquired or (local_date_of(created) if created else date.min)
-            self.items.append((since, Decimal(str(val or 0))))
-        self.total = sum((v for _, v in self.items), ZERO)
+            marks = sorted(history.get(item_id, ()), key=lambda x: x[0])
+            self.items.append((
+                item_id, since, Decimal(str(price or 0)), Decimal(str(current or 0)),
+                [d for d, _ in marks], [v for _, v in marks],
+            ))
+            self.names[item_id] = name or ""
 
-    def before(self, day: date) -> Decimal:
-        return sum((v for since, v in self.items if since < day), ZERO)
+    def item_values_now(self) -> dict[int, Decimal]:
+        """Сегодняшняя стоимость предметов — как на дашборде: оценка, а без
+        неё цена покупки."""
+        return {
+            item_id: (current if current > 0 else price)
+            for item_id, _, price, current, _, _ in self.items
+        }
+
+    def item_values_on(self, day: date) -> dict[int, Decimal]:
+        """Стоимость каждого предмета на конец прошлого дня `day`."""
+        out: dict[int, Decimal] = {}
+        for item_id, since, price, current, dates, values in self.items:
+            if since > day:
+                continue
+            k = bisect_right(dates, day)
+            value = values[k - 1] if k else ZERO
+            if value <= 0:
+                # До первой оценки — цена покупки; нет и её — сегодняшняя оценка.
+                value = price if price > 0 else current
+            out[item_id] = value
+        return out
 
 
-def capital_on_days(
+def _archive_days(db: Session, account_id: int, archived_ids: set[int]) -> dict[int, date]:
+    """День последней архивации каждого из архивных кошельков."""
+    if not archived_ids:
+        return {}
+    out: dict[int, date] = {}
+    for occurred_at, payload in db.query(EventLog.occurred_at, EventLog.payload_json).filter(
+        EventLog.account_id == account_id,
+        EventLog.event_type == "wallet_archived",
+    ).order_by(EventLog.occurred_at, EventLog.id).all():
+        wid = (payload or {}).get("wallet_id")
+        if wid in archived_ids:
+            out[wid] = local_date_of(as_utc(occurred_at))
+    return out
+
+
+@dataclass
+class CapitalParts:
+    """Состав капитала на конец дня (рубли)."""
+
+    regular: Decimal = ZERO
+    savings: Decimal = ZERO
+    credit_debt: Decimal = ZERO       # сумма минусов по кредиткам, ≥ 0
+    credit_overpay: Decimal = ZERO    # сумма плюсов по кредиткам, ≥ 0
+    collection: Decimal = ZERO
+    lent: Decimal = ZERO              # мне должны
+    borrowed: Decimal = ZERO          # я должен
+    # Остатки кошельков, которые в этот день входят в капитал.
+    wallets: dict[int, Decimal] = field(default_factory=dict)
+    # Остатки долгов: id → (знак, остаток); стоимость предметов коллекции.
+    debts: dict[int, tuple[int, Decimal]] = field(default_factory=dict)
+    items: dict[int, Decimal] = field(default_factory=dict)
+
+    @property
+    def assets(self) -> Decimal:
+        return self.regular + self.savings + self.credit_overpay + self.collection + self.lent
+
+    @property
+    def liabilities(self) -> Decimal:
+        return self.credit_debt + self.borrowed
+
+    @property
+    def net(self) -> Decimal:
+        return self.assets - self.liabilities
+
+
+@dataclass
+class WalletInfo:
+    wallet_id: int
+    title: str
+    wallet_type: str
+    is_archived: bool
+
+
+def capital_parts_on_days(
     db: Session, account_id: int, days: Iterable[date], today: date | None = None,
-) -> dict[date, Decimal]:
-    """Капитал на конец каждого из дней. Будущие дни пропускаются.
+) -> tuple[dict[date, CapitalParts], dict[int, WalletInfo], dict[int, str]]:
+    """Состав капитала на конец каждого из дней. Будущие дни пропускаются.
 
-    Значение на сегодня — текущий «Фин. результат».
+    Возвращает (день → состав, кошельки, названия предметов коллекции).
+    На сегодня суммы — ровно цифры дашборда.
     """
     today = today or today_local()
     wanted = sorted({d for d in days if d <= today})
-    if not wanted:
-        return {}
 
-    now = current_capital(db, account_id, today)
-    result: dict[date, Decimal] = {}
-    if wanted[-1] == today:
-        result[today] = now
-    past = [d for d in wanted if d < today]
-    if not past:
-        return result
-
-    # Кошельки — те же, что в сегодняшней цифре дашборда.
-    wallet_ids = {
-        w.wallet_id for w in db.query(WalletBalance).filter(
-            WalletBalance.account_id == account_id,
-            WalletBalance.is_archived == False,  # noqa: E712
-            WalletBalance.currency == "RUB",
-            WalletBalance.wallet_type != "COLLECTION",
-        ).all()
+    wallets = db.query(WalletBalance).filter(
+        WalletBalance.account_id == account_id,
+        WalletBalance.currency == "RUB",
+        WalletBalance.wallet_type != "COLLECTION",
+    ).all()
+    info = {
+        w.wallet_id: WalletInfo(w.wallet_id, w.title, w.wallet_type, bool(w.is_archived))
+        for w in wallets
     }
-    ops: list[TransactionFeed] = []
-    if wallet_ids:
-        ops = (
-            db.query(TransactionFeed)
-            .filter(
-                TransactionFeed.account_id == account_id,
-                or_(
-                    TransactionFeed.wallet_id.in_(wallet_ids),
-                    TransactionFeed.from_wallet_id.in_(wallet_ids),
-                    TransactionFeed.to_wallet_id.in_(wallet_ids),
-                ),
-                TransactionFeed.occurred_at >= local_midnight(past[0] + timedelta(days=1)),
-            )
-            .order_by(TransactionFeed.occurred_at.desc())
-            .all()
-        )
-
-    debts = _Debts(db, account_id)
-    collection = _Collection(db, account_id)
-    tomorrow = today + timedelta(days=1)
-    debts_now = debts.net_before(tomorrow)
-    collection_now = collection.total
-
-    # Идём от сегодня в прошлое и копим всё, что случилось после конца дня.
-    wallets_after = ZERO
-    i = 0
-    for day in reversed(past):
-        boundary = local_midnight(day + timedelta(days=1))
-        while i < len(ops) and as_utc(ops[i].occurred_at) >= boundary:
-            wallets_after += _wallet_delta(ops[i], wallet_ids)
-            i += 1
-        next_day = day + timedelta(days=1)
-        result[day] = (
-            now
-            - wallets_after
-            - (debts_now - debts.net_before(next_day))
-            - (collection_now - collection.before(next_day))
-        )
-    return result
-
-
-
-
-def credit_debt_on_days(
-    db: Session, account_id: int, days: Iterable[date], today: date | None = None,
-) -> dict[date, Decimal]:
-    """Долг по кредитным кошелькам на конец каждого из дней (≥ 0, рубли).
-
-    Только кошельки типа CREDIT; «Я должен» из Долгов сюда не входит.
-    Баланс кредитного кошелька отрицательный — долг это минус баланс; переплата
-    (баланс выше нуля) долг не уменьшает, поэтому считается по кошельку.
-
-    Кроме действующих берутся архивные кошельки с нулевым остатком: так
-    выплаченный и убранный в архив кредит остаётся в истории (на 1 января
-    долг по нему был), а сегодня даёт ноль. Архивный кошелёк с остатком не
-    берётся — на главной его тоже нет.
-
-    Прошлое — от сегодняшних балансов назад по операциям, как у капитала.
-    Будущие дни пропускаются.
-    """
-    today = today or today_local()
-    wanted = sorted({d for d in days if d <= today})
     if not wanted:
-        return {}
+        return {}, info, {}
 
-    wallets = [
-        w for w in db.query(WalletBalance).filter(
-            WalletBalance.account_id == account_id,
-            WalletBalance.currency == "RUB",
-            WalletBalance.wallet_type == "CREDIT",
-        ).all()
-        if not w.is_archived or Decimal(str(w.balance)) == ZERO
-    ]
-    if not wallets:
-        return dict.fromkeys(wanted, ZERO)
-
-    ids = {w.wallet_id for w in wallets}
     balance = {w.wallet_id: Decimal(str(w.balance)) for w in wallets}
+    archived_on = _archive_days(db, account_id, {w.wallet_id for w in wallets if w.is_archived})
+    ids = set(balance)
+
     ops: list[TransactionFeed] = []
-    if wanted[0] < today:
+    if ids and wanted[0] < today:
         ops = (
             db.query(TransactionFeed)
             .filter(
@@ -270,12 +308,46 @@ def credit_debt_on_days(
             .all()
         )
 
-    def debt() -> Decimal:
-        return sum((-b for b in balance.values() if b < 0), ZERO)
+    debts = _Debts(db, account_id)
+    collection = _Collection(db, account_id)
 
-    result: dict[date, Decimal] = {}
+    def counted(wid: int, day: date) -> bool:
+        if not info[wid].is_archived:
+            return True
+        # Архивный — до дня архивации. Если события архивации нет (кошелёк
+        # заведён в обход журнала), считаем его во всём прошлом, но не сегодня.
+        return day < archived_on.get(wid, today)
+
+    def parts_for(day: date) -> CapitalParts:
+        p = CapitalParts()
+        for wid, b in balance.items():
+            if not counted(wid, day):
+                continue
+            p.wallets[wid] = b
+            kind = info[wid].wallet_type
+            if kind == "CREDIT":
+                if b < 0:
+                    p.credit_debt -= b
+                else:
+                    p.credit_overpay += b
+            elif kind == "SAVINGS":
+                p.savings += b
+            else:
+                p.regular += b
+        for debt_id, sign, remaining in debts.open_before(day + timedelta(days=1)):
+            p.debts[debt_id] = (sign, remaining)
+            if sign > 0:
+                p.lent += remaining
+            else:
+                p.borrowed += remaining
+        p.items = collection.item_values_now() if day == today else collection.item_values_on(day)
+        p.collection = sum(p.items.values(), ZERO)
+        return p
+
+    result: dict[date, CapitalParts] = {}
     if wanted[-1] == today:
-        result[today] = debt()
+        result[today] = parts_for(today)
+
     # Идём от сегодня в прошлое и откатываем операции после конца дня.
     i = 0
     for day in reversed([d for d in wanted if d < today]):
@@ -285,5 +357,35 @@ def credit_debt_on_days(
             for wid in {op.wallet_id, op.from_wallet_id, op.to_wallet_id} & ids:
                 balance[wid] -= _wallet_delta(op, {wid})
             i += 1
-        result[day] = debt()
-    return result
+        result[day] = parts_for(day)
+    return result, info, collection.names
+
+
+def capital_on_days(
+    db: Session, account_id: int, days: Iterable[date], today: date | None = None,
+) -> dict[date, Decimal]:
+    """Капитал на конец каждого из дней. Будущие дни пропускаются.
+
+    Значение на сегодня — текущий «Фин. результат».
+    """
+    today = today or today_local()
+    parts, _, _ = capital_parts_on_days(db, account_id, days, today)
+    out = {d: p.net for d, p in parts.items()}
+    if today in out:
+        out[today] = current_capital(db, account_id, today)
+    return out
+
+
+def credit_debt_on_days(
+    db: Session, account_id: int, days: Iterable[date], today: date | None = None,
+) -> dict[date, Decimal]:
+    """Долг по кредитным кошелькам на конец каждого из дней (≥ 0, рубли).
+
+    Только кошельки типа CREDIT; «Я должен» из Долгов сюда не входит.
+    Долг — сумма минусов по картам: переплата по одной карте долг по другой
+    не гасит. Архивные кошельки — до дня архивации, как у капитала: так
+    выплаченный и убранный в архив кредит остаётся в истории.
+    Будущие дни пропускаются.
+    """
+    parts, _, _ = capital_parts_on_days(db, account_id, days, today)
+    return {d: p.credit_debt for d, p in parts.items()}

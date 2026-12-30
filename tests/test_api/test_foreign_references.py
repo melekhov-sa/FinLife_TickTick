@@ -169,6 +169,16 @@ class TestFinCategories:
         assert resp.status_code == 400, resp.text
         assert not db_session.query(CategoryInfo).filter(CategoryInfo.title == "Подстатья").count()
 
+    def test_no_third_level_of_categories(self, client, refs, db_session):
+        sub = client.post("/api/v2/fin-categories", json={
+            "title": "Кафе", "category_type": "EXPENSE", "parent_id": refs["my_cat"],
+        })
+        assert sub.status_code == 201, sub.text
+        _refused(client.post("/api/v2/fin-categories", json={
+            "title": "Кофе", "category_type": "EXPENSE",
+            "parent_id": sub.json()["category_id"],
+        }), "Подстатью нельзя вложить в подстатью")
+
     def test_planned_op_with_foreign_category(self, client, refs, db_session):
         _refused(client.post("/api/v2/planned-ops", json={
             "kind": "EXPENSE", "title": "Аренда", "amount": "100",

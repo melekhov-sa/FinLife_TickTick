@@ -97,6 +97,10 @@ class FinancialCurrencyBlock(BaseModel):
 class FinStateBlock(BaseModel):
     regular_total: int
     credit_total: int
+    # Долг по кредиткам — сумма минусов по картам (≥ 0); переплата — сумма
+    # плюсов, она в активах. credit_total — их сальдо, как раньше.
+    credit_debt: int = 0
+    credit_overpay: int = 0
     savings_total: int
     collection_total: int
     # Оценка коллекции — именно она входит в активы (кошелёк COLLECTION

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/primitives/PageHeader";
 import { Tabs } from "@/components/primitives/Tabs";
 import { api } from "@/lib/api";
 import { Select } from "@/components/ui/Select";
-import { Pencil, Check, X, Archive, ArchiveRestore, Plus, Lock, Columns2 } from "lucide-react";
+import { Pencil, Check, X, Archive, ArchiveRestore, Plus, Lock, Columns2, Repeat } from "lucide-react";
 import { clsx } from "clsx";
 import { Button } from "@/components/primitives/Button";
 import { Input } from "@/components/primitives/Input";
@@ -84,6 +84,19 @@ function useRestoreCategory() {
     mutationFn: (categoryId: number) =>
       api.post(`/api/v2/fin-categories/${categoryId}/restore`, {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["fin-categories"] }),
+  });
+}
+
+/** Регулярный платёж: статья попадает в «Регулярные платежи» Статистики. */
+function useSetRegular() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoryId, value }: { categoryId: number; value: boolean }) =>
+      api.post(`/api/v2/fin-categories/${categoryId}/regular`, { value }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["fin-categories"] });
+      qc.invalidateQueries({ queryKey: ["stats"] });
+    },
   });
 }
 
@@ -331,6 +344,7 @@ function CategoryRow({
   const { mutate: archive } = useArchiveCategory();
   const { mutate: restore } = useRestoreCategory();
   const { mutate: setMandatory } = useSetMandatory();
+  const { mutate: setRegular } = useSetRegular();
 
   function startEdit() {
     setTitle(cat.title);
@@ -456,6 +470,9 @@ function CategoryRow({
                 ? [{
                     label: cat.is_mandatory ? "Убрать «обязательная»" : "Пометить обязательной",
                     onClick: () => setMandatory({ categoryId: cat.category_id, value: !cat.is_mandatory }),
+                  }, {
+                    label: cat.is_regular ? "Убрать «регулярный платёж»" : "Пометить регулярным платежом",
+                    onClick: () => setRegular({ categoryId: cat.category_id, value: !cat.is_regular }),
                   }]
                 : []),
               ...(!cat.is_archived
@@ -509,6 +526,23 @@ function CategoryRow({
               >
                 <Lock size={11} />
                 <span>{cat.is_mandatory ? "Обязательная" : "Обяз.?"}</span>
+              </button>
+            </Tooltip>
+          )}
+          {cat.category_type === "EXPENSE" && !cat.is_archived && (
+            <Tooltip content={cat.is_regular ? "Регулярный платёж — нажми, чтобы снять" : "Пометить как регулярный платёж (для Статистики)"}>
+              <button
+                onClick={() => setRegular({ categoryId: cat.category_id, value: !cat.is_regular })}
+                className={clsx(
+                  "flex items-center gap-1 py-1 px-2 rounded-lg border text-[11px] transition-all",
+                  cat.is_regular
+                    ? "border-sky-400/40 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                    : "border-slate-200 dark:border-white/[0.07] hover:bg-sky-500/10 hover:border-sky-500/20 hover:text-sky-600 dark:hover:text-sky-400"
+                )}
+                style={cat.is_regular ? undefined : { color: "var(--t-faint)" }}
+              >
+                <Repeat size={11} />
+                <span>{cat.is_regular ? "Регулярный" : "Рег.?"}</span>
               </button>
             </Tooltip>
           )}

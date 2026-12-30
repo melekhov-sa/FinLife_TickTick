@@ -98,6 +98,10 @@ class CreateCategoryUseCase:
             ).first()
             if not parent:
                 raise CategoryValidationError(f"Родительская категория #{parent_id} не найдена")
+            # Статьи — два уровня: статья и подстатья. Третий уровень не
+            # показывали ни Статистика, ни список операций.
+            if parent.parent_id is not None:
+                raise CategoryValidationError("Подстатью нельзя вложить в подстатью")
 
         category_id = self._generate_category_id()
 
@@ -194,6 +198,18 @@ class UpdateCategoryUseCase:
                     raise CategoryValidationError(f"Родительская категория #{parent_id} не найдена")
                 if parent.category_id == category_id:
                     raise CategoryValidationError("Категория не может быть своим родителем")
+                # Два уровня: родитель — статья верхнего уровня, а у самой
+                # статьи не должно быть подстатей (иначе они уйдут на третий).
+                if parent.parent_id is not None:
+                    raise CategoryValidationError("Подстатью нельзя вложить в подстатью")
+                has_children = self.db.query(CategoryInfo).filter(
+                    CategoryInfo.account_id == account_id,
+                    CategoryInfo.parent_id == category_id,
+                ).first()
+                if has_children:
+                    raise CategoryValidationError(
+                        "У статьи есть подстатьи — её нельзя сделать подстатьёй"
+                    )
             changes["parent_id"] = parent_id
 
         if not changes:

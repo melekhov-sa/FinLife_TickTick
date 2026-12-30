@@ -5284,6 +5284,59 @@
     }
    }
   },
+  "/api/v2/fin-categories/{category_id}/regular": {
+   "post": {
+    "tags": [
+     "v2"
+    ],
+    "summary": "Set Category Regular",
+    "description": "Отметить статью расходов регулярным платежом или снять отметку.",
+    "operationId": "set_category_regular_api_v2_fin_categories__category_id__regular_post",
+    "parameters": [
+     {
+      "name": "category_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Category Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetMandatoryRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetRegularOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v2/fin-categories/{category_id}": {
    "patch": {
     "tags": [
@@ -17536,6 +17589,11 @@
       "title": "Is Mandatory",
       "default": false
      },
+     "is_regular": {
+      "type": "boolean",
+      "title": "Is Regular",
+      "default": false
+     },
      "color": {
       "anyOf": [
        {
@@ -17585,6 +17643,7 @@
      "is_archived",
      "is_system",
      "is_mandatory",
+     "is_regular",
      "color",
      "emoji",
      "half_default"
@@ -17600,6 +17659,16 @@
      "credit_total": {
       "type": "integer",
       "title": "Credit Total"
+     },
+     "credit_debt": {
+      "type": "integer",
+      "title": "Credit Debt",
+      "default": 0
+     },
+     "credit_overpay": {
+      "type": "integer",
+      "title": "Credit Overpay",
+      "default": 0
      },
      "savings_total": {
       "type": "integer",
@@ -17659,6 +17728,8 @@
     "required": [
      "regular_total",
      "credit_total",
+     "credit_debt",
+     "credit_overpay",
      "savings_total",
      "collection_total",
      "collection_value",
@@ -24669,6 +24740,24 @@
      "value"
     ],
     "title": "SetMandatoryRequest"
+   },
+   "SetRegularOut": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "is_regular": {
+      "type": "boolean",
+      "title": "Is Regular"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ok",
+     "is_regular"
+    ],
+    "title": "SetRegularOut"
    },
    "SettingsIn": {
     "properties": {

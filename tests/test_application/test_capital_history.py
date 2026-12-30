@@ -14,12 +14,20 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.application.capital_history import capital_on_days, current_capital
+from app.application.capital_history import (
+    accounting_start,
+    capital_on_days,
+    capital_parts_on_days,
+    credit_debt_on_days,
+    current_capital,
+)
 from app.infrastructure.db.models import (
     CollectionCategory,
     CollectionItem,
+    CollectionPriceHistory,
     DebtModel,
     DebtPaymentModel,
+    EventLog,
     TransactionFeed,
     WalletBalance,
 )
@@ -165,6 +173,100 @@ class TestDebtsAndCollection:
         values = capital_on_days(db_session, ACCT, [_day(8), TODAY])
         assert values[TODAY] == 62_000
         assert values[_day(8)] == 58_000
+
+
+class TestArchivedWallets:
+    """Архивные кошельки — в прошлом до дня архивации (решение В-3)."""
+
+    @staticmethod
+    def _archive(db, wid, days_ago):
+        db.add(EventLog(
+            account_id=ACCT, event_type="wallet_archived",
+            payload_json={"wallet_id": wid, "archived_at": _noon(days_ago).isoformat()},
+            occurred_at=_noon(days_ago),
+        ))
+        db.flush()
+
+    def test_money_moved_out_before_archiving_stays_in_the_past(self, db_session):
+        # 10 дней назад на «Старой карте» лежало 20 000; 5 дней назад их
+        # перевели на основную, карту убрали в архив. Капитал не менялся.
+        _wallet(db_session, 1, 30_000)
+        _wallet(db_session, 2, 0, archived=True)
+        _op(db_session, "TRANSFER", 20_000, _noon(5), wallet_id=None,
+            from_wallet_id=2, to_wallet_id=1)
+        self._archive(db_session, 2, 4)
+        values = capital_on_days(db_session, ACCT, [_day(10), _day(5), TODAY])
+        assert values[_day(10)] == values[_day(5)] == values[TODAY] == 30_000
+
+    def test_wallet_with_money_leaves_capital_on_archive_day(self, db_session):
+        _wallet(db_session, 1, 30_000)
+        _wallet(db_session, 2, 5_000, archived=True)
+        self._archive(db_session, 2, 3)
+        values = capital_on_days(db_session, ACCT, [_day(4), _day(3), TODAY])
+        assert values[_day(4)] == 35_000
+        assert values[_day(3)] == 30_000
+        assert values[TODAY] == 30_000
+
+    def test_archived_card_debt_counts_until_archived(self, db_session):
+        _wallet(db_session, 5, -100_000, wtype="CREDIT")
+        _wallet(db_session, 6, -10_000, wtype="CREDIT", archived=True)
+        self._archive(db_session, 6, 2)
+        debt = credit_debt_on_days(db_session, ACCT, [_day(3), _day(2), TODAY])
+        assert debt[_day(3)] == 110_000
+        assert debt[_day(2)] == debt[TODAY] == 100_000
+
+
+class TestCreditPerCard:
+    def test_overpayment_is_an_asset_not_a_smaller_debt(self, db_session):
+        _wallet(db_session, 1, 10_000)
+        _wallet(db_session, 5, -50_000, wtype="CREDIT")
+        _wallet(db_session, 6, 3_000, wtype="CREDIT")
+        _op(db_session, "INCOME", 1_000, _noon(2))
+        parts, _, _ = capital_parts_on_days(db_session, ACCT, [_day(3), TODAY])
+        for p in parts.values():
+            assert p.credit_debt == 50_000
+            assert p.credit_overpay == 3_000
+        assert parts[_day(3)].net == 10_000 - 1_000 - 50_000 + 3_000
+        assert parts[TODAY].net == current_capital(db_session, ACCT)
+
+
+class TestCollectionHistory:
+    """Коллекция в прошлом — по истории оценок (решение В-4)."""
+
+    def test_value_follows_the_valuations(self, db_session):
+        _wallet(db_session, 1, 0)
+        cat = CollectionCategory(account_id=ACCT, name="Монеты")
+        db_session.add(cat)
+        db_session.flush()
+        item = CollectionItem(
+            account_id=ACCT, category_id=cat.id, name="Рубль 1924",
+            acquisition_date=_day(30), acquisition_price=Decimal("8000"),
+            current_value=Decimal("12000"),
+        )
+        db_session.add(item)
+        db_session.flush()
+        for ago, value in ((20, "9000"), (10, "12000")):
+            db_session.add(CollectionPriceHistory(
+                item_id=item.id, account_id=ACCT, valued_at=_day(ago), value=Decimal(value),
+            ))
+        db_session.flush()
+        values = capital_on_days(
+            db_session, ACCT, [_day(31), _day(25), _day(20), _day(15), _day(10), TODAY],
+        )
+        assert values[_day(31)] == 0           # ещё не купили
+        assert values[_day(25)] == 8_000       # до первой оценки — цена покупки
+        assert values[_day(20)] == 9_000
+        assert values[_day(15)] == 9_000
+        assert values[_day(10)] == 12_000
+        assert values[TODAY] == 12_000
+
+
+class TestAccountingStart:
+    def test_first_wallet_or_operation(self, db_session):
+        assert accounting_start(db_session, ACCT) is None
+        _wallet(db_session, 1, 0)   # заведён 1 января 2026
+        _op(db_session, "INCOME", 100, datetime(2025, 12, 31, 12, tzinfo=timezone.utc))
+        assert accounting_start(db_session, ACCT) == date(2025, 12, 31)
 
 
 class TestDebtTimeline:
