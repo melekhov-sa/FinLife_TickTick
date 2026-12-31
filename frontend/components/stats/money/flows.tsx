@@ -7,6 +7,7 @@ import { ChartTable, Legend, SERIES_MAIN, SERIES_PREV } from "@/components/stats
 import { Quiet, Section } from "@/components/stats/StatsBlocks";
 import type { MoneyStats } from "@/hooks/useStats";
 import { bucketTitle, formatPct, formatPp, formatRub, longDate, pctChange, plural, shortDate } from "@/lib/stats";
+import { RATE_FLOOR } from "@/lib/moneyStats";
 import { addDaysISO } from "@/lib/utils";
 import { AVERAGE, BUDGET, EXPENSE, FlowChart, INCOME, NET, PaceChart, RateChart } from "./charts";
 import { useDrill } from "./drill";
@@ -178,6 +179,7 @@ export function Savings({ data }: { data: MoneyStats }) {
     rate: p.rate,
   }));
   const hasRate = ratePoints.some((p) => p.rate !== null);
+  const offScale = ratePoints.some((p) => p.rate !== null && p.rate < RATE_FLOOR);
   const rateChange = s.rate !== null && s.prev_rate !== null ? s.rate - s.prev_rate : null;
   return (
     <Section
@@ -245,6 +247,17 @@ export function Savings({ data }: { data: MoneyStats }) {
                   { label: "Сбережения", color: SERIES_MAIN },
                   { label: "Дефицит", color: CHART_GOAL.below },
                 ]} /></div>
+              )}
+              {offScale && (
+                <p className="mt-1.5 text-[11.5px] flex items-start gap-1.5" style={{ color: "var(--t-faint)" }}>
+                  <svg aria-hidden width="10" height="9" viewBox="0 0 10 9" className="shrink-0 mt-[3px]">
+                    <path d="M0,0 L10,0 L5,8 Z" fill={CHART_GOAL.below} />
+                  </svg>
+                  <span>
+                    Ниже {formatPct(RATE_FLOOR, { digits: 0 })} — за краем шкалы: расходы больше доходов вдвое и сильнее
+                    {cumulativeRate ? " (обычно в первые дни, пока доходов мало)" : ""}. Точное значение — в подсказке.
+                  </span>
+                </p>
               )}
               <ChartTable
                 head={["Интервал", "Доля сбережений"]}

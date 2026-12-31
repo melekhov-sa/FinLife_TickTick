@@ -2,9 +2,11 @@
  * Вкладка «Деньги» в «Статистике»: логика без интерфейса.
  *
  * Сетки календаря под каждый период (Д-12.1), шкала интенсивности дней,
- * свёртка лишних серий графика и ссылка расшифровки в «Операции».
+ * свёртка лишних серий графика, шкала доли сбережений и ссылка
+ * расшифровки в «Операции».
  * Покрыто тестами: lib/__tests__/moneyStats.test.ts.
  */
+import { niceTicks } from "@/lib/stats";
 import { addDaysISO, dateToISO } from "@/lib/utils";
 
 /** День недели ISO-даты: 0 — понедельник … 6 — воскресенье. */
@@ -141,4 +143,28 @@ export function breakdownPath(req: BreakdownRequest, period: string, offset: num
   if (req.kind) p.set("kind", req.kind);
   if (req.own) p.set("own", "true");
   return `/api/v2/stats/money/breakdown?${p.toString()}`;
+}
+
+/**
+ * Ниже этой доли сбережений шкала не опускается: −100 % — потрачено вдвое
+ * больше заработанного. Сверху доля не больше 100 %, а снизу не ограничена:
+ * в первые дни месяца доходов почти нет, и доля с начала периода уходит в
+ * −900 % — шкала растягивалась под два дня, остальной месяц сливался в
+ * линию у нуля (снимок юзера 31.12).
+ */
+export const RATE_FLOOR = -100;
+
+export interface RateScale {
+  ticks: number[];
+  /** Нижний край шкалы, если часть значений ниже него; иначе null. */
+  floor: number | null;
+}
+
+/** Шкала графика доли сбережений: значения ниже RATE_FLOOR — за краем. */
+export function rateScale(values: (number | null)[], floor: number = RATE_FLOOR): RateScale {
+  const vals = values.filter((v): v is number => v !== null);
+  const min = Math.min(0, ...vals);
+  const max = Math.max(0, ...vals);
+  if (min >= floor) return { ticks: niceTicks(min, max), floor: null };
+  return { ticks: niceTicks(floor, max), floor };
 }

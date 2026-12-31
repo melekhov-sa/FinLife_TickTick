@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { niceTicks } from "@/lib/stats";
 import {
-  breakdownPath, cellAmount, daysBetween, foldSeries, intensityScale, monthGrid, monthsOf,
-  operationsHref, weekdayIndex,
+  RATE_FLOOR, breakdownPath, cellAmount, daysBetween, foldSeries, intensityScale, monthGrid, monthsOf,
+  operationsHref, rateScale, weekdayIndex,
 } from "@/lib/moneyStats";
 
 describe("календарь расходов", () => {
@@ -84,5 +85,26 @@ describe("расшифровка", () => {
       .toBe("/api/v2/stats/money/breakdown?metric=category&period=month&offset=-1&key=20&kind=EXPENSE&own=true");
     expect(breakdownPath({ metric: "income" }, "year", 0))
       .toBe("/api/v2/stats/money/breakdown?metric=income&period=year&offset=0");
+  });
+});
+
+describe("шкала доли сбережений", () => {
+  it("обычные значения — шкала как раньше, по данным, ничего не обрезано", () => {
+    expect(rateScale([12, 30, -40, null])).toEqual({ ticks: niceTicks(-40, 30), floor: null });
+  });
+
+  it("первые дни месяца с −900 % не растягивают шкалу: низ — −100 %", () => {
+    const s = rateScale([-900, -880, 80, 30, 25, 2]);
+    expect(s.floor).toBe(RATE_FLOOR);
+    expect(s.ticks[0]).toBe(-100);
+    expect(s.ticks[s.ticks.length - 1]).toBe(100);
+  });
+
+  it("низ шкалы ровно на −100 %, даже если все значения отрицательные", () => {
+    expect(rateScale([-250, -40]).ticks).toEqual([-100, -75, -50, -25, 0]);
+  });
+
+  it("ровно −100 % — ещё на шкале", () => {
+    expect(rateScale([-100, 20]).floor).toBeNull();
   });
 });

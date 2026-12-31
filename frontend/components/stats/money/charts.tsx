@@ -23,6 +23,7 @@ import {
 } from "recharts";
 import { CHART_GOAL } from "@/components/primitives/charts/chart-tokens";
 import { AXIS_TICK, GRID, SERIES_MAIN, SERIES_PREV, TipBox, axisText, type TipRow } from "@/components/stats/StatsCharts";
+import { rateScale } from "@/lib/moneyStats";
 import { axisWidth, formatPct, formatRub, formatRubShort, niceTicks } from "@/lib/stats";
 
 export const INCOME = "var(--color-income)";
@@ -261,6 +262,24 @@ export interface RatePoint {
   rate: number | null;
 }
 
+/**
+ * Значение за нижним краем шкалы (rateScale): треугольник остриём вниз на
+ * самом краю — «дальше вниз». На столбике (он уже красный) — выемкой цветом
+ * фона, на линии — красным с кольцом фона.
+ */
+function UnderMark({ cx, cy, value, onBar }: { cx?: number; cy?: number; value?: unknown; onBar: boolean }) {
+  if (cx == null || cy == null || value == null) return <g />;
+  return (
+    <path
+      d={`M${cx - 5},${cy - 9} L${cx + 5},${cy - 9} L${cx},${cy - 1} Z`}
+      fill={onBar ? "var(--app-sheet-bg)" : CHART_GOAL.below}
+      stroke={onBar ? "none" : "var(--app-sheet-bg)"}
+      strokeWidth={1.5}
+      strokeLinejoin="round"
+    />
+  );
+}
+
 export function RateChart({
   data,
   mode,
@@ -271,8 +290,14 @@ export function RateChart({
   mode: "line" | "bars";
   height?: number;
 }) {
-  const vals = data.map((d) => d.rate).filter((v): v is number => v !== null);
-  const ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals));
+  // Снизу доля не ограничена (−900 % в первые дни месяца) — шкала не ниже
+  // −100 %, остальное прижато к краю и помечено; в подсказке — как есть.
+  const { ticks, floor } = rateScale(data.map((d) => d.rate));
+  const rows = data.map((d) => ({
+    ...d,
+    plot: d.rate === null ? null : floor !== null ? Math.max(d.rate, floor) : d.rate,
+    under: floor !== null && d.rate !== null && d.rate < floor ? floor : null,
+  }));
   const fmt = (v: number) => formatPct(v, { digits: 0 });
   const colorOf = (v: number | null) => (v !== null && v < 0 ? CHART_GOAL.below : SERIES_MAIN);
   const tooltip = (
@@ -307,21 +332,29 @@ export function RateChart({
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         {mode === "bars" ? (
-          <ComposedChart data={data} margin={{ top: 6, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
+          <ComposedChart data={rows} margin={{ top: 6, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
             {axes}
             {tooltip}
-            <Bar dataKey="rate" maxBarSize={28} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              {data.map((d, i) => (
+            <Bar dataKey="plot" maxBarSize={28} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              {rows.map((d, i) => (
                 <Cell key={i} fill={colorOf(d.rate)} />
               ))}
             </Bar>
+            {floor !== null && (
+              <Line dataKey="under" stroke="none" isAnimationActive={false} activeDot={false} legendType="none"
+                    dot={(p) => <UnderMark cx={p.cx} cy={p.cy} value={p.value} onBar />} />
+            )}
           </ComposedChart>
         ) : (
-          <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <LineChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             {axes}
             {tooltip}
-            <Line dataKey="rate" stroke={SERIES_MAIN} strokeWidth={2} dot={false} isAnimationActive={false}
+            <Line dataKey="plot" stroke={SERIES_MAIN} strokeWidth={2} dot={false} isAnimationActive={false}
                   connectNulls={false} activeDot={ACTIVE_DOT} />
+            {floor !== null && (
+              <Line dataKey="under" stroke="none" isAnimationActive={false} activeDot={false} legendType="none"
+                    dot={(p) => <UnderMark cx={p.cx} cy={p.cy} value={p.value} onBar={false} />} />
+            )}
           </LineChart>
         )}
       </ResponsiveContainer>
