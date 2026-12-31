@@ -130,9 +130,10 @@ test("статистика: капитал на главной и все вкл�
   await expect(page.getByText("Чистый капитал").filter({ visible: true }).first()).toBeVisible();
 
   await page.goto("/stats");
-  for (const tab of ["Деньги", "Задачи", "События", "Привычки"]) {
+  // У «Денег» наблюдения внизу и называются «Наблюдения» (Д-14), у остальных — «Главное» сверху.
+  for (const [tab, heading] of [["Деньги", "Наблюдения"], ["Задачи", "Главное"], ["События", "Главное"], ["Привычки", "Главное"]]) {
     await page.getByRole("button", { name: tab, exact: true }).first().click();
-    await expect(page.getByRole("heading", { name: "Главное" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   }
   // Другой период и шаг назад — та же страница без ошибок
   await page.getByRole("button", { name: "Год", exact: true }).click();
