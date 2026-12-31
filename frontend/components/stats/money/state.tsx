@@ -11,7 +11,7 @@ import { formatPct, formatRub, formatRubShort, longDate, shortDate } from "@/lib
 import { StackedAreaChart } from "./charts";
 import { useDrill } from "./drill";
 import {
-  Metric, SplitBar, Swatch, TapRow, TitleWithHint, downIsGood, signedChip, upIsGood,
+  BOTTOM, Metric, PINNED, SplitBar, Swatch, TapRow, TitleWithHint, downIsGood, signedChip, upIsGood,
 } from "./ui";
 
 type Structure = NonNullable<MoneyStats["structure"]>;
@@ -174,6 +174,7 @@ export function CreditDynamics({ data }: { data: MoneyStats }) {
   const hasDebt = cr.points.some((p) => p.total > 0);
   return (
     <Section
+      className={PINNED}
       title={
         <TitleWithHint title="Динамика кредитного долга">
           <p>Долг по кредитным картам на конец каждого дня, по каждой карте отдельно. Переплата по карте — не долг, она в активах.</p>
@@ -245,10 +246,12 @@ export function CreditDynamics({ data }: { data: MoneyStats }) {
         </ul>
       )}
       {hasDebt && (
-        <ChartTable
-          head={["Дата", "Всего", ...fold.titles]}
-          rows={cr.points.map((p, k) => [longDate(p.date), formatRub(p.total), ...fold.values[k].map((v) => formatRub(v))])}
-        />
+        <div className={BOTTOM}>
+          <ChartTable
+            head={["Дата", "Всего", ...fold.titles]}
+            rows={cr.points.map((p, k) => [longDate(p.date), formatRub(p.total), ...fold.values[k].map((v) => formatRub(v))])}
+          />
+        </div>
       )}
     </Section>
   );

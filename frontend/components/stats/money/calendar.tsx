@@ -14,7 +14,7 @@ import type { MoneyStats } from "@/hooks/useStats";
 import { cellAmount, intensityScale, monthGrid, monthsOf } from "@/lib/moneyStats";
 import { formatPct, formatRub, longDate, monthYear, plural } from "@/lib/stats";
 import { useDrill } from "./drill";
-import { Metric, TapText, TitleWithHint } from "./ui";
+import { Metric, PINNED, TapText, TitleWithHint } from "./ui";
 
 type Day = MoneyStats["calendar"][number];
 type Level = 0 | 1 | 2 | 3 | 4;
@@ -237,7 +237,7 @@ export function MoneyCalendar({ data, wide = false }: { data: MoneyStats; wide?:
 
   return (
     <Section
-      className={wide ? "lg:col-span-2" : ""}
+      className={wide ? "lg:col-span-2" : PINNED}
       title={
         <TitleWithHint title="Календарь расходов">
           <p>Расходы каждого дня — по настоящей дате операции. Поэтому сумма за период здесь может отличаться от итогов вверху: те считаются по месяцу бюджета.</p>
@@ -274,7 +274,7 @@ export function MoneyCalendar({ data, wide = false }: { data: MoneyStats; wide?:
             )}
           </div>
 
-          <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="mt-auto pt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Metric label="Без расходов" value={`${sum.no_spend_days}`}
                     sub={plural(sum.no_spend_days, "день", "дня", "дней")} onClick={() => drill({ metric: "no_spend" })} />
             <Metric label="Самый затратный" value={sum.max_day ? formatRub(sum.max_day.amount) : "—"}

@@ -62,6 +62,14 @@ export function Group({ title, children }: { title: string; children: ReactNode 
   );
 }
 
+/**
+ * Карточка-колонка: последний блок (обёрнутый в BOTTOM) прижат к низу.
+ * Сетка тянет соседние карточки до одной высоты, и «Показать числами»
+ * или ряд итогов у них стоят на одной линии.
+ */
+export const PINNED = "flex flex-col";
+export const BOTTOM = "mt-auto";
+
 /** Плитка, которая открывает расшифровку: стрелка в углу — знак «нажми». */
 export function TapTile({
   label,

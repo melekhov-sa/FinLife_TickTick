@@ -9,7 +9,7 @@ import { Quiet, Section } from "@/components/stats/StatsBlocks";
 import type { MoneyStats } from "@/hooks/useStats";
 import { bucketTitle, formatPct, formatRub, formatRubShort, longDate, plural } from "@/lib/stats";
 import { useDrill } from "./drill";
-import { Metric, SplitBar, Swatch, TapRow, TitleWithHint } from "./ui";
+import { Metric, PINNED, SplitBar, Swatch, TapRow, TitleWithHint } from "./ui";
 
 function was(prev: number | null | undefined, format: (v: number) => string = (v) => formatRub(v)) {
   return prev === null || prev === undefined ? undefined : `было ${format(prev)}`;
@@ -231,14 +231,14 @@ export function TopExpenses({ data, wide = false }: { data: MoneyStats; wide?: b
   const s = data.top_summary;
   return (
     <Section
-      className={wide ? "lg:col-span-2" : ""}
+      className={wide ? "lg:col-span-2" : PINNED}
       title="Крупнейшие расходы"
       hint={top.length ? `${top.length} ${plural(top.length, "операция", "операции", "операций")} с наибольшей суммой` : undefined}
     >
       {!top.length ? (
         <Quiet>Расходов за период нет.</Quiet>
       ) : (
-        <div className={wide ? "lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6" : ""}>
+        <div className={wide ? "lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6" : "flex-1 flex flex-col"}>
           <ul className="space-y-0.5">
             {top.map((op) => (
               <li key={op.transaction_id}>
@@ -266,7 +266,8 @@ export function TopExpenses({ data, wide = false }: { data: MoneyStats; wide?: b
               </li>
             ))}
           </ul>
-          <div className={`grid grid-cols-3 gap-2 ${wide ? "mt-3 lg:mt-0 lg:grid-cols-1 lg:content-start" : "mt-3"}`}>
+          {/* Не в ширину — ряд итогов прижат к низу, на одной линии с итогами календаря. */}
+          <div className={`grid grid-cols-3 gap-2 ${wide ? "mt-3 lg:mt-0 lg:grid-cols-1 lg:content-start" : "mt-auto pt-3"}`}>
             <Metric
               label="Вместе"
               value={formatRub(s.total)}

@@ -21,7 +21,9 @@ import { Behaviour, Regular, TopExpenses } from "./money/habits";
 import { CapitalDynamics, CapitalStructure, CreditDynamics } from "./money/state";
 import { Group, TapTile, downIsGood, signedChip, upIsGood } from "./money/ui";
 
-const GRID = "grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4 items-start";
+// Карточки в ряду одной высоты; низ карточки (числа, итоги) прижат к краю —
+// у соседей он на одной линии (PINNED в money/ui.tsx).
+const GRID = "grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4";
 
 function pctText(p: number) {
   return formatPct(p, { sign: true, digits: 0 });

@@ -10,7 +10,7 @@ import { bucketTitle, formatPct, formatPp, formatRub, longDate, pctChange, plura
 import { addDaysISO } from "@/lib/utils";
 import { AVERAGE, BUDGET, EXPENSE, FlowChart, INCOME, NET, PaceChart, RateChart } from "./charts";
 import { useDrill } from "./drill";
-import { Metric, SplitBar, TitleWithHint, signedChip, upIsGood } from "./ui";
+import { BOTTOM, Metric, PINNED, SplitBar, TitleWithHint, signedChip, upIsGood } from "./ui";
 
 type Kind = MoneyStats["period"]["kind"];
 
@@ -37,6 +37,7 @@ export function IncomeExpense({ data }: { data: MoneyStats }) {
   const hasAny = series.some((s) => (s.income ?? 0) > 0 || (s.expense ?? 0) > 0);
   return (
     <Section
+      className={PINNED}
       title="Доходы и расходы"
       hint={period.kind === "year" ? "По месяцам" : period.kind === "quarter" ? "По неделям" : "По дням"}
     >
@@ -63,13 +64,15 @@ export function IncomeExpense({ data }: { data: MoneyStats }) {
             </span>
             {sum.zero > 0 && <> · без движения — {sum.zero}</>}
           </p>
-          <ChartTable
-            head={["Период", "Доходы", "Расходы", "Результат"]}
-            rows={series.filter((s) => s.net !== null).map((s) => [
-              bucketTitle(period.kind, s.start, s.end), formatRub(s.income ?? 0), formatRub(s.expense ?? 0),
-              formatRub(s.net ?? 0, { sign: true }),
-            ])}
-          />
+          <div className={BOTTOM}>
+            <ChartTable
+              head={["Период", "Доходы", "Расходы", "Результат"]}
+              rows={series.filter((s) => s.net !== null).map((s) => [
+                bucketTitle(period.kind, s.start, s.end), formatRub(s.income ?? 0), formatRub(s.expense ?? 0),
+                formatRub(s.net ?? 0, { sign: true }),
+              ])}
+            />
+          </div>
         </>
       ) : (
         <Quiet>Операций за период нет.</Quiet>
@@ -97,6 +100,7 @@ export function ExpensePace({ data }: { data: MoneyStats }) {
   const n = Math.max(c.current.length, c.previous.length, c.average?.length ?? 0);
   return (
     <Section
+      className={PINNED}
       title={
         <TitleWithHint title="Темп расходов">
           <p>Расходы нарастающим итогом с первого дня периода: этот период, прошлый и средний темп.</p>
@@ -140,16 +144,18 @@ export function ExpensePace({ data }: { data: MoneyStats }) {
               </p>
             )}
           </div>
-          <ChartTable
-            head={["День", "Этот период", "Прошлый", "Средний", "План"]}
-            rows={Array.from({ length: n }, (_, i) => [
-              dayLabel(i),
-              c.current[i] !== undefined ? formatRub(c.current[i]) : "—",
-              c.previous[i] !== undefined ? formatRub(c.previous[i]) : "—",
-              c.average?.[i] !== undefined ? formatRub(c.average[i]) : "—",
-              c.budget?.[i] !== undefined && c.budget[i] !== null ? formatRub(c.budget[i] as number) : "—",
-            ])}
-          />
+          <div className={BOTTOM}>
+            <ChartTable
+              head={["День", "Этот период", "Прошлый", "Средний", "План"]}
+              rows={Array.from({ length: n }, (_, i) => [
+                dayLabel(i),
+                c.current[i] !== undefined ? formatRub(c.current[i]) : "—",
+                c.previous[i] !== undefined ? formatRub(c.previous[i]) : "—",
+                c.average?.[i] !== undefined ? formatRub(c.average[i]) : "—",
+                c.budget?.[i] !== undefined && c.budget[i] !== null ? formatRub(c.budget[i] as number) : "—",
+              ])}
+            />
+          </div>
         </>
       ) : (
         <Quiet>Расходов пока нет.</Quiet>
