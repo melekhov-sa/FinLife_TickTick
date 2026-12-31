@@ -246,8 +246,9 @@ export function markBooted(version: string, send: (r: BootReport) => Promise<boo
 }
 
 /**
- * «Сбросить кэш и перезагрузить» для экрана ошибки оболочки
- * (app/global-error.tsx): то же, что кнопка сторожа.
+ * «Сбросить кэш и перезагрузить» для экранов ошибки оболочки
+ * (app/global-error.tsx) и страницы (app/(app)/error.tsx): то же, что
+ * кнопка сторожа.
  */
 export async function resetAppCaches(): Promise<void> {
   try {

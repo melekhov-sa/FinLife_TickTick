@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { resetAppCaches } from "@/lib/bootWatchdog";
 import { chunkAssetUrls, isChunkLoadError, recoverFromChunkError, refreshAssets } from "@/lib/chunkError";
 import { reportClientError } from "@/lib/errorReporter";
 
@@ -12,6 +13,10 @@ import { reportClientError } from "@/lib/errorReporter";
  * минифицирован, и по одному `Cannot read properties of undefined`
  * непонятно даже, какой экран сломался. С адресом скриншот сразу
  * называет место.
+ *
+ * «Сбросить кэш» — выход, когда страница падает на сохранённых данных
+ * (31.12 «Деньги» на ответе старого формата): «Попробовать снова» рисует
+ * те же данные, свежие не приходят — рендер падает раньше запроса.
  */
 export default function AppError({
   error,
@@ -80,12 +85,20 @@ export default function AppError({
         {"\n\n"}
         {error.stack}
       </pre>
-      <button
-        onClick={reset}
-        className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--app-accent)] hover:brightness-110 text-[#fff] transition-colors"
-      >
-        Попробовать снова
-      </button>
+      <div className="flex flex-col items-center gap-2">
+        <button
+          onClick={reset}
+          className="px-4 py-2 text-sm font-medium rounded-xl bg-[var(--app-accent)] hover:brightness-110 text-[#fff] transition-colors"
+        >
+          Попробовать снова
+        </button>
+        <button
+          onClick={() => void resetAppCaches()}
+          className="px-4 py-2 text-sm font-medium rounded-xl border border-[var(--app-border)] text-[var(--t-secondary)] hover:text-[var(--t-primary)] transition-colors"
+        >
+          Сбросить кэш и перезагрузить
+        </button>
+      </div>
     </div>
   );
 }
