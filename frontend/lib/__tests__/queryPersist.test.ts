@@ -1,5 +1,7 @@
 import { QueryClient, dehydrate } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PERSIST_MAX_AGE_MS, shouldPersistQuery } from "@/lib/queryPersist";
 
@@ -44,5 +46,33 @@ describe("shouldPersistQuery", () => {
     });
 
     expect(persistedKeys(client)).toEqual([]);
+  });
+});
+
+// 31.12 «Деньги» падали на data.series_summary.surplus: в сохранённом кэше
+// лежал ответ /stats/money до правки модели, а ручную метку не сменили.
+describe("метка кэша следует за контрактом API", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("сборка отдаёт отпечаток schemas/openapi.json", async () => {
+    const { default: config } = await import("../../next.config");
+    const schema = readFileSync("schemas/openapi.json", "utf8").replace(/\r\n/g, "\n");
+    const hash = createHash("sha256").update(schema).digest("hex").slice(0, 12);
+
+    expect(config.env?.NEXT_PUBLIC_API_SCHEMA_HASH).toBe(hash);
+  });
+
+  it("отпечаток входит в метку: другой контракт — другая метка", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_SCHEMA_HASH", "aaaaaaaaaaaa");
+    const first = (await import("@/lib/queryPersist")).QUERY_CACHE_BUSTER;
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_API_SCHEMA_HASH", "bbbbbbbbbbbb");
+    const second = (await import("@/lib/queryPersist")).QUERY_CACHE_BUSTER;
+
+    expect(first).toContain("aaaaaaaaaaaa");
+    expect(second).not.toBe(first);
   });
 });

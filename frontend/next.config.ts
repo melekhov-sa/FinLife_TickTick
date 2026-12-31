@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 // Server-side only — proxied by Next.js rewrites, never sent to the browser.
 // In production this is set via BACKEND_URL env var (container name DNS).
@@ -48,8 +51,20 @@ const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: CSP },
 ];
 
+/**
+ * Отпечаток контракта API (schemas/openapi.json, его пишет gen_api.py при
+ * любой правке моделей ответа). Входит в метку сохранённого кэша запросов
+ * (lib/queryPersist.ts): сменился формат ответа — кэш у всех сбросится сам.
+ * Ручная метка дважды забывалась: 23.12 падали «Настройки», 31.12 — «Деньги».
+ */
+const API_SCHEMA_HASH = createHash("sha256")
+  .update(readFileSync(path.join(process.cwd(), "schemas", "openapi.json"), "utf8").replace(/\r\n/g, "\n"))
+  .digest("hex")
+  .slice(0, 12);
+
 const nextConfig: NextConfig = {
   output: "standalone",
+  env: { NEXT_PUBLIC_API_SCHEMA_HASH: API_SCHEMA_HASH },
   /**
    * Наружу проксируется только JSON API v2 — им пользуется фронт.
    *

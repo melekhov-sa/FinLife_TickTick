@@ -42,8 +42,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
 
   // Персист кэша запросов: холодный старт мгновенно рисует последние данные,
-  // свежее подтягивается фоном. Сменился формат ответа API — сменить
-  // QUERY_CACHE_BUSTER (lib/queryPersist.ts).
+  // свежее подтягивается фоном. Сменился контракт API — кэш сбрасывается
+  // сам (QUERY_CACHE_BUSTER в lib/queryPersist.ts).
   const [persister] = useState(() =>
     createSyncStoragePersister({
       storage: typeof window !== "undefined" ? window.localStorage : noopStorage,
