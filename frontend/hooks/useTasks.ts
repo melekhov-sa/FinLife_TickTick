@@ -1,12 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { TaskAttachment } from "@/types/api";
+import type { Schemas, WithDefaults } from "@/types/contract";
+
+/** Новая задача: режим, тип срока и повтор сервер берёт по умолчанию. */
+export type CreateTaskBody = WithDefaults<
+  Schemas["CreateTaskRequest"], "mode" | "due_kind" | "requires_expense" | "interval" | "anchor"
+>;
 
 export function useCreateTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: { title: string; due_kind?: string; due_date?: string; category_id?: number }) =>
-      api.post(`/api/v2/tasks`, data),
+    mutationFn: (data: CreateTaskBody) => api.post(`/api/v2/tasks`, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tasks"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });

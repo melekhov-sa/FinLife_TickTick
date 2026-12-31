@@ -123,6 +123,29 @@ test("задача: быстро добавить на сегодня — вид
   await expect(page.getByText(title).filter({ visible: true }).first()).toBeVisible();
 });
 
+// «… в 23:59» в строке быстрого добавления — задача со временем и
+// напоминанием в это время, время уходит из названия (lib/quickTaskTime.ts).
+test("задача: время в строке быстрого добавления — со временем и напоминанием", async ({ page, context }) => {
+  const title = `Смоук-напоминание ${Date.now()}`;
+
+  await page.goto("/dashboard");
+  const input = quickAdd(page);
+  await input.fill(`${title} в 23:59`);
+  await expect(page.getByText("Сегодня в 23:59").filter({ visible: true }).first()).toBeVisible();
+  await input.press("Enter");
+  await expect(page.getByText(title, { exact: true }).filter({ visible: true }).first()).toBeVisible();
+
+  // В списке задач времени нет — его отдаёт карточка задачи.
+  const found = (await api<{ task_id: number; title: string }[]>(context.request, "get", "/tasks"))
+    .find((t) => t.title === title);
+  expect(found, "задача с названием без «в 23:59»").toBeTruthy();
+  const task = await api<{ due_kind: string | null; due_time: string | null }>(context.request, "get", `/tasks/${found!.task_id}`);
+  expect(task.due_kind).toBe("DATETIME");
+  expect(task.due_time).toBe("23:59");
+  const reminders = await api<{ offset_minutes: number }[]>(context.request, "get", `/tasks/${found!.task_id}/reminders`);
+  expect(reminders.map((r) => r.offset_minutes)).toEqual([0]);
+});
+
 test("статистика: капитал на главной и все вкладки открываются", async ({ page, context }) => {
   await ensureRefs(context.request);
 

@@ -19,6 +19,13 @@ export type Schemas = components["schemas"];
 export type Narrow<T, R extends { [K in keyof R]: K extends keyof T ? T[K] : never }> =
   Omit<T, keyof R> & R;
 
+/**
+ * Тело запроса, где поля с умолчанием на сервере можно не слать. Генератор
+ * помечает их обязательными (в модели они есть всегда), а Pydantic сам
+ * подставит умолчание: WithDefaults<Schemas["CreateTaskRequest"], "mode">.
+ */
+export type WithDefaults<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+
 type JsonOf<R> = R extends { content: { "application/json": infer B } } ? B : never;
 
 /** Тело успешного ответа ручки: ResponseOf<"/api/v2/tasks", "get">. */

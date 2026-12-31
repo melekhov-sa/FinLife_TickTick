@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { clsx } from "clsx";
-import { CheckCircle2, Circle, SkipForward, Plus, Bell, Minus, ListChecks, Repeat2, CalendarDays, Wallet, Sparkles, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Circle, Clock, SkipForward, Plus, Bell, Minus, ListChecks, Repeat2, CalendarDays, Wallet, Sparkles, type LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIncrementHabitToday, useDecrementHabitToday } from "@/hooks/useHabits";
 import {
@@ -32,7 +32,9 @@ import { hapticTick } from "@/lib/native";
 import { useCreateTask, useReorderTasks } from "@/hooks/useTasks";
 import { useCompleteEvent, useUncompleteEvent } from "@/hooks/useEvents";
 import { isCompletable, completeTaskLike, uncompleteTaskLike, type CompletableKind } from "@/lib/completion";
-import { dateToISO, pluralizeYears } from "@/lib/utils";
+import { dateToISO, pluralizeYears, todayISO } from "@/lib/utils";
+import { errorMessage } from "@/lib/formErrors";
+import { parseQuickTime, quickTimeLabel, type QuickTime } from "@/lib/quickTaskTime";
 import { yearGoalIdOf } from "@/lib/yearGoals";
 import type { TodayBlock as TodayBlockType, DashboardItem, UpcomingPayment } from "@/types/api";
 import { CreateOperationModal } from "@/components/modals/lazy";
@@ -362,8 +364,14 @@ function GroupHeader({ label, groupKey }: { label: string; groupKey?: string }) 
 }
 
 
+/**
+ * Строка «Быстро добавить на сегодня». Время в тексте («в 15:10», «через
+ * 30 минут») превращает задачу в задачу со временем и напоминанием в это
+ * время (lib/quickTaskTime.ts); что распознано — видно под полем до Enter.
+ */
 function QuickAddTaskRow() {
   const [title, setTitle] = useState("");
+  const [parsed, setParsed] = useState<(QuickTime & { label: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -376,31 +384,33 @@ function QuickAddTaskRow() {
     errorTimerRef.current = setTimeout(() => setError(null), 3000);
   }, []);
 
-  function getTodayISO(): string {
-    // Use local date in YYYY-MM-DD format (matches Moscow timezone in browser)
-    const d = new Date();
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
+  function change(value: string) {
+    setTitle(value);
+    const q = parseQuickTime(value.trim(), new Date());
+    setParsed(q ? { ...q, label: quickTimeLabel(q, todayISO()) } : null);
   }
 
   function submit() {
     if (isPending) return;
     const trimmed = title.trim();
     if (!trimmed) return;
+    // Разбираем заново: между вводом и Enter могла смениться минута.
+    const q = parseQuickTime(trimmed, new Date());
     createTask(
-      { title: trimmed, due_kind: "DATE", due_date: getTodayISO() },
+      q
+        ? {
+            title: q.title, due_kind: "DATETIME", due_date: q.date, due_time: q.time,
+            // Прошедшее время — без напоминания: оно бы не пришло.
+            reminders: q.past ? null : [{ offset_minutes: 0 }],
+          }
+        : { title: trimmed, due_kind: "DATE", due_date: todayISO() },
       {
         onSuccess: () => {
           setTitle("");
+          setParsed(null);
           inputRef.current?.focus();
         },
-        onError: (err: unknown) => {
-          const msg =
-            err instanceof Error ? err.message : "Не удалось создать задачу";
-          showError(msg);
-        },
+        onError: (err: unknown) => showError(errorMessage(err, "Не удалось создать задачу")),
       }
     );
   }
@@ -437,7 +447,7 @@ function QuickAddTaskRow() {
         <input
           ref={inputRef}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => change(e.target.value)}
           onKeyDown={handleKeyDown}
           disabled={isPending}
           placeholder="Быстро добавить на сегодня…"
@@ -449,6 +459,26 @@ function QuickAddTaskRow() {
           }}
         />
       </div>
+      {parsed && (
+        <p
+          aria-live="polite"
+          className="mt-1.5 px-1 flex items-start gap-1.5 text-[12.5px]"
+          style={{ color: parsed.past ? "var(--t-faint)" : "var(--t-muted)" }}
+        >
+          {parsed.past ? (
+            <Clock size={13} strokeWidth={2} aria-hidden className="shrink-0 mt-[2px]" />
+          ) : (
+            <Bell size={13} strokeWidth={2} aria-hidden className="shrink-0 mt-[2px]" style={{ color: "var(--app-accent)" }} />
+          )}
+          {parsed.past ? (
+            <span>{parsed.time} уже прошло — без напоминания</span>
+          ) : (
+            <span>
+              <span style={{ color: "var(--t-secondary)" }}>{parsed.label}</span> · с напоминанием
+            </span>
+          )}
+        </p>
+      )}
       {error && (
         <p
           className="mt-1 text-[13px] font-medium px-1"
